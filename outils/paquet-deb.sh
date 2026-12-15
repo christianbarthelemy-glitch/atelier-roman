@@ -9,11 +9,10 @@ TMP="$(mktemp -d)"
 PAQ="$TMP/atelier-roman_${VERSION}_amd64"
 
 mkdir -p "$PAQ/DEBIAN" "$PAQ/opt/atelier-roman" "$PAQ/usr/bin" \
-  "$PAQ/usr/share/applications" "$PAQ/usr/share/icons/hicolor/192x192/apps"
+  "$PAQ/usr/share/applications" "$PAQ/usr/share/icons/hicolor/512x512/apps"
 cp -r "$BUNDLE"/. "$PAQ/opt/atelier-roman/"
 ln -s /opt/atelier-roman/atelier_roman "$PAQ/usr/bin/atelier-roman"
-cp "$RACINE/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" \
-  "$PAQ/usr/share/icons/hicolor/192x192/apps/atelier-roman.png"
+cp "$RACINE/assets/icone.png" "$PAQ/usr/share/icons/hicolor/512x512/apps/atelier-roman.png"
 
 cat > "$PAQ/usr/share/applications/atelier-roman.desktop" <<DESKTOP
 [Desktop Entry]

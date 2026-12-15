@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/orthographe.dart';
 import 'api/projet.dart';
 
 import 'dart:async';
@@ -69,7 +70,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 2091767664;
+  int get rustContentHash => 1614252217;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -104,6 +105,10 @@ abstract class RustLibApi extends BaseApi {
     required String titre,
   });
 
+  Future<void> crateApiOrthographeDefinirMotsPerso({
+    required List<String> mots,
+  });
+
   Future<void> crateApiProjetEcrireDocument({
     required String racine,
     required String chemin,
@@ -134,9 +139,22 @@ abstract class RustLibApi extends BaseApi {
     required String dossier,
   });
 
+  Future<bool> crateApiOrthographeMotConnu({required String mot});
+
+  Future<List<MotInconnu>> crateApiOrthographeMotsInconnus({
+    required String texte,
+  });
+
   Future<ProjetInfo> crateApiProjetOuvrirProjet({
     required String dossier,
     String? modelesAppli,
+  });
+
+  Future<void> crateApiOrthographePreparerOrthographe();
+
+  Future<List<String>> crateApiOrthographeSuggestions({
+    required String mot,
+    required int nombre,
   });
 }
 
@@ -292,6 +310,36 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   );
 
   @override
+  Future<void> crateApiOrthographeDefinirMotsPerso({
+    required List<String> mots,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_list_String(mots, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 5,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiOrthographeDefinirMotsPersoConstMeta,
+        argValues: [mots],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOrthographeDefinirMotsPersoConstMeta =>
+      const TaskConstMeta(debugName: "definir_mots_perso", argNames: ["mots"]);
+
+  @override
   Future<void> crateApiProjetEcrireDocument({
     required String racine,
     required String chemin,
@@ -309,7 +357,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 6,
             port: port_,
           );
         },
@@ -344,7 +392,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 7,
             port: port_,
           );
         },
@@ -374,7 +422,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 8,
             port: port_,
           );
         },
@@ -402,7 +450,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -437,7 +485,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -471,7 +519,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },
@@ -503,7 +551,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -522,6 +570,64 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "lister_projets", argNames: ["dossier"]);
 
   @override
+  Future<bool> crateApiOrthographeMotConnu({required String mot}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(mot, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 13,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_bool,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiOrthographeMotConnuConstMeta,
+        argValues: [mot],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOrthographeMotConnuConstMeta =>
+      const TaskConstMeta(debugName: "mot_connu", argNames: ["mot"]);
+
+  @override
+  Future<List<MotInconnu>> crateApiOrthographeMotsInconnus({
+    required String texte,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(texte, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 14,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_mot_inconnu,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiOrthographeMotsInconnusConstMeta,
+        argValues: [texte],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOrthographeMotsInconnusConstMeta =>
+      const TaskConstMeta(debugName: "mots_inconnus", argNames: ["texte"]);
+
+  @override
   Future<ProjetInfo> crateApiProjetOuvrirProjet({
     required String dossier,
     String? modelesAppli,
@@ -535,7 +641,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 12,
+            funcId: 15,
             port: port_,
           );
         },
@@ -555,10 +661,78 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     argNames: ["dossier", "modelesAppli"],
   );
 
+  @override
+  Future<void> crateApiOrthographePreparerOrthographe() {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 16,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiOrthographePreparerOrthographeConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOrthographePreparerOrthographeConstMeta =>
+      const TaskConstMeta(debugName: "preparer_orthographe", argNames: []);
+
+  @override
+  Future<List<String>> crateApiOrthographeSuggestions({
+    required String mot,
+    required int nombre,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(mot, serializer);
+          sse_encode_u_32(nombre, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 17,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_String,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiOrthographeSuggestionsConstMeta,
+        argValues: [mot, nombre],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiOrthographeSuggestionsConstMeta =>
+      const TaskConstMeta(
+        debugName: "suggestions",
+        argNames: ["mot", "nombre"],
+      );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as String;
+  }
+
+  @protected
+  bool dco_decode_bool(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw as bool;
   }
 
   @protected
@@ -599,6 +773,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
+  }
+
+  @protected
   List<ChapitreInfo> dco_decode_list_chapitre_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_chapitre_info).toList();
@@ -608,6 +788,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<FicheInfo> dco_decode_list_fiche_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_fiche_info).toList();
+  }
+
+  @protected
+  List<MotInconnu> dco_decode_list_mot_inconnu(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_mot_inconnu).toList();
   }
 
   @protected
@@ -632,6 +818,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   List<TypeFicheInfo> dco_decode_list_type_fiche_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_type_fiche_info).toList();
+  }
+
+  @protected
+  MotInconnu dco_decode_mot_inconnu(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return MotInconnu(
+      debut: dco_decode_u_32(arr[0]),
+      longueur: dco_decode_u_32(arr[1]),
+    );
   }
 
   @protected
@@ -720,6 +918,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  bool sse_decode_bool(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getUint8() != 0;
+  }
+
+  @protected
   ChapitreInfo sse_decode_chapitre_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_chemin = sse_decode_String(deserializer);
@@ -749,6 +953,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<ChapitreInfo> sse_decode_list_chapitre_info(
     SseDeserializer deserializer,
   ) {
@@ -770,6 +986,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var ans_ = <FicheInfo>[];
     for (var idx_ = 0; idx_ < len_; ++idx_) {
       ans_.add(sse_decode_fiche_info(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<MotInconnu> sse_decode_list_mot_inconnu(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <MotInconnu>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_mot_inconnu(deserializer));
     }
     return ans_;
   }
@@ -819,6 +1047,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       ans_.add(sse_decode_type_fiche_info(deserializer));
     }
     return ans_;
+  }
+
+  @protected
+  MotInconnu sse_decode_mot_inconnu(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_debut = sse_decode_u_32(deserializer);
+    var var_longueur = sse_decode_u_32(deserializer);
+    return MotInconnu(debut: var_debut, longueur: var_longueur);
   }
 
   @protected
@@ -909,15 +1145,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  bool sse_decode_bool(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return deserializer.buffer.getUint8() != 0;
-  }
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_list_prim_u_8_strict(utf8.encoder.convert(self), serializer);
+  }
+
+  @protected
+  void sse_encode_bool(bool self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putUint8(self ? 1 : 0);
   }
 
   @protected
@@ -943,6 +1179,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_chapitre_info(
     List<ChapitreInfo> self,
     SseSerializer serializer,
@@ -963,6 +1208,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_i_32(self.length, serializer);
     for (final item in self) {
       sse_encode_fiche_info(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_mot_inconnu(
+    List<MotInconnu> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_mot_inconnu(item, serializer);
     }
   }
 
@@ -1010,6 +1267,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     for (final item in self) {
       sse_encode_type_fiche_info(item, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_mot_inconnu(MotInconnu self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.debut, serializer);
+    sse_encode_u_32(self.longueur, serializer);
   }
 
   @protected
@@ -1080,11 +1344,5 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
-  }
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    serializer.buffer.putUint8(self ? 1 : 0);
   }
 }

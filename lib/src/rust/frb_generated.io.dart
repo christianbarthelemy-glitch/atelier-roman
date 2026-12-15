@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/orthographe.dart';
 import 'api/projet.dart';
 
 import 'dart:async';
@@ -25,6 +26,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  bool dco_decode_bool(dynamic raw);
+
+  @protected
   ChapitreInfo dco_decode_chapitre_info(dynamic raw);
 
   @protected
@@ -34,10 +38,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FicheInfo dco_decode_fiche_info(dynamic raw);
 
   @protected
+  List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
   List<ChapitreInfo> dco_decode_list_chapitre_info(dynamic raw);
 
   @protected
   List<FicheInfo> dco_decode_list_fiche_info(dynamic raw);
+
+  @protected
+  List<MotInconnu> dco_decode_list_mot_inconnu(dynamic raw);
 
   @protected
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
@@ -50,6 +60,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TypeFicheInfo> dco_decode_list_type_fiche_info(dynamic raw);
+
+  @protected
+  MotInconnu dco_decode_mot_inconnu(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -79,6 +92,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
   ChapitreInfo sse_decode_chapitre_info(SseDeserializer deserializer);
 
   @protected
@@ -88,12 +104,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FicheInfo sse_decode_fiche_info(SseDeserializer deserializer);
 
   @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
   List<ChapitreInfo> sse_decode_list_chapitre_info(
     SseDeserializer deserializer,
   );
 
   @protected
   List<FicheInfo> sse_decode_list_fiche_info(SseDeserializer deserializer);
+
+  @protected
+  List<MotInconnu> sse_decode_list_mot_inconnu(SseDeserializer deserializer);
 
   @protected
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
@@ -110,6 +132,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TypeFicheInfo> sse_decode_list_type_fiche_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  MotInconnu sse_decode_mot_inconnu(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -139,10 +164,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
-  bool sse_decode_bool(SseDeserializer deserializer);
+  void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
-  void sse_encode_String(String self, SseSerializer serializer);
+  void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
   void sse_encode_chapitre_info(ChapitreInfo self, SseSerializer serializer);
@@ -154,6 +179,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_fiche_info(FicheInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_chapitre_info(
     List<ChapitreInfo> self,
     SseSerializer serializer,
@@ -162,6 +190,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_fiche_info(
     List<FicheInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_mot_inconnu(
+    List<MotInconnu> self,
     SseSerializer serializer,
   );
 
@@ -190,6 +224,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_mot_inconnu(MotInconnu self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
@@ -215,9 +252,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_bool(bool self, SseSerializer serializer);
 }
 
 // Section: wire_class

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../orthographe.dart';
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
@@ -242,6 +243,18 @@ class _EcritureState extends State<_Ecriture> {
           onChanged: (v) => r.modifier((r) => r.interligne = (v * 10).round() / 10),
         ),
       ]),
+      _section(context, 'Correcteur orthographique', [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Souligner les mots inconnus'),
+          subtitle: const Text('Clic droit sur un mot souligné : propositions de remplacement, ou « Ajouter au dictionnaire ». '
+              'Les noms de vos fiches (personnages, lieux…) sont acceptés automatiquement.'),
+          value: r.correcteur,
+          onChanged: (v) => r.modifier((r) => r.correcteur = v),
+        ),
+        const SizedBox(height: 8),
+        const _DictionnairePerso(),
+      ]),
       _section(context, 'Aperçu', [
         Container(
           padding: const EdgeInsets.all(20),
@@ -344,6 +357,52 @@ class _SauvegardeState extends State<_Sauvegarde> {
           items: [for (final e in intervallesSauvegarde.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
           onChanged: r.sauvegardeAuto ? (v) => r.modifier((r) => r.intervalleSauvegarde = v ?? 0) : null,
         ),
+      ]),
+    ]);
+  }
+}
+
+/// Mots ajoutés au dictionnaire personnel, avec possibilité de les retirer.
+class _DictionnairePerso extends StatefulWidget {
+  const _DictionnairePerso();
+
+  @override
+  State<_DictionnairePerso> createState() => _DictionnairePersoState();
+}
+
+class _DictionnairePersoState extends State<_DictionnairePerso> {
+  List<String>? _mots;
+
+  @override
+  void initState() {
+    super.initState();
+    _lire();
+  }
+
+  Future<void> _lire() async {
+    final m = await Orthographe.instance.lireMotsPerso();
+    if (mounted) setState(() => _mots = m);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final mots = _mots;
+    if (mots == null) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('Dictionnaire personnel (${mots.length} mot${mots.length > 1 ? 's' : ''})', style: theme.textTheme.labelLarge),
+      const SizedBox(height: 6),
+      if (mots.isEmpty) Text('Aucun mot ajouté pour l\'instant.', style: theme.textTheme.bodySmall),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        for (final m in mots)
+          InputChip(
+            label: Text(m),
+            onDeleted: () async {
+              await Orthographe.instance.retirer(m);
+              _lire();
+            },
+            deleteButtonTooltipMessage: 'Retirer du dictionnaire',
+          ),
       ]),
     ]);
   }

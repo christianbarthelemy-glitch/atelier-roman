@@ -2,6 +2,7 @@
 name = "rust_lib_atelier_roman"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.80"
 
 [lib]
 crate-type = ["cdylib", "staticlib"]
@@ -10,6 +11,7 @@ crate-type = ["cdylib", "staticlib"]
 flutter_rust_bridge = "=2.13.0"
 atelier-noyau = { path = "../noyau" }
 serde_json = { version = "1", features = ["preserve_order"] }
+spellbook = "0.4"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
