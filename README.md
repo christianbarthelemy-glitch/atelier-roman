@@ -76,7 +76,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 
    ```
    Status: install ok installed
-   Version: 0.2.0
+   Version: 0.3.0
    ```
 
 4. Lancez **Atelier Roman** depuis le menu des applications (touche **Super**, tapez « Atelier »), ou dans le terminal :
@@ -85,7 +85,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
    atelier-roman
    ```
 
-**Mettre à jour plus tard :** téléchargez le nouveau `.deb` et refaites l'étape 2. **Désinstaller :** `sudo apt remove atelier-roman` (vos romans, dans `~/Documents/Romans`, ne sont pas touchés).
+**Mettre à jour plus tard :** téléchargez le nouveau `.deb` et refaites l'étape 2 (apt remplace l'ancienne version, vos romans ne sont pas touchés). **Désinstaller :** `sudo apt remove atelier-roman` (vos romans, dans `~/Documents/Romans`, ne sont pas touchés).
 
 Autres distributions : téléchargez `atelier-roman-…-linux-x64.tar.gz`, décompressez-le, puis lancez `bundle/atelier_roman`. Il faut la bibliothèque GTK 3 (presque toujours déjà installée).
 
@@ -106,7 +106,18 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Fiches** : boutons **+** à côté de « Personnages » ou « Lieux ». Les champs proposés viennent du modèle de la fiche (voir [section 6](#6-format-des-romans-et-architecture)).
 - **Image d'une fiche dans le texte** : bouton 🖼️ de la barre d'outils, puis choisissez la fiche. Si elle n'a pas encore d'image, choisissez-en une : elle est aussi ajoutée à la fiche. Touchez le nom sous l'image pour ouvrir la fiche.
 - **Dictée (Android)** : touchez le **micro**, autorisez l'accès au micro la première fois, puis parlez. Le texte s'insère à l'endroit du curseur. La dictée continue après chaque pause ; touchez à nouveau le micro pour l'arrêter. Vous pouvez dicter la ponctuation : « virgule », « point » (en fin de phrase), « point d'interrogation », « point d'exclamation », « deux points », « point virgule », « points de suspension », « ouvrez les guillemets », « fermez les guillemets », « à la ligne ».
-- **Enregistrement** : automatique, moins d'une seconde après chaque modification (« Enregistré » en haut de l'éditeur).
+- **Description et objectifs du chapitre** : au-dessus du texte, deux cadres « Description du chapitre » et « Objectifs du récit ». Le petit bouton ⌃ à droite du titre du chapitre les masque ou les affiche.
+- **Barre d'outils** : annuler/rétablir, gras, italique, souligné, barré, alignements (gauche, centré, droite, justifié), style du paragraphe (Normal, Titre 1 à 3, Citation), listes numérotées et à puces, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (police et taille), recherche.
+- **Réglages** : bouton ⚙ **Réglages** en bas du panneau de gauche (ou en bas à gauche de l'accueil) :
+  - **Apparence** : thème clair, sombre ou celui du système ; couleur du fond et de la page ; taille de l'interface.
+  - **Écriture** : police, taille du texte, interligne, avec un aperçu.
+  - **Sauvegarde** : dossier où sont rangés les romans (choisissez par exemple un dossier synchronisé Nextcloud) ; sauvegarde automatique oui/non et fréquence (dès une pause de frappe, ou toutes les 1, 2, 5, 10, 15 ou 30 minutes). Sans sauvegarde automatique, enregistrez avec **Ctrl + S** ou le bouton **Enregistrer** ; le texte est quand même enregistré quand vous changez de scène, pour ne rien perdre.
+  - **Modèles de fiches** : voir ci-dessous.
+- **Modèles de fiches** (Réglages → Modèles de fiches) : chaque type de fiche (Personnages, Lieux…) a une liste de champs. Pour chaque champ : son **nom**, une **explication** affichée sous le champ, et son **type** : texte court, texte long, nombre, date, case à cocher, liste de choix (un choix par ligne), image, lien vers une autre fiche. Glissez la poignée ≡ pour changer l'ordre ; **Nouveau type de fiche** pour créer par exemple « Objets » ou « Époques ».
+  - **Application** : modèles communs à tous vos romans (dossier `_modeles` à côté de vos romans).
+  - **Ce roman** (quand un roman est ouvert) : enregistrer un modèle ici crée une version propre à ce roman, dans son dossier `modeles/`, qui remplace celle de l'application pour ce roman seulement. **Revenir au modèle de l'application** l'efface.
+
+> Si vous aviez installé le roman d'exemple avec la version 0.2.0, ses modèles sont considérés comme « propres au roman ». Pour qu'il utilise ceux de l'application : Réglages → Modèles de fiches → Ce roman → choisissez le modèle → **Revenir au modèle de l'application**.
 
 ## 5. Préparer un ordinateur Ubuntu pour développer
 
@@ -253,10 +264,10 @@ MonRoman/
   projet.json                      titre, langue, version du format
   manuscrit/
     01-larrivee/
-      _chapitre.md                 titre du chapitre
+      _chapitre.md                 titre, description et objectifs du chapitre
       001-le-quai.md               une scène : en-tête YAML + texte Markdown
   fiches/personnages/alice.md      en-tête YAML = champs de la fiche, corps = notes
-  modeles/personnages.schema.json  les champs proposés pour ce type de fiche
+  modeles/personnages.schema.json  (facultatif) modèle propre à ce roman
   medias/alice.png
 ```
 
@@ -266,7 +277,9 @@ Une image liée à une fiche s'écrit ainsi dans le texte :
 ![Alice sur le quai](medias/alice.png){fiche=fiches/personnages/alice.md}
 ```
 
-**Créer un nouveau type de fiche** (en attendant l'éditeur de modèles dans l'application) : copiez `modeles/lieux.schema.json` sous un autre nom, par exemple `modeles/objets.schema.json`, et changez les champs. Types de champs possibles : texte (`"type": "string"`), texte long (`"format": "textarea"`), nombre (`"type": "number"`), liste de choix (`"enum": [...]`), image (`"format": "image"`), lien vers une autre fiche (`"format": "fiche"`, avec `"x-type-fiche": "lieux"`). Rouvrez le roman : le nouveau type apparaît dans le panneau.
+Les modèles de fiches de l'application sont dans le dossier `_modeles`, à côté des romans (`~/Documents/Romans/_modeles` par défaut). Ce sont de petits fichiers JSON, modifiables dans **Réglages → Modèles de fiches** ou à la main.
+
+Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>souligné</u>`, `~~barré~~`, `==surligné==`, `## Titre`, `> citation`, `- puce`, `1. numéro`, `---` (séparateur), et l'alignement en fin de paragraphe : `{align=center}`, `{align=right}`, `{align=justify}`. Ces marques ne comptent pas dans le nombre de mots.
 
 | Dossier | Rôle |
 | --- | --- |
@@ -278,7 +291,7 @@ Une image liée à une fiche s'écrit ainsi dans le texte :
 
 Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 
-**À venir :** synchronisation Google Drive et Nextcloud, dictée hors ligne Whisper, correcteur orthographique sous Linux, chronologie, éditeur de modèles de fiches, recherche, export DOCX/EPUB/PDF.
+**À venir :** synchronisation Google Drive et Nextcloud, dictée hors ligne Whisper, correcteur orthographique sous Linux, chronologie, export DOCX/EPUB/PDF.
 
 ## 7. En cas de problème
 
@@ -291,3 +304,5 @@ Après une modification de `rust/src/api/`, régénérez le pont : `cargo instal
 | `rustc`, `flutter` ou `gh` : `command not found` | Fermez et rouvrez le terminal ; sinon refaites l'étape d'installation de cet outil. |
 | `git clone` : `Repository not found` | La connexion à GitHub n'est pas faite : relancez `gh auth login`. |
 | `flutter run` semble bloqué sur « Building » | C'est normal la première fois : comptez 5 à 10 minutes. |
+| Ubuntu : à la fin de `apt install`, « Notification : … n'est pas accessible par l'utilisateur « _apt » » | Ce n'est pas une erreur : apt a simplement lu le fichier en tant qu'administrateur. L'installation a réussi. |
+| Une police choisie dans les réglages ne change rien | Elle n'est pas installée sur cet appareil : choisissez-en une autre (sous Ubuntu, `fc-list : family \| sort -u` liste les polices installées). |

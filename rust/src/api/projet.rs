@@ -29,6 +29,8 @@ pub struct FicheInfo {
 
 pub struct TypeFicheInfo {
     pub id: String,
+    /// `application` ou `roman` (modèle propre au roman).
+    pub source: String,
     /// Modèle de la fiche (schéma JSON), sérialisé.
     pub modele_json: String,
     pub fiches: Vec<FicheInfo>,
@@ -73,6 +75,7 @@ fn convertir(p: noyau::Projet) -> ProjetInfo {
             .into_iter()
             .map(|t| TypeFicheInfo {
                 id: t.id,
+                source: t.source,
                 modele_json: t.modele.to_string(),
                 fiches: t.fiches.into_iter().map(|f| FicheInfo { chemin: f.chemin, nom: f.nom }).collect(),
             })
@@ -80,12 +83,22 @@ fn convertir(p: noyau::Projet) -> ProjetInfo {
     }
 }
 
-pub fn creer_projet(dossier: String, titre: String) -> Result<ProjetInfo, String> {
-    noyau::creer_projet(Path::new(&dossier), &titre).map(convertir).map_err(texte_erreur)
+/// Crée un roman. `modeles_appli` : dossier des modèles de fiches de l'application.
+pub fn creer_projet(dossier: String, titre: String, modeles_appli: Option<String>) -> Result<ProjetInfo, String> {
+    noyau::creer_projet(Path::new(&dossier), &titre).map_err(texte_erreur)?;
+    ouvrir_projet(dossier, modeles_appli)
 }
 
-pub fn ouvrir_projet(dossier: String) -> Result<ProjetInfo, String> {
-    noyau::ouvrir_projet(Path::new(&dossier)).map(convertir).map_err(texte_erreur)
+/// Ouvre un roman ; ses modèles de fiches remplacent ceux de l'application à identifiant égal.
+pub fn ouvrir_projet(dossier: String, modeles_appli: Option<String>) -> Result<ProjetInfo, String> {
+    noyau::ouvrir_projet_avec_modeles(Path::new(&dossier), modeles_appli.as_deref().map(Path::new))
+        .map(convertir)
+        .map_err(texte_erreur)
+}
+
+/// Crée les modèles de base dans le dossier des modèles de l'application s'il est vide.
+pub fn initialiser_modeles(dossier: String) -> Result<(), String> {
+    noyau::initialiser_modeles(Path::new(&dossier)).map_err(texte_erreur)
 }
 
 pub struct ProjetResume {

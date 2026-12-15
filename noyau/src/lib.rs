@@ -43,6 +43,8 @@ pub enum Erreur {
     PasUnProjet,
     #[error("le dossier n'est pas vide")]
     DossierNonVide,
+    #[error("{0}")]
+    Autre(String),
 }
 
 impl Serialize for Erreur {
@@ -92,6 +94,9 @@ pub struct Fiche {
 pub struct TypeFiche {
     /// Identifiant du type, par exemple `personnages`.
     pub id: String,
+    /// D'où vient le modèle : `application` (commun à tous les romans) ou `roman`
+    /// (fichier `modeles/<id>.schema.json` du roman, qui remplace celui de l'application).
+    pub source: String,
     /// Le modèle (schéma JSON) qui décrit les champs.
     pub modele: Value,
     pub fiches: Vec<Fiche>,
@@ -271,9 +276,31 @@ pub fn compter_mots(corps: &str) -> usize {
         .lines()
         // Une image liée à une fiche n'est pas du texte du roman.
         .filter(|l| !(l.trim_start().starts_with("![") && l.contains("){fiche=")))
+        .map(texte_de_ligne)
         .flat_map(str::split_whitespace)
         .filter(|m| m.chars().any(|c| c.is_alphanumeric()))
         .count()
+}
+
+/// Retire d'une ligne les marques qui ne sont pas du texte :
+/// puce ou numéro de liste au début, alignement `{align=…}` à la fin.
+fn texte_de_ligne(ligne: &str) -> &str {
+    let mut l = ligne.trim();
+    if let Some(debut) = l.rfind(" {align=") {
+        if l.ends_with('}') {
+            l = &l[..debut];
+        }
+    }
+    if let Some(reste) = l.strip_prefix("- ") {
+        return reste;
+    }
+    let chiffres = l.chars().take_while(|c| c.is_ascii_digit()).count();
+    if chiffres > 0 {
+        if let Some(reste) = l[chiffres..].strip_prefix(". ") {
+            return reste;
+        }
+    }
+    l
 }
 
 fn titre_depuis_nom(nom: &str) -> String {
@@ -306,22 +333,30 @@ pub fn creer_projet(racine: &Path, titre: &str) -> Resultat<Projet> {
         fs::create_dir_all(racine.join(d))?;
     }
     ecrire_atomique(&racine.join(".gitignore"), b".cache/\n")?;
-    ecrire_atomique(
-        &racine.join(DOSSIER_MODELES).join("personnages.schema.json"),
-        serde_json::to_string_pretty(&modele_personnage())?.as_bytes(),
-    )?;
-    ecrire_atomique(
-        &racine.join(DOSSIER_MODELES).join("lieux.schema.json"),
-        serde_json::to_string_pretty(&modele_lieu())?.as_bytes(),
-    )?;
+    // Les modèles de fiches viennent de l'application ; le dossier `modeles/`
+    // du roman ne contient que ceux qu'on remplace pour ce roman.
     let chapitre = creer_chapitre(racine, "Premier chapitre")?;
     creer_scene(racine, &chapitre, "Première scène")?;
     ouvrir_projet(racine)
 }
 
+/// Place les modèles de base (personnages, lieux) dans le dossier des modèles
+/// de l'application s'il n'en contient encore aucun.
+pub fn initialiser_modeles(dossier: &Path) -> Resultat<()> {
+    fs::create_dir_all(dossier)?;
+    let deja = fs::read_dir(dossier)?
+        .filter_map(|e| e.ok())
+        .any(|e| e.file_name().to_string_lossy().ends_with(".schema.json"));
+    if !deja {
+        ecrire_atomique(&dossier.join("personnages.schema.json"), serde_json::to_string_pretty(&modele_personnage())?.as_bytes())?;
+        ecrire_atomique(&dossier.join("lieux.schema.json"), serde_json::to_string_pretty(&modele_lieu())?.as_bytes())?;
+    }
+    Ok(())
+}
+
 pub fn modele_personnage() -> Value {
     serde_json::json!({
-        "title": "Personnage",
+        "title": "Personnages",
         "titleSingular": "Personnage",
         "type": "object",
         "properties": {
@@ -351,6 +386,12 @@ pub fn modele_lieu() -> Value {
 }
 
 pub fn ouvrir_projet(racine: &Path) -> Resultat<Projet> {
+    ouvrir_projet_avec_modeles(racine, None)
+}
+
+/// Ouvre un roman en combinant les modèles de fiches de l'application
+/// (`modeles_appli`) et ceux du roman, qui ont la priorité à identifiant égal.
+pub fn ouvrir_projet_avec_modeles(racine: &Path, modeles_appli: Option<&Path>) -> Resultat<Projet> {
     let fichier = racine.join(FICHIER_PROJET);
     if !fichier.exists() {
         return Err(Erreur::PasUnProjet);
@@ -360,7 +401,7 @@ pub fn ouvrir_projet(racine: &Path) -> Resultat<Projet> {
         racine: racine.to_string_lossy().into_owned(),
         infos,
         chapitres: lister_chapitres(racine)?,
-        types_fiches: lister_types_fiches(racine)?,
+        types_fiches: lister_types_fiches(racine, modeles_appli)?,
     })
 }
 
@@ -415,12 +456,26 @@ fn lister_chapitres(racine: &Path) -> Resultat<Vec<Chapitre>> {
     Ok(chapitres)
 }
 
-fn lister_types_fiches(racine: &Path) -> Resultat<Vec<TypeFiche>> {
-    let mut types = vec![];
-    for f in entrees_triees(&racine.join(DOSSIER_MODELES))? {
+fn lire_modeles(dossier: &Path, source: &str, sortie: &mut std::collections::BTreeMap<String, (String, Value)>) -> Resultat<()> {
+    for f in entrees_triees(dossier)? {
         let nom = f.file_name().unwrap().to_string_lossy().into_owned();
         let Some(id) = nom.strip_suffix(".schema.json") else { continue };
-        let modele: Value = serde_json::from_str(&fs::read_to_string(&f)?)?;
+        let modele: Value = serde_json::from_str(&fs::read_to_string(&f)?)
+            .map_err(|e| Erreur::Autre(format!("modèle {nom} : {e}")))?;
+        sortie.insert(id.to_string(), (source.to_string(), modele));
+    }
+    Ok(())
+}
+
+fn lister_types_fiches(racine: &Path, modeles_appli: Option<&Path>) -> Resultat<Vec<TypeFiche>> {
+    let mut modeles = std::collections::BTreeMap::new();
+    if let Some(d) = modeles_appli {
+        lire_modeles(d, "application", &mut modeles)?;
+    }
+    lire_modeles(&racine.join(DOSSIER_MODELES), "roman", &mut modeles)?;
+    let mut types = vec![];
+    for (id, (source, modele)) in modeles {
+        let id = id.as_str();
         let mut fiches = vec![];
         for fiche in entrees_triees(&racine.join(DOSSIER_FICHES).join(id))? {
             let nom_f = fiche.file_name().unwrap().to_string_lossy().into_owned();
@@ -434,7 +489,7 @@ fn lister_types_fiches(racine: &Path) -> Resultat<Vec<TypeFiche>> {
                 chemin,
             });
         }
-        types.push(TypeFiche { id: id.to_string(), modele, fiches });
+        types.push(TypeFiche { id: id.to_string(), source, modele, fiches });
     }
     Ok(types)
 }
@@ -552,6 +607,7 @@ mod tests {
         // Comme les traitements de texte : « l'arrivée » compte pour un mot.
         assert_eq!(compter_mots("L'arrivée d'Alice — enfin !"), 3);
         assert_eq!(compter_mots(""), 0);
+        assert_eq!(compter_mots("- un\n1. deux trois\nquatre {align=center}\n~~cinq~~ <u>six</u> ==sept=="), 7);
         assert_eq!(compter_mots("Un deux.\n\n![Alice sur le quai](medias/a.png){fiche=fiches/personnages/a.md}\n"), 2);
     }
 
@@ -559,7 +615,11 @@ mod tests {
     fn cycle_de_vie_d_un_projet() {
         let tmp = tempfile::tempdir().unwrap();
         let racine = tmp.path().join("MonRoman");
+        let modeles = tmp.path().join("_modeles");
+        initialiser_modeles(&modeles).unwrap();
         let p = creer_projet(&racine, "Mon roman").unwrap();
+        assert!(p.types_fiches.is_empty(), "un nouveau roman n'a pas de modèle propre");
+        let p = ouvrir_projet_avec_modeles(&racine, Some(&modeles)).unwrap();
         assert_eq!(p.infos.titre, "Mon roman");
         assert_eq!(p.chapitres.len(), 1);
         assert_eq!(p.chapitres[0].titre, "Premier chapitre");
@@ -585,13 +645,22 @@ mod tests {
         let f2 = creer_fiche(&racine, "personnages", "Alice").unwrap();
         assert_eq!(f2, "fiches/personnages/alice-2.md");
 
-        let p = ouvrir_projet(&racine).unwrap();
+        let p = ouvrir_projet_avec_modeles(&racine, Some(&modeles)).unwrap();
         assert_eq!(p.chapitres.len(), 2);
         assert_eq!(p.chapitres[0].scenes.len(), 2);
         assert_eq!(p.chapitres[0].scenes[0].mots, 4);
         let perso = p.types_fiches.iter().find(|t| t.id == "personnages").unwrap();
         assert_eq!(perso.fiches.len(), 2);
         assert_eq!(perso.fiches[0].nom, "Alice");
+        assert_eq!(perso.source, "application");
+
+        // Un modèle du roman remplace celui de l'application.
+        fs::write(racine.join("modeles/personnages.schema.json"), r#"{"title":"Héros","properties":{}}"#).unwrap();
+        let p = ouvrir_projet_avec_modeles(&racine, Some(&modeles)).unwrap();
+        let perso = p.types_fiches.iter().find(|t| t.id == "personnages").unwrap();
+        assert_eq!((perso.source.as_str(), perso.modele["title"].as_str()), ("roman", Some("Héros")));
+        assert_eq!(perso.fiches.len(), 2);
+        assert_eq!(p.types_fiches.len(), 2);
 
         // Aucun fichier temporaire ne reste après les écritures atomiques.
         let restes: Vec<_> = walk(&racine).into_iter().filter(|p| p.to_string_lossy().ends_with(".tmp")).collect();

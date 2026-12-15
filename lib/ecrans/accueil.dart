@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import 'projet.dart';
+import 'reglages.dart';
 import 'saisie.dart';
 
 /// Premier écran : liste des romans, création, ouverture, exemple.
@@ -40,7 +41,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
 
   Future<void> _ouvrir(String racine) async {
     try {
-      final projet = await ouvrirProjet(dossier: racine);
+      final projet = await ouvrirRoman(racine);
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EcranProjet(projetInitial: projet)));
       _rafraichir();
@@ -53,7 +54,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
     final titre = await demanderTexte(context, titre: 'Nouveau roman', libelle: 'Titre', valeur: 'Mon roman');
     if (titre == null) return;
     try {
-      final projet = await creerProjet(dossier: '$_dossier${Platform.pathSeparator}${nomDeDossier(titre)}', titre: titre);
+      final projet = await creerRoman('$_dossier${Platform.pathSeparator}${nomDeDossier(titre)}', titre);
       await _ouvrir(projet.racine);
     } catch (e) {
       _erreur(e);
@@ -82,6 +83,15 @@ class _EcranAccueilState extends State<EcranAccueil> {
   Widget build(BuildContext context) {
     final texte = Theme.of(context).textTheme;
     return Scaffold(
+      floatingActionButton: FloatingActionButton.small(
+        tooltip: 'Réglages',
+        onPressed: () async {
+          await EcranReglages.ouvrir(context);
+          _rafraichir();
+        },
+        child: const Icon(Icons.settings_outlined),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(

@@ -69,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -1949341043;
+  int get rustContentHash => 2091767664;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -95,6 +95,7 @@ abstract class RustLibApi extends BaseApi {
   Future<ProjetInfo> crateApiProjetCreerProjet({
     required String dossier,
     required String titre,
+    String? modelesAppli,
   });
 
   Future<String> crateApiProjetCreerScene({
@@ -117,6 +118,8 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateApiProjetInitApp();
 
+  Future<void> crateApiProjetInitialiserModeles({required String dossier});
+
   Future<DocumentInfo> crateApiProjetLireDocument({
     required String racine,
     required String chemin,
@@ -131,7 +134,10 @@ abstract class RustLibApi extends BaseApi {
     required String dossier,
   });
 
-  Future<ProjetInfo> crateApiProjetOuvrirProjet({required String dossier});
+  Future<ProjetInfo> crateApiProjetOuvrirProjet({
+    required String dossier,
+    String? modelesAppli,
+  });
 }
 
 class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
@@ -217,6 +223,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Future<ProjetInfo> crateApiProjetCreerProjet({
     required String dossier,
     required String titre,
+    String? modelesAppli,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -224,6 +231,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(dossier, serializer);
           sse_encode_String(titre, serializer);
+          sse_encode_opt_String(modelesAppli, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -236,7 +244,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiProjetCreerProjetConstMeta,
-        argValues: [dossier, titre],
+        argValues: [dossier, titre, modelesAppli],
         apiImpl: this,
       ),
     );
@@ -244,7 +252,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
 
   TaskConstMeta get kCrateApiProjetCreerProjetConstMeta => const TaskConstMeta(
     debugName: "creer_projet",
-    argNames: ["dossier", "titre"],
+    argNames: ["dossier", "titre", "modelesAppli"],
   );
 
   @override
@@ -385,6 +393,37 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "init_app", argNames: []);
 
   @override
+  Future<void> crateApiProjetInitialiserModeles({required String dossier}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(dossier, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiProjetInitialiserModelesConstMeta,
+        argValues: [dossier],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiProjetInitialiserModelesConstMeta =>
+      const TaskConstMeta(
+        debugName: "initialiser_modeles",
+        argNames: ["dossier"],
+      );
+
+  @override
   Future<DocumentInfo> crateApiProjetLireDocument({
     required String racine,
     required String chemin,
@@ -398,7 +437,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 9,
             port: port_,
           );
         },
@@ -432,7 +471,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 10,
             port: port_,
           );
         },
@@ -464,7 +503,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 10,
+            funcId: 11,
             port: port_,
           );
         },
@@ -483,16 +522,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "lister_projets", argNames: ["dossier"]);
 
   @override
-  Future<ProjetInfo> crateApiProjetOuvrirProjet({required String dossier}) {
+  Future<ProjetInfo> crateApiProjetOuvrirProjet({
+    required String dossier,
+    String? modelesAppli,
+  }) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(dossier, serializer);
+          sse_encode_opt_String(modelesAppli, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 11,
+            funcId: 12,
             port: port_,
           );
         },
@@ -501,14 +544,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiProjetOuvrirProjetConstMeta,
-        argValues: [dossier],
+        argValues: [dossier, modelesAppli],
         apiImpl: this,
       ),
     );
   }
 
-  TaskConstMeta get kCrateApiProjetOuvrirProjetConstMeta =>
-      const TaskConstMeta(debugName: "ouvrir_projet", argNames: ["dossier"]);
+  TaskConstMeta get kCrateApiProjetOuvrirProjetConstMeta => const TaskConstMeta(
+    debugName: "ouvrir_projet",
+    argNames: ["dossier", "modelesAppli"],
+  );
 
   @protected
   String dco_decode_String(dynamic raw) {
@@ -639,12 +684,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TypeFicheInfo dco_decode_type_fiche_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return TypeFicheInfo(
       id: dco_decode_String(arr[0]),
-      modeleJson: dco_decode_String(arr[1]),
-      fiches: dco_decode_list_fiche_info(arr[2]),
+      source: dco_decode_String(arr[1]),
+      modeleJson: dco_decode_String(arr[2]),
+      fiches: dco_decode_list_fiche_info(arr[3]),
     );
   }
 
@@ -828,10 +874,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TypeFicheInfo sse_decode_type_fiche_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_id = sse_decode_String(deserializer);
+    var var_source = sse_decode_String(deserializer);
     var var_modeleJson = sse_decode_String(deserializer);
     var var_fiches = sse_decode_list_fiche_info(deserializer);
     return TypeFicheInfo(
       id: var_id,
+      source: var_source,
       modeleJson: var_modeleJson,
       fiches: var_fiches,
     );
@@ -1006,6 +1054,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
+    sse_encode_String(self.source, serializer);
     sse_encode_String(self.modeleJson, serializer);
     sse_encode_list_fiche_info(self.fiches, serializer);
   }

@@ -2,8 +2,10 @@
 // l'éditeur flutter_quill.
 //
 // Sous-ensemble pris en charge, volontairement simple et stable :
-//   paragraphes, **gras**, *italique*, ***gras italique***,
-//   intertitres (#, ##, ###), citations (> ...), séparateur de scène (---),
+//   paragraphes, **gras**, *italique*, ***gras italique***, <u>souligné</u>,
+//   ~~barré~~, ==surligné==, intertitres (#, ##, ###), citations (> ...),
+//   listes (- puce, 1. numéro), séparateur de scène (---),
+//   alignement en fin de paragraphe : {align=center}, {align=right}, {align=justify}
 //   image liée à une fiche : ![légende](medias/x.png){fiche=fiches/personnages/alice.md}
 import 'dart:convert';
 
@@ -18,6 +20,12 @@ final RegExp _motifImageFiche = RegExp(
 );
 final RegExp _motifTitre = RegExp(r'^(#{1,3})\s+(.*)$');
 final RegExp _motifSeparateur = RegExp(r'^\s*(?:-{3,}|\*{3,}|\* \* \*|⁂)\s*$');
+final RegExp _motifAlignement = RegExp(r'\s*\{align=(center|right|justify)\}$');
+final RegExp _motifPuce = RegExp(r'^[-+] (.*)$');
+final RegExp _motifNumero = RegExp(r'^\d+\. (.*)$');
+
+/// Couleur du surligneur dans l'éditeur.
+const String couleurSurligneur = '#fff59d';
 
 /// Données d'une image liée à une fiche.
 class ImageFiche {
@@ -48,20 +56,32 @@ List<Map<String, dynamic>> markdownVersDelta(String markdown) {
   final ops = <Map<String, dynamic>>[];
   final lignes = markdown.replaceAll('\r\n', '\n').split('\n');
   final paragraphe = <String>[];
+  String? alignParagraphe;
 
   void viderParagraphe() {
     if (paragraphe.isEmpty) return;
     _ajouterEnLigne(ops, paragraphe.join(' '));
-    ops.add({'insert': '\n'});
+    ops.add({
+      'insert': '\n',
+      'attributes': ?(alignParagraphe == null ? null : {'align': alignParagraphe}),
+    });
     paragraphe.clear();
+    alignParagraphe = null;
   }
 
   for (final brute in lignes) {
-    final ligne = brute.trimRight();
+    var ligne = brute.trimRight();
     if (ligne.trim().isEmpty) {
       viderParagraphe();
       continue;
     }
+    String? align;
+    final a = _motifAlignement.firstMatch(ligne);
+    if (a != null && !_motifImageFiche.hasMatch(ligne.trim())) {
+      align = a[1];
+      ligne = ligne.substring(0, a.start);
+    }
+    Map<String, dynamic> attributsBloc(Map<String, dynamic> base) => {...base, 'align': ?align};
     final image = _motifImageFiche.firstMatch(ligne.trim());
     if (image != null) {
       viderParagraphe();
@@ -90,7 +110,7 @@ List<Map<String, dynamic>> markdownVersDelta(String markdown) {
       _ajouterEnLigne(ops, titre[2]!);
       ops.add({
         'insert': '\n',
-        'attributes': {'header': titre[1]!.length},
+        'attributes': attributsBloc({'header': titre[1]!.length}),
       });
       continue;
     }
@@ -99,21 +119,36 @@ List<Map<String, dynamic>> markdownVersDelta(String markdown) {
       _ajouterEnLigne(ops, ligne.replaceFirst(RegExp(r'^>\s?'), ''));
       ops.add({
         'insert': '\n',
-        'attributes': {'blockquote': true},
+        'attributes': attributsBloc({'blockquote': true}),
+      });
+      continue;
+    }
+    final puce = _motifPuce.firstMatch(ligne.trim());
+    final numero = _motifNumero.firstMatch(ligne.trim());
+    if (puce != null || numero != null) {
+      viderParagraphe();
+      _ajouterEnLigne(ops, (puce ?? numero)![1]!);
+      ops.add({
+        'insert': '\n',
+        'attributes': attributsBloc({'list': puce != null ? 'bullet' : 'ordered'}),
       });
       continue;
     }
     paragraphe.add(ligne.trim());
+    if (align != null) alignParagraphe = align;
   }
   viderParagraphe();
   if (ops.isEmpty) ops.add({'insert': '\n'});
   return _fusionner(ops);
 }
 
-/// Découpe une ligne en segments gras / italique.
+/// Découpe une ligne en segments stylés (gras, italique, souligné, barré, surligné).
 void _ajouterEnLigne(List<Map<String, dynamic>> ops, String texte) {
   var gras = false;
   var italique = false;
+  var souligne = false;
+  var barre = false;
+  var surligne = false;
   final tampon = StringBuffer();
 
   void emettre() {
@@ -121,6 +156,9 @@ void _ajouterEnLigne(List<Map<String, dynamic>> ops, String texte) {
     final attributs = <String, dynamic>{
       if (gras) 'bold': true,
       if (italique) 'italic': true,
+      if (souligne) 'underline': true,
+      if (barre) 'strike': true,
+      if (surligne) 'background': couleurSurligneur,
     };
     ops.add({
       'insert': tampon.toString(),
@@ -132,10 +170,26 @@ void _ajouterEnLigne(List<Map<String, dynamic>> ops, String texte) {
   var i = 0;
   while (i < texte.length) {
     final c = texte[i];
-    if (c == '\\' &&
-        i + 1 < texte.length &&
-        r'\*_#>[]-'.contains(texte[i + 1])) {
+    if (c == '\\' && i + 1 < texte.length && r'\*_#>[]-~=<.+'.contains(texte[i + 1])) {
       tampon.write(texte[i + 1]);
+      i += 2;
+      continue;
+    }
+    if (texte.startsWith('<u>', i) || texte.startsWith('</u>', i)) {
+      emettre();
+      souligne = texte[i + 1] != '/';
+      i += souligne ? 3 : 4;
+      continue;
+    }
+    if (texte.startsWith('~~', i)) {
+      emettre();
+      barre = !barre;
+      i += 2;
+      continue;
+    }
+    if (texte.startsWith('==', i)) {
+      emettre();
+      surligne = !surligne;
       i += 2;
       continue;
     }
@@ -225,12 +279,21 @@ String deltaVersMarkdown(List<dynamic> ops) {
         }
         if (contenu.isNotEmpty) {
           final niveau = attributs['header'];
+          final liste = attributs['list'];
+          final align = attributs['align'];
+          final suffixe = align is String && align != 'left' ? ' {align=$align}' : '';
           if (niveau is int) {
-            blocs.add('${'#' * niveau} $contenu');
+            blocs.add('${'#' * niveau} $contenu$suffixe');
           } else if (attributs['blockquote'] == true) {
-            blocs.add('> $contenu');
+            blocs.add('> $contenu$suffixe');
+          } else if (liste == 'bullet') {
+            blocs.add('- $contenu$suffixe');
+          } else if (liste == 'ordered') {
+            final precedent = blocs.isEmpty ? null : _motifNumero.firstMatch(blocs.last);
+            final n = precedent == null ? 1 : int.parse(blocs.last.split('.').first) + 1;
+            blocs.add('$n. $contenu$suffixe');
           } else {
-            blocs.add(_protegerDebut(contenu));
+            blocs.add('${_protegerDebut(contenu)}$suffixe');
           }
         }
         ligne.clear();
@@ -245,39 +308,69 @@ String deltaVersMarkdown(List<dynamic> ops) {
   final sortie = StringBuffer();
   for (var i = 0; i < blocs.length; i++) {
     if (i > 0) {
-      final citationSuivie =
-          blocs[i].startsWith('> ') && blocs[i - 1].startsWith('> ');
-      sortie.write(citationSuivie ? '\n' : '\n\n');
+      final groupe = _genreGroupe(blocs[i]);
+      final suivi = groupe != null && groupe == _genreGroupe(blocs[i - 1]);
+      sortie.write(suivi ? '\n' : '\n\n');
     }
     sortie.write(blocs[i]);
   }
   return blocs.isEmpty ? '' : '$sortie\n';
 }
 
+/// Les citations et les éléments d'une même liste restent groupés (une seule fin de ligne).
+String? _genreGroupe(String bloc) {
+  if (bloc.startsWith('> ')) return 'citation';
+  if (bloc.startsWith('- ')) return 'puce';
+  if (_motifNumero.hasMatch(bloc)) return 'numero';
+  return null;
+}
+
 String _enLigneVersMarkdown(String texte, Map attributs) {
-  var t = texte.replaceAllMapped(RegExp(r'([\\*_])'), (m) => '\\${m[1]}');
+  var t = texte
+      .replaceAllMapped(RegExp(r'([\\*_])'), (m) => '\\${m[1]}')
+      .replaceAll('~~', r'\~\~')
+      .replaceAll('==', r'\=\=')
+      .replaceAllMapped(RegExp(r'<(/?u>)'), (m) => '\\<${m[1]}');
   final gras = attributs['bold'] == true;
   final italique = attributs['italic'] == true;
-  if (!gras && !italique) return t;
+  final souligne = attributs['underline'] == true;
+  final barre = attributs['strike'] == true;
+  final surligne = attributs['background'] != null;
+  if (!gras && !italique && !souligne && !barre && !surligne) return t;
   // Les espaces restent hors des marques (« **mot** » et non « **mot ** »).
   final debut = RegExp(r'^\s*').stringMatch(t)!;
   final fin = RegExp(r'\s*$').stringMatch(t)!;
   t = t.trim();
   if (t.isEmpty) return texte;
-  final marque = gras && italique ? '***' : (gras ? '**' : '*');
-  return '$debut$marque$t$marque$fin';
+  if (gras || italique) {
+    final marque = gras && italique ? '***' : (gras ? '**' : '*');
+    t = '$marque$t$marque';
+  }
+  if (barre) t = '~~$t~~';
+  if (surligne) t = '==$t==';
+  if (souligne) t = '<u>$t</u>';
+  return '$debut$t$fin';
 }
 
 String _protegerDebut(String ligne) {
   if (ligne.startsWith('#') || ligne.startsWith('>')) return '\\$ligne';
   if (_motifSeparateur.hasMatch(ligne)) return '\\$ligne';
+  if (_motifPuce.hasMatch(ligne)) return '\\$ligne';
+  final numero = RegExp(r'^(\d+)\. ').firstMatch(ligne);
+  if (numero != null) return '${numero[1]}\\${ligne.substring(numero[1]!.length)}';
   return ligne;
 }
 
 /// Nombre de mots, comme un traitement de texte (« l'arrivée » = 1 mot).
+/// Les marques (puces, numéros, alignement, balises) ne comptent pas.
 int compterMots(String markdown) => markdown
     .split('\n')
     .where((l) => !_motifImageFiche.hasMatch(l.trim()))
+    .map((l) => l
+        .trim()
+        .replaceFirst(_motifAlignement, '')
+        .replaceFirst(RegExp(r'^(?:[-+]|\d+\.) '), '')
+        .replaceAll(RegExp(r'</?u>'), ''))
     .join('\n')
     .split(RegExp(r'\s+'))
     .where((m) => RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(m))

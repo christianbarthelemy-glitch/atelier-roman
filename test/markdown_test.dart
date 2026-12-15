@@ -88,4 +88,29 @@ void main() {
     expect(compterMots("L'arrivée d'**Alice** — enfin !"), 3);
     expect(compterMots(scene), 20);
   });
+
+  test('styles étendus, listes et alignements : aller-retour', () {
+    const md =
+        'Du <u>souligné</u>, du ~~barré~~ et du ==surligné==.\n\n'
+        '## Titre centré {align=center}\n\n'
+        'Un paragraphe justifié. {align=justify}\n\n'
+        '- premier\n- second\n\n'
+        '1. un\n2. deux\n3. trois\n\n'
+        r'1\. pas une liste, \~\~ ni \=\= ni \<u>' '\n';
+    final ops = markdownVersDelta(md);
+    expect(ops[1], {
+      'insert': 'souligné',
+      'attributes': {'underline': true},
+    });
+    expect(ops.where((o) => (o['attributes'] as Map?)?['strike'] == true).length, 1);
+    expect(ops.where((o) => (o['attributes'] as Map?)?['background'] == couleurSurligneur).length, 1);
+    expect(ops.where((o) => (o['attributes'] as Map?)?['list'] == 'bullet').length, 2);
+    expect(ops.where((o) => (o['attributes'] as Map?)?['list'] == 'ordered').length, 3);
+    expect(ops.where((o) => (o['attributes'] as Map?)?['align'] == 'center').length, 1);
+    expect(deltaVersMarkdown(ops), md);
+  });
+
+  test('compte les mots sans les marques', () {
+    expect(compterMots('- un\n1. deux trois\nquatre {align=center}\n~~cinq~~ <u>six</u> ==sept=='), 7);
+  });
 }
