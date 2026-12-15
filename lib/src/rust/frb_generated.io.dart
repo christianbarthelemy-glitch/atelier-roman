@@ -4,6 +4,7 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'api/chronologie.dart';
+import 'api/idees.dart';
 import 'api/orthographe.dart';
 import 'api/projet.dart';
 import 'api/synchro.dart';
@@ -46,6 +47,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_i_32(dynamic raw);
 
   @protected
+  IdeeInfo dco_decode_idee_info(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -58,6 +62,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FicheInfo> dco_decode_list_fiche_info(dynamic raw);
 
   @protected
+  List<IdeeInfo> dco_decode_list_idee_info(dynamic raw);
+
+  @protected
   List<MotInconnu> dco_decode_list_mot_inconnu(dynamic raw);
 
   @protected
@@ -65,6 +72,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProjetResume> dco_decode_list_projet_resume(dynamic raw);
+
+  @protected
+  List<RelationInfo> dco_decode_list_relation_info(dynamic raw);
 
   @protected
   List<SceneInfo> dco_decode_list_scene_info(dynamic raw);
@@ -86,6 +96,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RapportSynchro dco_decode_rapport_synchro(dynamic raw);
+
+  @protected
+  RelationInfo dco_decode_relation_info(dynamic raw);
 
   @protected
   SceneInfo dco_decode_scene_info(dynamic raw);
@@ -124,6 +137,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
+  IdeeInfo sse_decode_idee_info(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -140,6 +156,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FicheInfo> sse_decode_list_fiche_info(SseDeserializer deserializer);
 
   @protected
+  List<IdeeInfo> sse_decode_list_idee_info(SseDeserializer deserializer);
+
+  @protected
   List<MotInconnu> sse_decode_list_mot_inconnu(SseDeserializer deserializer);
 
   @protected
@@ -147,6 +166,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<ProjetResume> sse_decode_list_projet_resume(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<RelationInfo> sse_decode_list_relation_info(
     SseDeserializer deserializer,
   );
 
@@ -172,6 +196,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   RapportSynchro sse_decode_rapport_synchro(SseDeserializer deserializer);
+
+  @protected
+  RelationInfo sse_decode_relation_info(SseDeserializer deserializer);
 
   @protected
   SceneInfo sse_decode_scene_info(SseDeserializer deserializer);
@@ -210,6 +237,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_idee_info(IdeeInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -231,6 +261,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_idee_info(List<IdeeInfo> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_mot_inconnu(
     List<MotInconnu> self,
     SseSerializer serializer,
@@ -245,6 +278,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_projet_resume(
     List<ProjetResume> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_relation_info(
+    List<RelationInfo> self,
     SseSerializer serializer,
   );
 
@@ -277,6 +316,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     RapportSynchro self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_relation_info(RelationInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_scene_info(SceneInfo self, SseSerializer serializer);
