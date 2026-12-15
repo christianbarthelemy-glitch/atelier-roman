@@ -10,6 +10,7 @@
 //!   fiches/<type>/<nom>.md      en-tête YAML = champs, corps = notes libres
 //!   modeles/<type>.schema.json  champs de la fiche, définis par l'utilisateur
 //!   chronologie/<nom>.md        événements datés (en-tête : titre, date, fin, fiches)
+//!   idees/<nom>.md              boîte à idées (titre, etiquettes, cree)
 //!   medias/                     images
 //!   .cache/                     index local, jamais synchronisé
 //! ```
@@ -17,6 +18,8 @@
 //! Ce module ne dépend pas de Tauri, pour rester testable et réutilisable.
 
 pub mod chronologie;
+pub mod idees;
+pub mod relations;
 pub mod synchro;
 pub mod webdav;
 

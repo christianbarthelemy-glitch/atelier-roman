@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ecrans/accueil.dart';
 import 'reglages.dart';
 import 'synchro.dart';
+import 'src/rust/api/grammaire.dart' show definirTypographie, preparerGrammaire;
 import 'src/rust/api/orthographe.dart' show preparerOrthographe;
 import 'src/rust/frb_generated.dart';
 
@@ -14,6 +15,8 @@ Future<void> main() async {
   await Reglages.instance.charger();
   await Synchro.instance.charger();
   preparerOrthographe(); // charge le dictionnaire en arrière-plan
+  if (Reglages.instance.typographie) definirTypographie(active: true);
+  if (Reglages.instance.grammaire) preparerGrammaire(); // Grammalecte, en arrière-plan
   runApp(const AtelierRoman());
 }
 

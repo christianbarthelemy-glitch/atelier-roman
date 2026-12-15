@@ -4,6 +4,7 @@ import '../modele.dart';
 import '../src/rust/api/projet.dart';
 import 'analyse.dart';
 import 'chronologie.dart';
+import 'idees.dart';
 import 'editeur.dart';
 import 'fiche.dart';
 import 'reglages.dart';
@@ -11,7 +12,7 @@ import '../stockage.dart';
 import '../synchro.dart';
 import 'saisie.dart';
 
-enum Genre { scene, fiche, analyse, chronologie }
+enum Genre { scene, fiche, analyse, chronologie, idees }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -155,6 +156,12 @@ class _EcranProjetState extends State<EcranProjet> {
   /// Bouton engrenage, en bas du panneau de gauche.
   Widget _piedPanneau(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
+          leading: const Icon(Icons.lightbulb_outline),
+          title: const Text('Boîte à idées'),
+          selected: _selection?.genre == Genre.idees,
+          onTap: () => _choisir(const Selection(Genre.idees, '')),
+        ),
+        ListTile(
           leading: const Icon(Icons.view_timeline_outlined),
           title: const Text('Chronologie'),
           selected: _selection?.genre == Genre.chronologie,
@@ -221,12 +228,24 @@ class _EcranProjetState extends State<EcranProjet> {
           projet: _projet,
           onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
         ),
+      Genre.idees => EcranIdees(
+          key: ValueKey(_projet.racine),
+          projet: _projet,
+          onModifie: _recharger,
+          onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+        ),
       Genre.chronologie => EcranChronologie(
           key: ValueKey(_projet),
           projet: _projet,
           onOuvrir: (genre, c) => _choisir(Selection(genre == 'scene' ? Genre.scene : Genre.fiche, c)),
         ),
-      Genre.fiche => FormulaireFiche(key: ValueKey(s.chemin), projet: _projet, chemin: s.chemin, onModifie: _recharger),
+      Genre.fiche => FormulaireFiche(
+          key: ValueKey(s.chemin),
+          projet: _projet,
+          chemin: s.chemin,
+          onModifie: _recharger,
+          onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+        ),
     };
   }
 

@@ -52,4 +52,38 @@ void main() {
     ];
     expect(deltaVersMarkdown(marque), '**Un mott**\n');
   });
+  test("grammaire en bleu, l'orthographe l'emporte quand les deux se recouvrent", () {
+    final doc = [
+      {'insert': 'Les enfant mangue.\n'},
+    ];
+    final ops = calculerMarquage(doc, [(11, 6)], [(4, 6), (11, 6)]);
+    expect(ops, [
+      {'retain': 4},
+      {
+        'retain': 6,
+        'attributes': {'color': couleurGrammaire},
+      },
+      {'retain': 1},
+      {
+        'retain': 6,
+        'attributes': {'color': couleurFaute},
+      },
+    ]);
+    // Une faute de grammaire corrigée : le marquage est retiré.
+    final marque = [
+      {'insert': 'Les '},
+      {
+        'insert': 'enfant',
+        'attributes': {'color': couleurGrammaire},
+      },
+      {'insert': ' mangent.\n'},
+    ];
+    expect(calculerMarquage(marque, []), [
+      {'retain': 4},
+      {
+        'retain': 6,
+        'attributes': {'color': null},
+      },
+    ]);
+  });
 }

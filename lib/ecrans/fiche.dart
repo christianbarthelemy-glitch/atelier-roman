@@ -8,14 +8,18 @@ import '../modele.dart';
 import '../reglages.dart';
 import '../synchro.dart';
 import '../src/rust/api/projet.dart';
+import '../src/rust/api/idees.dart' show listerRelations, RelationInfo;
+import '../stockage.dart';
+import 'chronologie.dart' show AnnuaireFiches;
 import 'editeur.dart' show imageDuProjet;
 
 /// Formulaire d'une fiche, généré à partir de son modèle (`modeles/<type>.schema.json`).
 class FormulaireFiche extends StatefulWidget {
-  const FormulaireFiche({super.key, required this.projet, required this.chemin, required this.onModifie});
+  const FormulaireFiche({super.key, required this.projet, required this.chemin, required this.onModifie, this.onOuvrirFiche});
   final ProjetInfo projet;
   final String chemin;
   final VoidCallback onModifie;
+  final void Function(String chemin)? onOuvrirFiche;
 
   @override
   State<FormulaireFiche> createState() => _FormulaireFicheState();
@@ -29,6 +33,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
   bool _modifie = false;
   String? _erreur;
   Timer? _minuterie;
+  List<RelationInfo> _toutesRelations = [];
 
   TypeFicheInfo? get _type =>
       widget.projet.typesFiches.where((t) => widget.chemin.startsWith('fiches/${t.id}/')).firstOrNull;
@@ -46,6 +51,8 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
       _meta = (jsonDecode(d.metaJson) as Map).cast<String, dynamic>();
       _notes.text = d.corps;
       setState(() => _charge = true);
+      final r = await listerRelations(dossier: widget.projet.racine, modelesAppli: await dossierModelesAppli());
+      if (mounted) setState(() => _toutesRelations = r);
     } catch (e) {
       setState(() => _erreur = '$e');
     }
@@ -217,6 +224,79 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     );
   }
 
+  /// Relations écrites dans cette fiche : `relations: [{fiche, type, note}]`.
+  List<Map<String, dynamic>> get _relations => [
+        for (final r in (_meta['relations'] as List?) ?? const [])
+          if (r is Map) r.cast<String, dynamic>(),
+      ];
+
+  void _ecrireRelations(List<Map<String, dynamic>> v) => _changer('relations', v.isEmpty ? null : v);
+
+  Future<void> _editerRelation([int? indice]) async {
+    final liste = _relations;
+    final r = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _DialogueRelation(
+        projet: widget.projet,
+        depuis: widget.chemin,
+        initiale: indice == null ? null : liste[indice],
+        natures: {
+          ...relationsCourantes,
+          for (final r in _toutesRelations) r.nature,
+          for (final r in liste) '${r['type'] ?? ''}',
+        }.where((n) => n.isNotEmpty).toList(),
+      ),
+    );
+    if (r == null) return;
+    indice == null ? liste.add(r) : liste[indice] = r;
+    _ecrireRelations(liste);
+  }
+
+  Widget _sectionRelations(ThemeData theme) {
+    final annuaire = AnnuaireFiches(widget.projet);
+    final liste = _relations;
+    final entrantes = _toutesRelations.where((r) => r.vers == widget.chemin && r.de != widget.chemin).toList();
+    final nomIci = (_meta['nom'] as String?) ?? 'cette fiche';
+    Widget lien(String chemin) => InkWell(
+          onTap: widget.onOuvrirFiche == null ? null : () => widget.onOuvrirFiche!(chemin),
+          child: Text(annuaire.nom(chemin), style: TextStyle(color: theme.colorScheme.primary, fontWeight: FontWeight.w600)),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text('Relations', style: theme.textTheme.titleMedium)),
+        TextButton.icon(onPressed: () => _editerRelation(), icon: const Icon(Icons.add_link), label: const Text('Ajouter une relation')),
+      ]),
+      if (liste.isEmpty && entrantes.isEmpty)
+        Text('Aucune relation. Exemple : « sœur de » Jean, « habite à » Le port.', style: theme.textTheme.bodySmall),
+      for (final (i, r) in liste.indexed)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(AnnuaireFiches.icone(annuaire.fiches['${r['fiche']}']?.typeId ?? '')),
+          title: Wrap(spacing: 6, children: [Text('${r['type'] ?? ''}'), lien('${r['fiche']}')]),
+          subtitle: '${r['note'] ?? ''}'.isEmpty ? null : Text('${r['note']}'),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'Modifier', icon: const Icon(Icons.edit_outlined), onPressed: () => _editerRelation(i)),
+            IconButton(
+              tooltip: 'Retirer',
+              icon: const Icon(Icons.link_off),
+              onPressed: () => _ecrireRelations(liste..removeAt(i)),
+            ),
+          ]),
+        ),
+      if (entrantes.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        Text('Indiquées dans d\'autres fiches', style: theme.textTheme.labelLarge),
+        for (final r in entrantes)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(AnnuaireFiches.icone(annuaire.fiches[r.de]?.typeId ?? '')),
+            title: Wrap(spacing: 6, children: [lien(r.de), Text(r.nature), Text(nomIci)]),
+            subtitle: r.note.isEmpty ? null : Text(r.note),
+          ),
+      ],
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -244,6 +324,8 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
             const SizedBox(height: 16),
             if (modele != null)
               for (final champ in modele.champs) ...[_champ(champ), const SizedBox(height: 16)],
+            _sectionRelations(theme),
+            const SizedBox(height: 16),
             TextField(
               controller: _notes,
               decoration: const InputDecoration(labelText: 'Notes libres', border: OutlineInputBorder(), alignLabelWithHint: true),
@@ -264,4 +346,106 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
       ),
     );
   }
+}
+
+/// Natures de relation proposées (on peut en taper d'autres).
+const relationsCourantes = [
+  'père de', 'mère de', 'fils de', 'fille de', 'frère de', 'sœur de', 'époux de', 'épouse de',
+  'amoureux de', 'amoureuse de', 'ami de', 'amie de', 'ennemi de', 'ennemie de', 'rival de', 'rivale de',
+  'collègue de', 'employé de', 'patron de', 'mentor de', 'élève de', 'habite à', 'travaille à', 'né à', 'née à',
+  'possède', 'se trouve à',
+];
+
+class _DialogueRelation extends StatefulWidget {
+  const _DialogueRelation({required this.projet, required this.depuis, required this.natures, this.initiale});
+  final ProjetInfo projet;
+  final String depuis;
+  final List<String> natures;
+  final Map<String, dynamic>? initiale;
+
+  @override
+  State<_DialogueRelation> createState() => _DialogueRelationState();
+}
+
+class _DialogueRelationState extends State<_DialogueRelation> {
+  late String? _fiche = widget.initiale?['fiche'] as String?;
+  late final _nature = TextEditingController(text: '${widget.initiale?['type'] ?? ''}');
+  late final _note = TextEditingController(text: '${widget.initiale?['note'] ?? ''}');
+
+  void _valider() {
+    if (_fiche == null || _nature.text.trim().isEmpty) return;
+    Navigator.of(context).pop(<String, dynamic>{
+      'fiche': _fiche,
+      'type': _nature.text.trim(),
+      if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final annuaire = AnnuaireFiches(widget.projet);
+    final fiches = annuaire.fiches.entries.where((e) => e.key != widget.depuis).toList()
+      ..sort((a, b) => a.value.nom.toLowerCase().compareTo(b.value.nom.toLowerCase()));
+    return AlertDialog(
+      title: Text(widget.initiale == null ? 'Nouvelle relation' : 'Relation'),
+      content: SizedBox(
+        width: 480,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Autocomplete<String>(
+            initialValue: _nature.value,
+            optionsBuilder: (v) {
+              final q = _simple(v.text.trim());
+              return widget.natures.where((n) => _simple(n).contains(q));
+            },
+            onSelected: (v) => _nature.text = v,
+            fieldViewBuilder: (context, c, focus, _) => TextField(
+              controller: c,
+              focusNode: focus,
+              autofocus: true,
+              onChanged: (v) => _nature.text = v,
+              decoration: const InputDecoration(labelText: 'Nature du lien', helperText: 'Par exemple : sœur de, habite à, rival de'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: fiches.any((e) => e.key == _fiche) ? _fiche : null,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Avec'),
+            items: [
+              for (final e in fiches)
+                DropdownMenuItem(
+                  value: e.key,
+                  child: Row(children: [
+                    Icon(AnnuaireFiches.icone(e.value.typeId), size: 18),
+                    const SizedBox(width: 8),
+                    Text(e.value.nom),
+                    const SizedBox(width: 6),
+                    Text('(${e.value.type})', style: Theme.of(context).textTheme.bodySmall),
+                  ]),
+                ),
+            ],
+            onChanged: (v) => setState(() => _fiche = v),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: _note, decoration: const InputDecoration(labelText: 'Précision (facultatif)')),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annuler')),
+        FilledButton(onPressed: _valider, child: const Text('Valider')),
+      ],
+    );
+  }
+}
+
+/// Minuscules sans accents, pour chercher « soeur » et trouver « sœur ».
+String _simple(String s) {
+  const de = 'àâäáãéèêëíìîïóòôöõúùûüçÿñ';
+  const vers = 'aaaaaeeeeiiiiooooouuuucyn';
+  final b = StringBuffer();
+  for (final c in s.toLowerCase().split('')) {
+    final i = de.indexOf(c);
+    b.write(c == 'œ' ? 'oe' : c == 'æ' ? 'ae' : i >= 0 ? vers[i] : c);
+  }
+  return b.toString();
 }

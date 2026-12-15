@@ -12,6 +12,12 @@ flutter_rust_bridge = "=2.13.0"
 atelier-noyau = { path = "../noyau" }
 serde_json = { version = "1", features = ["preserve_order"] }
 spellbook = "0.4"
+rquickjs = "0.15"
+flate2 = "1"
+
+# Sur Android, rquickjs ne fournit pas de liaisons C toutes faites : on les génère.
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "0.15", features = ["bindgen"] }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
