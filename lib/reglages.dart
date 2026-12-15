@@ -58,6 +58,12 @@ class Reglages extends ChangeNotifier {
   /// Souligne les mots inconnus du dictionnaire.
   bool correcteur = true;
 
+  /// Correcteur de grammaire (Grammalecte).
+  bool grammaire = true;
+
+  /// Grammaire : signaler aussi la typographie fine (apostrophe typographique, espaces insécables).
+  bool typographie = false;
+
   /// Affiche la description et les objectifs du chapitre au-dessus du texte.
   bool donneesChapitreVisibles = true;
 
@@ -83,6 +89,8 @@ class Reglages extends ChangeNotifier {
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
       correcteur = (j['correcteur'] as bool?) ?? correcteur;
+      grammaire = (j['grammaire'] as bool?) ?? grammaire;
+      typographie = (j['typographie'] as bool?) ?? typographie;
     } catch (_) {
       // Fichier abîmé : on garde les valeurs par défaut.
     }
@@ -101,6 +109,8 @@ class Reglages extends ChangeNotifier {
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,
         'correcteur': correcteur,
+        'grammaire': grammaire,
+        'typographie': typographie,
       };
 
   /// Applique une modification, prévient l'interface et enregistre.

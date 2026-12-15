@@ -11,6 +11,7 @@ import '../dictee.dart';
 import '../markdown.dart';
 import '../modele.dart';
 import '../orthographe.dart';
+import '../src/rust/api/grammaire.dart' show FauteGrammaire, verifierGrammaire;
 import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
 import '../reglages.dart';
 import '../synchro.dart';
@@ -66,6 +67,9 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   /// Correcteur : mots inconnus du dernier passage (début, longueur).
   List<(int, int)> _fautes = [];
+
+  /// Fautes de grammaire du dernier passage.
+  List<FauteGrammaire> _grammaire = [];
   Timer? _minuterieOrtho;
 
   late final Dictee _dictee = Dictee(
@@ -87,13 +91,18 @@ class _EditeurSceneState extends State<EditeurScene> {
     _charger();
   }
 
-  bool _correcteurAvant = Reglages.instance.correcteur;
+  String _correcteurAvant = _etatCorrecteurs();
+
+  static String _etatCorrecteurs() {
+    final r = Reglages.instance;
+    return '${r.correcteur} ${r.grammaire} ${r.typographie}';
+  }
 
   void _reglagesChanges() {
     if (!mounted) return;
     setState(() {});
-    if (_correcteurAvant != Reglages.instance.correcteur) {
-      _correcteurAvant = Reglages.instance.correcteur;
+    if (_correcteurAvant != _etatCorrecteurs()) {
+      _correcteurAvant = _etatCorrecteurs();
       _verifierOrthographe();
     }
   }
@@ -202,10 +211,26 @@ class _EditeurSceneState extends State<EditeurScene> {
         return;
       }
     }
+    var grammaire = <FauteGrammaire>[];
+    if (Reglages.instance.grammaire) {
+      try {
+        grammaire = await verifierGrammaire(texte: texte);
+      } catch (_) {
+        // Grammalecte indisponible : on garde l'orthographe.
+      }
+    }
     // Le texte a changé pendant la vérification : on recommencera au prochain arrêt de frappe.
     if (!mounted || _controleur != c || c.document.toPlainText() != texte) return;
     _fautes = plages;
-    final ops = calculerMarquage(c.document.toDelta().toJson(), plages);
+    _grammaire = grammaire;
+    _appliquerMarquage();
+  }
+
+  /// Met à jour les soulignements (orthographe et grammaire), hors historique d'annulation.
+  void _appliquerMarquage() {
+    final c = _controleur;
+    if (c == null) return;
+    final ops = calculerMarquage(c.document.toDelta().toJson(), _fautes, [for (final f in _grammaire) (f.debut, f.longueur)]);
     if (ops.isEmpty) return;
     final historique = c.document.history;
     historique.ignoreChange = true;
@@ -227,11 +252,73 @@ class _EditeurSceneState extends State<EditeurScene> {
     return null;
   }
 
-  /// Menu du clic droit : propositions de remplacement si le curseur est sur un mot inconnu.
+  FauteGrammaire? _fauteGrammaireA(int position) {
+    for (final f in _grammaire) {
+      if (position >= f.debut && position <= f.debut + f.longueur) return f;
+    }
+    return null;
+  }
+
+  /// Menu du clic droit sur une faute de grammaire : explication et corrections.
+  Widget _menuGrammaire(BuildContext context, QuillRawEditorState etat, FauteGrammaire f) {
+    final c = _controleur!;
+    final theme = Theme.of(context);
+    void remplacer(String p) {
+      etat.hideToolbar();
+      c.replaceText(f.debut, f.longueur, p, TextSelection.collapsed(offset: f.debut + p.length));
+      c.formatText(f.debut, p.length, const ColorAttribute(null));
+      _focus.requestFocus();
+    }
+
+    final ancre = etat.contextMenuAnchors.primaryAnchor;
+    return TextFieldTapRegion(
+      child: CustomSingleChildLayout(
+        delegate: DesktopTextSelectionToolbarLayoutDelegate(anchor: ancre),
+        child: Material(
+          elevation: 6,
+          borderRadius: BorderRadius.circular(12),
+          color: theme.colorScheme.surfaceContainerHigh,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.spellcheck, size: 18, color: couleurSoulignementGrammaire),
+                  const SizedBox(width: 6),
+                  Text('Grammaire', style: theme.textTheme.labelLarge),
+                ]),
+                const SizedBox(height: 6),
+                Text(f.message, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final p in f.suggestions.take(6))
+                    FilledButton.tonal(onPressed: () => remplacer(p), child: Text(p.isEmpty ? '(supprimer)' : p)),
+                  TextButton(
+                    onPressed: () {
+                      etat.hideToolbar();
+                      _grammaire = _grammaire.where((x) => x != f).toList();
+                      _appliquerMarquage();
+                    },
+                    child: const Text('Ignorer'),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Menu du clic droit : propositions de remplacement si le curseur est sur un mot inconnu,
+  /// explication et corrections s'il est sur une faute de grammaire.
   Widget _menuContextuel(BuildContext context, QuillRawEditorState etat) {
     final c = _controleur!;
     final faute = c.selection.isValid ? _fauteA(c.selection.start) : null;
     if (faute == null || c.selection.end > faute.$1 + faute.$2) {
+      final g = c.selection.isValid && c.selection.isCollapsed ? _fauteGrammaireA(c.selection.start) : null;
+      if (g != null) return _menuGrammaire(context, etat, g);
       return QuillRawEditorConfig.defaultContextMenuBuilder(context, etat);
     }
     final (debut, longueur, mot) = faute;
@@ -564,7 +651,15 @@ class _EditeurSceneState extends State<EditeurScene> {
               placeholder: 'Il était une fois…',
               textCapitalization: TextCapitalization.sentences,
               contextMenuBuilder: _menuContextuel,
-              customStyleBuilder: (attribut) => attribut.key == 'color' && attribut.value == couleurFaute
+              customStyleBuilder: (attribut) => attribut.key == 'color' && attribut.value == couleurGrammaire
+                  ? TextStyle(
+                      color: encre,
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.wavy,
+                      decorationColor: couleurSoulignementGrammaire,
+                      decorationThickness: 1.6,
+                    )
+                  : attribut.key == 'color' && attribut.value == couleurFaute
                   ? TextStyle(
                       color: encre,
                       decoration: TextDecoration.underline,

@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1889323067;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -784213705;
 
 // Section: executor
 
@@ -330,6 +330,41 @@ fn wire__crate__api__orthographe__definir_mots_perso_impl(
                 transform_result_sse::<_, ()>((move || {
                     let output_ok = Ok::<_, ()>({
                         crate::api::orthographe::definir_mots_perso(api_mots);
+                    })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__grammaire__definir_typographie_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "definir_typographie",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_active = <bool>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::grammaire::definir_typographie(api_active);
                     })?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -786,6 +821,40 @@ fn wire__crate__api__projet__ouvrir_projet_impl(
         },
     )
 }
+fn wire__crate__api__grammaire__preparer_grammaire_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "preparer_grammaire",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Ok::<_, ()>({
+                        crate::api::grammaire::preparer_grammaire();
+                    })?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__orthographe__preparer_orthographe_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -941,6 +1010,39 @@ fn wire__crate__api__synchro__tester_nextcloud_impl(
         },
     )
 }
+fn wire__crate__api__grammaire__verifier_grammaire_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "verifier_grammaire",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_texte = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::grammaire::verifier_grammaire(api_texte)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -1005,6 +1107,26 @@ impl SseDecode for crate::api::chronologie::EvenementInfo {
             fiches: var_fiches,
             detail: var_detail,
             resume: var_resume,
+        };
+    }
+}
+
+impl SseDecode for crate::api::grammaire::FauteGrammaire {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_debut = <u32>::sse_decode(deserializer);
+        let mut var_longueur = <u32>::sse_decode(deserializer);
+        let mut var_message = <String>::sse_decode(deserializer);
+        let mut var_suggestions = <Vec<String>>::sse_decode(deserializer);
+        let mut var_regle = <String>::sse_decode(deserializer);
+        let mut var_categorie = <String>::sse_decode(deserializer);
+        return crate::api::grammaire::FauteGrammaire {
+            debut: var_debut,
+            longueur: var_longueur,
+            message: var_message,
+            suggestions: var_suggestions,
+            regle: var_regle,
+            categorie: var_categorie,
         };
     }
 }
@@ -1077,6 +1199,20 @@ impl SseDecode for Vec<crate::api::chronologie::EvenementInfo> {
         let mut ans_ = Vec::with_capacity(len_ as usize);
         for idx_ in 0..len_ {
             ans_.push(<crate::api::chronologie::EvenementInfo>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<crate::api::grammaire::FauteGrammaire> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<crate::api::grammaire::FauteGrammaire>::sse_decode(
                 deserializer,
             ));
         }
@@ -1340,38 +1476,47 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        9 => wire__crate__api__projet__ecrire_document_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__projet__importer_media_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__projet__init_app_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__projet__initialiser_modeles_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__projet__lire_document_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__projet__lire_media_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__chronologie__lister_chronologie_impl(
+        9 => {
+            wire__crate__api__grammaire__definir_typographie_impl(port, ptr, rust_vec_len, data_len)
+        }
+        10 => wire__crate__api__projet__ecrire_document_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__projet__importer_media_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__projet__init_app_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__projet__initialiser_modeles_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__projet__lire_document_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__projet__lire_media_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__chronologie__lister_chronologie_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => wire__crate__api__idees__lister_idees_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__projet__lister_projets_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__idees__lister_relations_impl(port, ptr, rust_vec_len, data_len),
-        19 => wire__crate__api__orthographe__mot_connu_impl(port, ptr, rust_vec_len, data_len),
-        20 => wire__crate__api__orthographe__mots_inconnus_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__orthographe__preparer_orthographe_impl(
+        17 => wire__crate__api__idees__lister_idees_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__projet__lister_projets_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__idees__lister_relations_impl(port, ptr, rust_vec_len, data_len),
+        20 => wire__crate__api__orthographe__mot_connu_impl(port, ptr, rust_vec_len, data_len),
+        21 => wire__crate__api__orthographe__mots_inconnus_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
+        23 => {
+            wire__crate__api__grammaire__preparer_grammaire_impl(port, ptr, rust_vec_len, data_len)
+        }
+        24 => wire__crate__api__orthographe__preparer_orthographe_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__orthographe__suggestions_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__synchro__synchroniser_nextcloud_impl(
+        25 => wire__crate__api__orthographe__suggestions_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__synchro__synchroniser_nextcloud_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        25 => wire__crate__api__synchro__tester_nextcloud_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__synchro__tester_nextcloud_impl(port, ptr, rust_vec_len, data_len),
+        28 => {
+            wire__crate__api__grammaire__verifier_grammaire_impl(port, ptr, rust_vec_len, data_len)
+        }
         _ => unreachable!(),
     }
 }
@@ -1458,6 +1603,31 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::chronologie::EvenementInfo>
     for crate::api::chronologie::EvenementInfo
 {
     fn into_into_dart(self) -> crate::api::chronologie::EvenementInfo {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::grammaire::FauteGrammaire {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.debut.into_into_dart().into_dart(),
+            self.longueur.into_into_dart().into_dart(),
+            self.message.into_into_dart().into_dart(),
+            self.suggestions.into_into_dart().into_dart(),
+            self.regle.into_into_dart().into_dart(),
+            self.categorie.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::grammaire::FauteGrammaire
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::grammaire::FauteGrammaire>
+    for crate::api::grammaire::FauteGrammaire
+{
+    fn into_into_dart(self) -> crate::api::grammaire::FauteGrammaire {
         self
     }
 }
@@ -1700,6 +1870,18 @@ impl SseEncode for crate::api::chronologie::EvenementInfo {
     }
 }
 
+impl SseEncode for crate::api::grammaire::FauteGrammaire {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.debut, serializer);
+        <u32>::sse_encode(self.longueur, serializer);
+        <String>::sse_encode(self.message, serializer);
+        <Vec<String>>::sse_encode(self.suggestions, serializer);
+        <String>::sse_encode(self.regle, serializer);
+        <String>::sse_encode(self.categorie, serializer);
+    }
+}
+
 impl SseEncode for crate::api::projet::FicheInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -1752,6 +1934,16 @@ impl SseEncode for Vec<crate::api::chronologie::EvenementInfo> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::chronologie::EvenementInfo>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<crate::api::grammaire::FauteGrammaire> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <crate::api::grammaire::FauteGrammaire>::sse_encode(item, serializer);
         }
     }
 }

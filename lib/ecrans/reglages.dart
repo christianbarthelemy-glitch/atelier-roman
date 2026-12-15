@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../orthographe.dart';
 import '../reglages.dart';
+import '../src/rust/api/grammaire.dart' show definirTypographie;
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import '../synchro.dart';
@@ -255,6 +256,28 @@ class _EcritureState extends State<_Ecriture> {
         ),
         const SizedBox(height: 8),
         const _DictionnairePerso(),
+      ]),
+      _section(context, 'Correcteur de grammaire (Grammalecte)', [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Souligner les fautes de grammaire'),
+          subtitle: const Text('Accords, conjugaisons, participes passés, homophones (a/à, ces/ses…), ponctuation. '
+              'Soulignées en bleu ; clic droit pour l\'explication et les corrections. Fonctionne sans Internet.'),
+          value: r.grammaire,
+          onChanged: (v) => r.modifier((r) => r.grammaire = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Vérifier aussi la typographie fine'),
+          subtitle: const Text('Apostrophe typographique (’ au lieu de \'), espaces insécables avant ; : ! ?'),
+          value: r.typographie,
+          onChanged: r.grammaire
+              ? (v) {
+                  r.modifier((r) => r.typographie = v);
+                  definirTypographie(active: v);
+                }
+              : null,
+        ),
       ]),
       _section(context, 'Aperçu', [
         Container(

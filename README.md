@@ -4,7 +4,7 @@ Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (tél�
 
 ![L'éditeur sous Linux](docs/captures/editeur.png)
 
-> **Prototype.** Cette version sert à essayer l'écriture, la dictée, la chronologie et la synchronisation **Nextcloud**. La synchronisation Google Drive viendra ensuite.
+> **Prototype.** Cette version sert à essayer l'écriture, la dictée, les correcteurs d'orthographe et de grammaire, la chronologie, la boîte à idées et la synchronisation **Nextcloud**. La synchronisation Google Drive viendra ensuite.
 
 ## Sommaire
 
@@ -108,8 +108,11 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Dictée (Android)** : touchez le **micro**, autorisez l'accès au micro la première fois, puis parlez. Le texte s'insère à l'endroit du curseur. La dictée continue après chaque pause ; touchez à nouveau le micro pour l'arrêter. Vous pouvez dicter la ponctuation : « virgule », « point » (en fin de phrase), « point d'interrogation », « point d'exclamation », « deux points », « point virgule », « points de suspension », « ouvrez les guillemets », « fermez les guillemets », « à la ligne ».
 - **Description et objectifs du chapitre** : au-dessus du texte, deux cadres « Description du chapitre » et « Objectifs du récit ». Le petit bouton ⌃ à droite du titre du chapitre les masque ou les affiche.
 - **Barre d'outils** : annuler/rétablir, gras, italique, souligné, barré, alignements (gauche, centré, droite, justifié), style du paragraphe (Normal, Titre 1 à 3, Citation), listes numérotées et à puces, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (police et taille), recherche.
-- **Correcteur orthographique** : les mots inconnus sont soulignés en rouge ondulé. **Clic droit** sur un mot souligné : choisissez une proposition de remplacement, ou **Ajouter au dictionnaire**. Les noms de vos fiches (personnages, lieux…) sont acceptés automatiquement. Il vérifie l'orthographe des mots, pas la grammaire ni les accords. Désactivable dans Réglages → Écriture, où vous pouvez aussi retirer des mots de votre dictionnaire personnel.
+- **Correcteur orthographique** : les mots inconnus sont soulignés en rouge ondulé. **Clic droit** sur un mot souligné : choisissez une proposition de remplacement, ou **Ajouter au dictionnaire**. Les noms de vos fiches (personnages, lieux…) sont acceptés automatiquement. Désactivable dans Réglages → Écriture, où vous pouvez aussi retirer des mots de votre dictionnaire personnel.
+- **Correcteur de grammaire** ([Grammalecte](https://grammalecte.net), intégré, sans Internet) : accords, conjugaisons, participes passés, homophones (a/à, ces/ses…), ponctuation. Les fautes sont soulignées en **bleu** ondulé. **Clic droit** sur une faute : l'explication, les corrections proposées (cliquez pour remplacer) et **Ignorer**. Réglages → Écriture : désactiver la grammaire, ou vérifier aussi la typographie fine (apostrophe typographique ’, espaces insécables avant ; : ! ?), désactivée par défaut.
 - **Analyse du manuscrit** (en bas du panneau de gauche) : nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description (expliquée en bas de l'écran). Touchez une ligne pour le détail, ✎ pour l'ouvrir dans l'éditeur.
+- **Boîte à idées** (en bas du panneau de gauche) : tapez une idée dans le cadre du haut puis **Noter** (ou **Ctrl + Entrée**) ; sur Android, le micro permet de la dicter. Un mot précédé de `#` devient une étiquette (`#intrigue`, `#alice`) : touchez une étiquette pour ne voir que ces idées, ou cherchez dans le champ **Rechercher**. Touchez une idée pour lui donner un titre, la compléter, la supprimer, ou **Créer la scène** : une scène est ajoutée à la fin du chapitre choisi, avec le texte de l'idée, et l'idée quitte la boîte.
+- **Relations entre fiches** : en bas d'une fiche, **Ajouter une relation** : la nature du lien en texte libre (« sœur de », « habite à », « rival de »… des propositions s'affichent en tapant), la fiche concernée, et une précision facultative. La relation apparaît aussi dans l'autre fiche, sous « Indiquées dans d'autres fiches ». Touchez un nom pour ouvrir sa fiche.
 - **Chronologie** (en bas du panneau de gauche) : la frise de l'histoire, dans l'ordre des dates. Elle réunit :
   - les **événements** que vous créez avec **Nouvel événement** (titre, date, date de fin facultative, personnages et lieux concernés, ce qui se passe). Touchez un événement pour le modifier ou le supprimer ;
   - les **scènes datées** : sous le titre d'une scène, touchez **Dater dans l'histoire**. Le bouton 👤+ à côté lie la scène à des personnages ou des lieux ;
@@ -119,7 +122,7 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Synchronisation Nextcloud** : voir [ci-dessous](#synchroniser-avec-nextcloud).
 - **Réglages** : bouton ⚙ **Réglages** en bas du panneau de gauche (ou en bas à gauche de l'accueil) :
   - **Apparence** : thème clair, sombre ou celui du système ; couleur du fond et de la page ; taille de l'interface.
-  - **Écriture** : police, taille du texte, interligne, avec un aperçu.
+  - **Écriture** : police, taille du texte, interligne, avec un aperçu ; correcteurs d'orthographe et de grammaire.
   - **Sauvegarde** : dossier où sont rangés les romans (choisissez par exemple un dossier synchronisé Nextcloud) ; sauvegarde automatique oui/non et fréquence (dès une pause de frappe, ou toutes les 1, 2, 5, 10, 15 ou 30 minutes). Sans sauvegarde automatique, enregistrez avec **Ctrl + S** ou le bouton **Enregistrer** ; le texte est quand même enregistré quand vous changez de scène, pour ne rien perdre.
   - **Modèles de fiches** : voir ci-dessous.
 - **Modèles de fiches** (Réglages → Modèles de fiches) : chaque type de fiche (Personnages, Lieux…) a une liste de champs. Pour chaque champ : son **nom**, une **explication** affichée sous le champ, et son **type** : texte court, texte long, nombre, date, case à cocher, liste de choix (un choix par ligne), image, lien vers une autre fiche. Glissez la poignée ≡ pour changer l'ordre ; **Nouveau type de fiche** pour créer par exemple « Objets » ou « Époques ».
@@ -305,10 +308,20 @@ MonRoman/
     01-larrivee/
       _chapitre.md                 titre, description et objectifs du chapitre
       001-le-quai.md               une scène : en-tête YAML + texte Markdown
-  fiches/personnages/alice.md      en-tête YAML = champs de la fiche, corps = notes
+  fiches/personnages/alice.md      en-tête YAML = champs de la fiche (et relations), corps = notes
+  idees/le-phare.md                une idée : titre, etiquettes, cree + texte
   modeles/personnages.schema.json  (facultatif) modèle propre à ce roman
   chronologie/la-lettre.md         un événement : titre, date, fin, fiches liées + texte
   medias/alice.png
+```
+
+Les relations d'une fiche sont dans son en-tête :
+
+```yaml
+relations:
+- fiche: fiches/personnages/jean-kerbrat.md
+  type: frère de
+  note: ils ne se parlent plus
 ```
 
 La date d'une scène et ses fiches liées sont dans son en-tête :
@@ -338,11 +351,12 @@ Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>so
 | `rust/` | Pont entre le cœur Rust et l'interface ([flutter_rust_bridge](https://cjycode.com/flutter_rust_bridge/)). |
 | `lib/` | Interface Flutter : écrans, éditeur [flutter_quill](https://pub.dev/packages/flutter_quill), dictée, conversion Markdown. |
 | `outils/paquet-deb.sh` | Fabrication du paquet `.deb`. |
+| `rust/grammalecte/`, `outils/grammalecte.sh` | Correcteur de grammaire Grammalecte (version JavaScript compilée), exécuté par le moteur QuickJS intégré au cœur Rust. Le script le met à jour. |
 | `.github/workflows/construction.yml` | Tests, constructions Linux/Windows/Android et publication des versions. |
 
 Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 
-Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
+Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. Le correcteur de grammaire est [Grammalecte](https://grammalecte.net) 2.3.0 (Olivier R., **licence GPL v3**, fichiers dans `rust/grammalecte/`), exécuté par [rquickjs](https://crates.io/crates/rquickjs). Comme il est intégré à l'application, une diffusion publique d'Atelier Roman devra se faire sous une licence compatible avec la GPL v3. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
 
 **À venir :** synchronisation Google Drive, dictée hors ligne Whisper, export DOCX/EPUB/PDF.
 

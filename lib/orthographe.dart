@@ -6,6 +6,7 @@
 // n'est jamais enregistré : la conversion en Markdown ignore les couleurs, et il
 // n'entre pas dans l'historique d'annulation.
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:path_provider/path_provider.dart';
 
@@ -14,6 +15,14 @@ import 'src/rust/api/projet.dart';
 
 /// Valeur réservée de l'attribut « color » qui marque un mot inconnu.
 const String couleurFaute = '#fe0001';
+
+/// Valeur réservée de l'attribut « color » qui marque une faute de grammaire.
+const String couleurGrammaire = '#0001fe';
+
+/// Couleur du soulignement ondulé des fautes de grammaire.
+const couleurSoulignementGrammaire = Color(0xFF1E6FD9);
+
+bool estMarque(Object? couleur) => couleur == couleurFaute || couleur == couleurGrammaire;
 
 class Orthographe {
   Orthographe._();
@@ -92,29 +101,32 @@ class Orthographe {
 }
 
 /// Calcule le Delta (opérations « retain ») qui fait passer le marquage actuel du
-/// document [ops] au marquage voulu [plages] (début, longueur). Renvoie une liste
-/// vide s'il n'y a rien à changer.
-List<Map<String, dynamic>> calculerMarquage(List<dynamic> ops, List<(int, int)> plages) {
+/// document [ops] au marquage voulu : [plages] (début, longueur) pour les mots
+/// inconnus, [grammaire] pour les fautes de grammaire (l'orthographe l'emporte
+/// quand les deux se recouvrent). Renvoie une liste vide s'il n'y a rien à changer.
+List<Map<String, dynamic>> calculerMarquage(List<dynamic> ops, List<(int, int)> plages, [List<(int, int)> grammaire = const []]) {
   // Marquage actuel, caractère par caractère, et caractères marquables (texte).
-  final actuel = <bool>[];
+  final actuel = <String?>[];
   final texte = <bool>[];
   for (final op in ops) {
     final insert = (op as Map)['insert'];
     final couleur = (op['attributes'] as Map?)?['color'];
     if (insert is String) {
       for (var i = 0; i < insert.length; i++) {
-        actuel.add(couleur == couleurFaute);
+        actuel.add(estMarque(couleur) ? couleur as String : null);
         texte.add(insert[i] != '\n');
       }
     } else {
-      actuel.add(false);
+      actuel.add(null);
       texte.add(false);
     }
   }
-  final voulu = List<bool>.filled(actuel.length, false);
-  for (final (debut, longueur) in plages) {
-    for (var i = debut; i < debut + longueur && i < voulu.length; i++) {
-      if (texte[i]) voulu[i] = true;
+  final voulu = List<String?>.filled(actuel.length, null);
+  for (final (couleur, liste) in [(couleurGrammaire, grammaire), (couleurFaute, plages)]) {
+    for (final (debut, longueur) in liste) {
+      for (var i = debut; i < debut + longueur && i < voulu.length; i++) {
+        if (texte[i]) voulu[i] = couleur;
+      }
     }
   }
   final sortie = <Map<String, dynamic>>[];
@@ -136,7 +148,7 @@ List<Map<String, dynamic>> calculerMarquage(List<dynamic> ops, List<(int, int)> 
     }
     sortie.add({
       'retain': n,
-      'attributes': {'color': ajout ? couleurFaute : null},
+      'attributes': {'color': ajout},
     });
   }
   return sortie;

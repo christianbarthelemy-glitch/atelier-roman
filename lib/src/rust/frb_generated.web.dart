@@ -7,6 +7,7 @@
 // ignore_for_file: argument_type_not_assignable
 
 import 'api/chronologie.dart';
+import 'api/grammaire.dart';
 import 'api/idees.dart';
 import 'api/orthographe.dart';
 import 'api/projet.dart';
@@ -43,6 +44,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EvenementInfo dco_decode_evenement_info(dynamic raw);
 
   @protected
+  FauteGrammaire dco_decode_faute_grammaire(dynamic raw);
+
+  @protected
   FicheInfo dco_decode_fiche_info(dynamic raw);
 
   @protected
@@ -59,6 +63,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EvenementInfo> dco_decode_list_evenement_info(dynamic raw);
+
+  @protected
+  List<FauteGrammaire> dco_decode_list_faute_grammaire(dynamic raw);
 
   @protected
   List<FicheInfo> dco_decode_list_fiche_info(dynamic raw);
@@ -133,6 +140,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EvenementInfo sse_decode_evenement_info(SseDeserializer deserializer);
 
   @protected
+  FauteGrammaire sse_decode_faute_grammaire(SseDeserializer deserializer);
+
+  @protected
   FicheInfo sse_decode_fiche_info(SseDeserializer deserializer);
 
   @protected
@@ -151,6 +161,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<EvenementInfo> sse_decode_list_evenement_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<FauteGrammaire> sse_decode_list_faute_grammaire(
     SseDeserializer deserializer,
   );
 
@@ -233,6 +248,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_evenement_info(EvenementInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_faute_grammaire(
+    FauteGrammaire self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_fiche_info(FicheInfo self, SseSerializer serializer);
 
   @protected
@@ -253,6 +274,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_evenement_info(
     List<EvenementInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_faute_grammaire(
+    List<FauteGrammaire> self,
     SseSerializer serializer,
   );
 
