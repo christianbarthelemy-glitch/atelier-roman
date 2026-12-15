@@ -1,14 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dictee.dart';
 import '../markdown.dart';
 import '../modele.dart';
+import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 
 const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']);
@@ -26,12 +27,20 @@ class EditeurScene extends StatefulWidget {
     required this.chemin,
     required this.onModifie,
     required this.onOuvrirFiche,
+    required this.chapitre,
+    required this.numeroChapitre,
+    this.onTypographie,
   });
 
   final ProjetInfo projet;
   final String chemin;
+  final ChapitreInfo chapitre;
+  final int numeroChapitre;
   final VoidCallback onModifie;
   final void Function(String chemin) onOuvrirFiche;
+
+  /// Ouvre les réglages de police et de couleurs.
+  final VoidCallback? onTypographie;
 
   @override
   State<EditeurScene> createState() => _EditeurSceneState();
@@ -65,7 +74,12 @@ class _EditeurSceneState extends State<EditeurScene> {
   @override
   void initState() {
     super.initState();
+    Reglages.instance.addListener(_reglagesChanges);
     _charger();
+  }
+
+  void _reglagesChanges() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _charger() async {
@@ -91,16 +105,21 @@ class _EditeurSceneState extends State<EditeurScene> {
     }
   }
 
+  /// Sauvegarde automatique : après une pause de frappe, ou au plus tard après
+  /// l'intervalle choisi dans les réglages (la minuterie n'est pas relancée à chaque touche).
   void _planifier() {
     if (_etat != _Etat.modifie) setState(() => _etat = _Etat.modifie);
-    _minuterie?.cancel();
-    _minuterie = Timer(const Duration(milliseconds: 800), _enregistrer);
+    final r = Reglages.instance;
+    if (!r.sauvegardeAuto) return;
+    if (r.intervalleSauvegarde <= 0) _minuterie?.cancel();
+    if (r.intervalleSauvegarde > 0 && (_minuterie?.isActive ?? false)) return;
+    _minuterie = Timer(r.delaiSauvegarde, _enregistrer);
   }
 
-  Future<void> _enregistrer() async {
+  Future<void> _enregistrer({bool force = false}) async {
     _minuterie?.cancel();
     final c = _controleur;
-    if (c == null || _etat != _Etat.modifie) return;
+    if (c == null || (_etat != _Etat.modifie && !(force && _etat == _Etat.erreur))) return;
     final corps = deltaVersMarkdown(c.document.toDelta().toJson());
     _meta['titre'] = _titre.text;
     try {
@@ -123,9 +142,11 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   @override
   void dispose() {
-    // Enregistre ce qui reste avant de quitter la scène.
+    // Enregistre ce qui reste avant de quitter la scène (même sans sauvegarde automatique,
+    // pour ne jamais perdre de texte).
     if (_etat == _Etat.modifie) _enregistrer();
     if (_dictee.active) _dictee.arreter();
+    Reglages.instance.removeListener(_reglagesChanges);
     _minuterie?.cancel();
     _abonnement?.cancel();
     _controleur?.dispose();
@@ -199,7 +220,42 @@ class _EditeurSceneState extends State<EditeurScene> {
   String _nomFiche(String chemin) =>
       widget.projet.typesFiches.expand((t) => t.fiches).where((f) => f.chemin == chemin).firstOrNull?.nom ?? chemin;
 
+  String? get _styleBloc {
+    final attrs = _controleur?.getSelectionStyle().attributes ?? const {};
+    final h = attrs[Attribute.header.key]?.value;
+    return h is int ? 'h$h' : (attrs[Attribute.blockQuote.key] != null ? 'citation' : null);
+  }
+
+  void _choisirStyleBloc(String? style) {
+    final c = _controleur;
+    if (c == null) return;
+    c.formatSelection(Attribute.clone(Attribute.header, null));
+    c.formatSelection(Attribute.clone(Attribute.blockQuote, null));
+    switch (style) {
+      case 'h1':
+        c.formatSelection(Attribute.h1);
+      case 'h2':
+        c.formatSelection(Attribute.h2);
+      case 'h3':
+        c.formatSelection(Attribute.h3);
+      case 'citation':
+        c.formatSelection(Attribute.blockQuote);
+    }
+    _focus.requestFocus();
+  }
+
+  bool _surligne() => _controleur?.getSelectionStyle().attributes['background'] != null;
+
+  void _basculerSurligneur() {
+    final c = _controleur;
+    if (c == null) return;
+    c.formatSelection(_surligne() ? const BackgroundAttribute(null) : const BackgroundAttribute(couleurSurligneur));
+    _focus.requestFocus();
+  }
+
   Widget _barre(BuildContext context) {
+    final c = _controleur!;
+    final theme = Theme.of(context);
     final fiches = [
       for (final t in widget.projet.typesFiches)
         for (final f in t.fiches) (fiche: f, type: t),
@@ -210,110 +266,412 @@ class _EditeurSceneState extends State<EditeurScene> {
           isSelected: _actif(a),
           onPressed: () => _basculer(a),
         );
+    const trait = SizedBox(height: 24, child: VerticalDivider(width: 16));
+    const styles = {null: 'Normal', 'h1': 'Titre 1', 'h2': 'Titre 2', 'h3': 'Titre 3', 'citation': 'Citation'};
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: IconButtonTheme(
+        data: IconButtonThemeData(style: IconButton.styleFrom(visualDensity: VisualDensity.compact)),
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            IconButton(icon: const Icon(Icons.undo), tooltip: 'Annuler (Ctrl+Z)', onPressed: c.hasUndo ? c.undo : null),
+            IconButton(icon: const Icon(Icons.redo), tooltip: 'Rétablir (Ctrl+Maj+Z)', onPressed: c.hasRedo ? c.redo : null),
+            trait,
+            bouton(Icons.format_bold, 'Gras (Ctrl+B)', Attribute.bold),
+            bouton(Icons.format_italic, 'Italique (Ctrl+I)', Attribute.italic),
+            bouton(Icons.format_underline, 'Souligné (Ctrl+U)', Attribute.underline),
+            bouton(Icons.format_strikethrough, 'Barré', Attribute.strikeThrough),
+            trait,
+            bouton(Icons.format_align_left, 'Aligner à gauche', Attribute.leftAlignment),
+            bouton(Icons.format_align_center, 'Centrer', Attribute.centerAlignment),
+            bouton(Icons.format_align_right, 'Aligner à droite', Attribute.rightAlignment),
+            bouton(Icons.format_align_justify, 'Justifier', Attribute.justifyAlignment),
+            trait,
+            PopupMenuButton<String?>(
+              tooltip: 'Style du paragraphe',
+              initialValue: _styleBloc,
+              onSelected: _choisirStyleBloc,
+              itemBuilder: (_) => [for (final e in styles.entries) PopupMenuItem(value: e.key, child: Text(e.value))],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Text(styles[_styleBloc] ?? 'Normal', style: theme.textTheme.labelLarge),
+                  const Icon(Icons.arrow_drop_down),
+                ]),
+              ),
+            ),
+            trait,
+            bouton(Icons.format_list_numbered, 'Liste numérotée', Attribute.ol),
+            bouton(Icons.format_list_bulleted, 'Liste à puces', Attribute.ul),
+            trait,
+            IconButton(
+              icon: const Icon(Icons.more_horiz),
+              tooltip: 'Séparateur de scène (⁂)',
+              onPressed: () => _insererEmbed(const BlockEmbed(typeSeparateur, '⁂')),
+            ),
+            IconButton(
+              icon: const Icon(Icons.border_color_outlined),
+              tooltip: 'Surligner',
+              isSelected: _surligne(),
+              onPressed: _basculerSurligneur,
+            ),
+            IconButton(
+              icon: const Icon(Icons.format_clear),
+              tooltip: 'Effacer la mise en forme',
+              onPressed: () {
+                for (final a in [Attribute.bold, Attribute.italic, Attribute.underline, Attribute.strikeThrough]) {
+                  c.formatSelection(Attribute.clone(a, null));
+                }
+                c.formatSelection(const BackgroundAttribute(null));
+                _focus.requestFocus();
+              },
+            ),
+            PopupMenuButton<int>(
+              tooltip: fiches.isEmpty ? "Créez d'abord une fiche" : "Insérer l'image d'une fiche",
+              enabled: fiches.isNotEmpty,
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              itemBuilder: (_) => [
+                for (var i = 0; i < fiches.length; i++)
+                  PopupMenuItem(
+                      value: i,
+                      child: Text('${fiches[i].fiche.nom}  ·  ${Modele.depuisJson(fiches[i].type.modeleJson).titreSingulier}')),
+              ],
+              onSelected: (i) => _insererImageDeFiche(fiches[i].fiche, fiches[i].type),
+            ),
+            trait,
+            if (widget.onTypographie != null)
+              IconButton(
+                icon: const Icon(Icons.text_format),
+                tooltip: 'Format et typographie',
+                onPressed: widget.onTypographie,
+              ),
+            QuillToolbarSearchButton(
+              controller: c,
+              options: const QuillToolbarSearchButtonOptions(iconData: Icons.find_in_page_outlined, tooltip: 'Rechercher'),
+            ),
+            if (Dictee.disponibleSurCettePlateforme)
+              IconButton.filledTonal(
+                icon: Icon(_dicteeActive ? Icons.mic : Icons.mic_none),
+                tooltip: _dicteeActive ? 'Arrêter la dictée' : 'Dicter',
+                isSelected: _dicteeActive,
+                onPressed: _dictee.basculer,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _ligneEtat(BuildContext context) {
+    final theme = Theme.of(context);
+    final auto = Reglages.instance.sauvegardeAuto;
     final etat = switch (_etat) {
       _Etat.enregistre => 'Enregistré',
-      _Etat.modifie => 'Modifié…',
-      _Etat.erreur => 'Erreur',
+      _Etat.modifie => auto ? 'Modifié…' : 'Non enregistré',
+      _Etat.erreur => "Erreur d'enregistrement",
     };
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 2,
-      children: [
-        bouton(Icons.format_bold, 'Gras (Ctrl+B)', Attribute.bold),
-        bouton(Icons.format_italic, 'Italique (Ctrl+I)', Attribute.italic),
-        bouton(Icons.title, 'Intertitre', Attribute.h2),
-        bouton(Icons.format_quote, 'Citation', Attribute.blockQuote),
-        IconButton(
-          icon: const Icon(Icons.more_horiz),
-          tooltip: 'Séparateur de scène',
-          onPressed: () => _insererEmbed(const BlockEmbed(typeSeparateur, '⁂')),
+    return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+      Text('$etat · $_mots mots', style: theme.textTheme.bodySmall),
+      if (!auto || _etat == _Etat.erreur)
+        TextButton.icon(
+          onPressed: _etat == _Etat.enregistre ? null : () => _enregistrer(force: true),
+          icon: const Icon(Icons.save_outlined, size: 18),
+          label: const Text('Enregistrer (Ctrl+S)'),
         ),
-        PopupMenuButton<int>(
-          tooltip: fiches.isEmpty ? 'Créez d\'abord une fiche' : "Insérer l'image d'une fiche",
-          enabled: fiches.isNotEmpty,
-          icon: const Icon(Icons.add_photo_alternate_outlined),
-          itemBuilder: (_) => [
-            for (var i = 0; i < fiches.length; i++)
-              PopupMenuItem(value: i, child: Text('${fiches[i].fiche.nom}  ·  ${Modele.depuisJson(fiches[i].type.modeleJson).titreSingulier}')),
-          ],
-          onSelected: (i) => _insererImageDeFiche(fiches[i].fiche, fiches[i].type),
-        ),
-        if (Dictee.disponibleSurCettePlateforme)
-          IconButton.filledTonal(
-            icon: Icon(_dicteeActive ? Icons.mic : Icons.mic_none),
-            tooltip: _dicteeActive ? 'Arrêter la dictée' : 'Dicter',
-            isSelected: _dicteeActive,
-            onPressed: _dictee.basculer,
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: Text('$etat · $_mots mots', style: Theme.of(context).textTheme.bodySmall),
-        ),
-      ],
-    );
+    ]);
   }
 
   @override
   Widget build(BuildContext context) {
     final c = _controleur;
     final theme = Theme.of(context);
+    final r = Reglages.instance;
     if (_erreur != null) return Center(child: Text(_erreur!, style: TextStyle(color: theme.colorScheme.error)));
     if (c == null) return const Center(child: CircularProgressIndicator());
-    final styleTexte = theme.textTheme.bodyLarge!.copyWith(fontFamily: 'serif', fontSize: 18, height: 1.6);
-    return Column(
-      children: [
-        Padding(padding: const EdgeInsets.fromLTRB(8, 4, 8, 4), child: _barre(context)),
-        const Divider(height: 1),
-        if (_provisoire.isNotEmpty)
-          Container(
-            width: double.infinity,
-            color: theme.colorScheme.secondaryContainer,
-            padding: const EdgeInsets.all(8),
-            child: Text('🎤 $_provisoire', style: theme.textTheme.bodyMedium),
+
+    final couleurPage = r.couleurPage == null ? theme.colorScheme.surface : Color(r.couleurPage!);
+    final encre = couleurPage.computeLuminance() > 0.5 ? const Color(0xFF2B2520) : const Color(0xFFEDE6DD);
+    final police = r.policeTexte;
+    final styleTexte = TextStyle(fontFamily: police, fontSize: r.tailleTexte, height: r.interligne, color: encre);
+    DefaultTextBlockStyle bloc(TextStyle st, double avant, double apres) =>
+        DefaultTextBlockStyle(st, const HorizontalSpacing(0, 0), VerticalSpacing(avant, apres), const VerticalSpacing(0, 0), null);
+    final etroit = MediaQuery.sizeOf(context).width < 600;
+
+    final page = Container(
+      decoration: BoxDecoration(
+        color: couleurPage,
+        borderRadius: BorderRadius.circular(14),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 2))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(etroit ? 16 : 28, 20, etroit ? 16 : 28, 4),
+          child: TextField(
+            controller: _titre,
+            onChanged: (_) => _planifier(),
+            style: TextStyle(fontFamily: police, fontSize: r.tailleTexte * 1.75, fontWeight: FontWeight.w600, color: encre),
+            decoration: InputDecoration(
+              border: InputBorder.none,
+              hintText: 'Titre de la scène',
+              hintStyle: TextStyle(color: encre.withValues(alpha: 0.35)),
+            ),
           ),
+        ),
         Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
+          child: QuillEditor.basic(
+            controller: c,
+            focusNode: _focus,
+            config: QuillEditorConfig(
+              padding: EdgeInsets.fromLTRB(etroit ? 16 : 28, 0, etroit ? 16 : 28, 200),
+              placeholder: 'Il était une fois…',
+              textCapitalization: TextCapitalization.sentences,
+              customStyles: DefaultStyles(
+                paragraph: bloc(styleTexte, 0, r.tailleTexte * 0.7),
+                h1: bloc(styleTexte.copyWith(fontSize: r.tailleTexte * 1.6, fontWeight: FontWeight.w600, height: 1.3), 16, 8),
+                h2: bloc(styleTexte.copyWith(fontSize: r.tailleTexte * 1.35, fontWeight: FontWeight.w600, height: 1.3), 12, 6),
+                h3: bloc(styleTexte.copyWith(fontSize: r.tailleTexte * 1.15, fontWeight: FontWeight.w600, height: 1.3), 10, 4),
+                lists: DefaultListBlockStyle(styleTexte, const HorizontalSpacing(0, 0), const VerticalSpacing(0, 6),
+                    const VerticalSpacing(0, 0), null, null),
+                placeHolder: bloc(styleTexte.copyWith(color: encre.withValues(alpha: 0.35)), 0, 0),
+              ),
+              embedBuilders: [
+                _ConstructeurImageFiche(
+                  racine: widget.projet.racine,
+                  nomFiche: _nomFiche,
+                  ouvrirFiche: widget.onOuvrirFiche,
+                ),
+                _ConstructeurSeparateur(),
+              ],
+            ),
+          ),
+        ),
+      ]),
+    );
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _enregistrer(force: true),
+      },
+      child: Container(
+        color: r.couleurFond == null ? theme.colorScheme.surfaceContainerLowest : Color(r.couleurFond!),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1000),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(etroit ? 6 : 20, 8, etroit ? 6 : 20, 4),
               child: Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-                  child: TextField(
-                    controller: _titre,
-                    onChanged: (_) => _planifier(),
-                    style: theme.textTheme.headlineMedium?.copyWith(fontFamily: 'serif'),
-                    decoration: const InputDecoration(border: InputBorder.none, hintText: 'Titre de la scène'),
-                  ),
+                DonneesChapitre(
+                  key: ValueKey(widget.chapitre.chemin),
+                  projet: widget.projet,
+                  chapitre: widget.chapitre,
+                  numero: widget.numeroChapitre,
                 ),
-                Expanded(
-                  child: QuillEditor.basic(
-                    controller: c,
-                    focusNode: _focus,
-                    config: QuillEditorConfig(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 200),
-                      placeholder: 'Il était une fois…',
-                      textCapitalization: TextCapitalization.sentences,
-                      customStyles: DefaultStyles(
-                        paragraph: DefaultTextBlockStyle(styleTexte, const HorizontalSpacing(0, 0),
-                            const VerticalSpacing(0, 12), const VerticalSpacing(0, 0), null),
-                      ),
-                      embedBuilders: [
-                        _ConstructeurImageFiche(
-                          racine: widget.projet.racine,
-                          nomFiche: _nomFiche,
-                          ouvrirFiche: widget.onOuvrirFiche,
-                        ),
-                        _ConstructeurSeparateur(),
-                      ],
+                const SizedBox(height: 8),
+                _barre(context),
+                if (_provisoire.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 6),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.secondaryContainer,
+                      borderRadius: BorderRadius.circular(8),
                     ),
+                    padding: const EdgeInsets.all(8),
+                    child: Text('🎤 $_provisoire', style: theme.textTheme.bodyMedium),
                   ),
-                ),
+                const SizedBox(height: 8),
+                Expanded(child: page),
+                _ligneEtat(context),
               ]),
             ),
           ),
         ),
-      ],
+      ),
     );
+  }
+}
+
+/// En-tête du chapitre : titre, et données repliables (description, objectifs du récit),
+/// enregistrées dans l'en-tête du fichier `_chapitre.md`.
+class DonneesChapitre extends StatefulWidget {
+  const DonneesChapitre({super.key, required this.projet, required this.chapitre, required this.numero});
+  final ProjetInfo projet;
+  final ChapitreInfo chapitre;
+  final int numero;
+
+  @override
+  State<DonneesChapitre> createState() => _DonneesChapitreState();
+}
+
+class _DonneesChapitreState extends State<DonneesChapitre> {
+  final _description = TextEditingController();
+  final _objectifs = TextEditingController();
+  Map<String, dynamic> _meta = {};
+  String _corps = '';
+  bool _charge = false;
+  bool _modifie = false;
+  Timer? _minuterie;
+
+  String get _fichier => '${widget.chapitre.chemin}/_chapitre.md';
+
+  @override
+  void initState() {
+    super.initState();
+    Reglages.instance.addListener(_reglagesChanges);
+    _charger();
+  }
+
+  void _reglagesChanges() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _charger() async {
+    try {
+      final d = await lireDocument(racine: widget.projet.racine, chemin: _fichier);
+      _meta = (jsonDecode(d.metaJson) as Map).cast<String, dynamic>();
+      _corps = d.corps;
+    } catch (_) {
+      // Ancien chapitre sans fichier _chapitre.md : il sera créé au premier enregistrement.
+      _meta = {'titre': widget.chapitre.titre};
+    }
+    _description.text = (_meta['description'] as String?) ?? '';
+    _objectifs.text = (_meta['objectifs'] as String?) ?? '';
+    if (mounted) setState(() => _charge = true);
+  }
+
+  void _planifier() {
+    _modifie = true;
+    final r = Reglages.instance;
+    if (!r.sauvegardeAuto) return;
+    if (r.intervalleSauvegarde <= 0) _minuterie?.cancel();
+    if (r.intervalleSauvegarde > 0 && (_minuterie?.isActive ?? false)) return;
+    _minuterie = Timer(r.delaiSauvegarde, _enregistrer);
+  }
+
+  Future<void> _enregistrer() async {
+    _minuterie?.cancel();
+    if (!_modifie) return;
+    _modifie = false;
+    void poser(String cle, String v) => v.trim().isEmpty ? _meta.remove(cle) : _meta[cle] = v;
+    poser('description', _description.text);
+    poser('objectifs', _objectifs.text);
+    try {
+      await ecrireDocument(racine: widget.projet.racine, chemin: _fichier, metaJson: jsonEncode(_meta), corps: _corps);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
+    }
+  }
+
+  @override
+  void dispose() {
+    // On enregistre toujours en quittant, même sans sauvegarde automatique.
+    if (_modifie) _enregistrer();
+    Reglages.instance.removeListener(_reglagesChanges);
+    _minuterie?.cancel();
+    _description.dispose();
+    _objectifs.dispose();
+    super.dispose();
+  }
+
+  Widget _panneau(BuildContext context, IconData icone, String titre, String aide, TextEditingController c) {
+    final theme = Theme.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface.withValues(alpha: 0.95),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Container(
+          color: theme.colorScheme.surfaceContainer,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(children: [
+            Icon(icone, size: 16, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Text(titre.toUpperCase(), style: theme.textTheme.labelMedium?.copyWith(letterSpacing: 0.8)),
+          ]),
+        ),
+        TextField(
+          controller: c,
+          enabled: _charge,
+          minLines: 3,
+          maxLines: 5,
+          textCapitalization: TextCapitalization.sentences,
+          style: theme.textTheme.bodyMedium,
+          onChanged: (_) => _planifier(),
+          decoration: InputDecoration(
+            hintText: aide,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = Reglages.instance;
+    final visibles = r.donneesChapitreVisibles;
+    final mots = widget.chapitre.scenes.fold<int>(0, (n, s) => n + s.mots);
+    final description = _panneau(context, Icons.notes, 'Description du chapitre', "Résumé de ce qu'il se passe…", _description);
+    final objectifs = _panneau(context, Icons.flag_outlined, 'Objectifs du récit', "Enjeux, évolution de l'intrigue…", _objectifs);
+    return Column(children: [
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(
+          child: Text(
+            'Chapitre ${widget.numero}. ${widget.chapitre.titre}',
+            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Tooltip(
+          message: 'Mots dans ce chapitre',
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text('$mots', style: theme.textTheme.labelSmall),
+          ),
+        ),
+        IconButton(
+          icon: Icon(visibles ? Icons.expand_less : Icons.expand_more),
+          tooltip: visibles ? 'Masquer description et objectifs' : 'Afficher description et objectifs',
+          visualDensity: VisualDensity.compact,
+          onPressed: () => r.modifier((r) => r.donneesChapitreVisibles = !visibles),
+        ),
+      ]),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 180),
+        alignment: Alignment.topCenter,
+        child: !visibles
+            ? const SizedBox(width: double.infinity)
+            : Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: LayoutBuilder(
+                  builder: (context, contraintes) => contraintes.maxWidth < 640
+                      ? Column(children: [description, const SizedBox(height: 8), objectifs])
+                      : Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(child: description),
+                          const SizedBox(width: 12),
+                          Expanded(child: objectifs),
+                        ]),
+                ),
+              ),
+      ),
+    ]);
   }
 }
 

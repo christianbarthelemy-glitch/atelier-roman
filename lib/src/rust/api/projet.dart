@@ -9,16 +9,29 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `convertir`, `texte_erreur`
 
+/// Crée un roman. `modeles_appli` : dossier des modèles de fiches de l'application.
 Future<ProjetInfo> creerProjet({
   required String dossier,
   required String titre,
+  String? modelesAppli,
 }) => RustLib.instance.api.crateApiProjetCreerProjet(
   dossier: dossier,
   titre: titre,
+  modelesAppli: modelesAppli,
 );
 
-Future<ProjetInfo> ouvrirProjet({required String dossier}) =>
-    RustLib.instance.api.crateApiProjetOuvrirProjet(dossier: dossier);
+/// Ouvre un roman ; ses modèles de fiches remplacent ceux de l'application à identifiant égal.
+Future<ProjetInfo> ouvrirProjet({
+  required String dossier,
+  String? modelesAppli,
+}) => RustLib.instance.api.crateApiProjetOuvrirProjet(
+  dossier: dossier,
+  modelesAppli: modelesAppli,
+);
+
+/// Crée les modèles de base dans le dossier des modèles de l'application s'il est vide.
+Future<void> initialiserModeles({required String dossier}) =>
+    RustLib.instance.api.crateApiProjetInitialiserModeles(dossier: dossier);
 
 /// Projets rangés dans un dossier (sur Android : le dossier de l'application).
 Future<List<ProjetResume>> listerProjets({required String dossier}) =>
@@ -226,18 +239,23 @@ class SceneInfo {
 class TypeFicheInfo {
   final String id;
 
+  /// `application` ou `roman` (modèle propre au roman).
+  final String source;
+
   /// Modèle de la fiche (schéma JSON), sérialisé.
   final String modeleJson;
   final List<FicheInfo> fiches;
 
   const TypeFicheInfo({
     required this.id,
+    required this.source,
     required this.modeleJson,
     required this.fiches,
   });
 
   @override
-  int get hashCode => id.hashCode ^ modeleJson.hashCode ^ fiches.hashCode;
+  int get hashCode =>
+      id.hashCode ^ source.hashCode ^ modeleJson.hashCode ^ fiches.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -245,6 +263,7 @@ class TypeFicheInfo {
       other is TypeFicheInfo &&
           runtimeType == other.runtimeType &&
           id == other.id &&
+          source == other.source &&
           modeleJson == other.modeleJson &&
           fiches == other.fiches;
 }

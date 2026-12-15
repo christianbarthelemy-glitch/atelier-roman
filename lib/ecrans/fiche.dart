@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../modele.dart';
+import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 import 'editeur.dart' show imageDuProjet;
 
@@ -67,8 +68,10 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
 
   void _planifier() {
     _modifie = true;
-    _minuterie?.cancel();
-    _minuterie = Timer(const Duration(milliseconds: 600), _enregistrer);
+    if (Reglages.instance.intervalleSauvegarde <= 0) _minuterie?.cancel();
+    if (!Reglages.instance.sauvegardeAuto) return;
+    if (Reglages.instance.intervalleSauvegarde > 0 && (_minuterie?.isActive ?? false)) return;
+    _minuterie = Timer(Reglages.instance.delaiSauvegarde, _enregistrer);
   }
 
   Future<void> _enregistrer() async {
@@ -117,6 +120,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
       final src = valeur is String && valeur.isNotEmpty ? valeur : null;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(champ.titre, style: Theme.of(context).textTheme.labelLarge),
+        if (champ.description.isNotEmpty) Text(champ.description, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
         Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.end, children: [
           if (src != null)
@@ -134,13 +138,54 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
         ]),
       ]);
     }
-    if (champ.choix != null) {
+    final aide = champ.description.isEmpty ? null : champ.description;
+    if (champ.estCase) {
+      return CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        controlAffinity: ListTileControlAffinity.leading,
+        title: Text(champ.titre),
+        subtitle: aide == null ? null : Text(aide),
+        value: valeur == true,
+        onChanged: (v) => _changer(champ.cle, v == true ? true : null),
+      );
+    }
+    if (champ.estDate) {
+      final date = valeur is String ? DateTime.tryParse(valeur) : null;
+      return InputDecorator(
+        decoration: InputDecoration(labelText: champ.titre, helperText: aide, border: const OutlineInputBorder()),
+        child: Row(children: [
+          Expanded(
+            child: Text(date == null
+                ? (valeur is String && valeur.isNotEmpty ? valeur : '—')
+                : MaterialLocalizations.of(context).formatFullDate(date)),
+          ),
+          IconButton(
+            icon: const Icon(Icons.calendar_month_outlined),
+            tooltip: 'Choisir une date',
+            onPressed: () async {
+              final d = await showDatePicker(
+                context: context,
+                initialDate: date ?? DateTime.now(),
+                firstDate: DateTime(1),
+                lastDate: DateTime(9999),
+              );
+              if (d != null) {
+                _changer(champ.cle, '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}');
+              }
+            },
+          ),
+          if (valeur != null)
+            IconButton(icon: const Icon(Icons.clear), tooltip: 'Effacer', onPressed: () => _changer(champ.cle, null)),
+        ]),
+      );
+    }
+    if (champ.estChoix) {
       return DropdownButtonFormField<String>(
-        initialValue: champ.choix!.contains(valeur) ? valeur as String : null,
-        decoration: InputDecoration(labelText: champ.titre, border: const OutlineInputBorder()),
+        initialValue: champ.choix.contains(valeur) ? valeur as String : null,
+        decoration: InputDecoration(labelText: champ.titre, helperText: aide, border: const OutlineInputBorder()),
         items: [
           const DropdownMenuItem(value: null, child: Text('—')),
-          for (final c in champ.choix!) DropdownMenuItem(value: c, child: Text(c)),
+          for (final c in champ.choix) DropdownMenuItem(value: c, child: Text(c)),
         ],
         onChanged: (v) => _changer(champ.cle, v),
       );
@@ -152,7 +197,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
           .toList();
       return DropdownButtonFormField<String>(
         initialValue: fiches.any((f) => f.chemin == valeur) ? valeur as String : null,
-        decoration: InputDecoration(labelText: champ.titre, border: const OutlineInputBorder()),
+        decoration: InputDecoration(labelText: champ.titre, helperText: aide, border: const OutlineInputBorder()),
         items: [
           const DropdownMenuItem(value: null, child: Text('—')),
           for (final f in fiches) DropdownMenuItem(value: f.chemin, child: Text(f.nom)),
@@ -162,7 +207,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     }
     return TextField(
       controller: _controleurTexte(champ.cle),
-      decoration: InputDecoration(labelText: champ.titre, border: const OutlineInputBorder()),
+      decoration: InputDecoration(labelText: champ.titre, helperText: aide, helperMaxLines: 3, border: const OutlineInputBorder()),
       keyboardType: champ.estNombre ? TextInputType.number : TextInputType.multiline,
       minLines: champ.estTexteLong ? 3 : 1,
       maxLines: champ.estTexteLong ? 8 : 1,
@@ -183,7 +228,18 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Text((modele?.titreSingulier ?? 'Fiche').toUpperCase(), style: theme.textTheme.labelMedium),
+            Row(children: [
+              Expanded(child: Text((modele?.titreSingulier ?? 'Fiche').toUpperCase(), style: theme.textTheme.labelMedium)),
+              if (!Reglages.instance.sauvegardeAuto)
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await _enregistrer();
+                    if (mounted) setState(() {});
+                  },
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Enregistrer'),
+                ),
+            ]),
             const SizedBox(height: 16),
             if (modele != null)
               for (final champ in modele.champs) ...[_champ(champ), const SizedBox(height: 16)],
@@ -197,7 +253,9 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Les champs viennent du modèle modeles/${_type?.id}.schema.json : modifiez-le pour en ajouter ou en retirer.',
+              _type?.source == 'roman'
+                  ? 'Les champs viennent du modèle propre à ce roman. Pour les changer : bouton ⚙ Réglages, onglet « Modèles de fiches ».'
+                  : "Les champs viennent du modèle de l'application. Pour les changer : bouton ⚙ Réglages, onglet « Modèles de fiches ».",
               style: theme.textTheme.bodySmall,
             ),
           ],

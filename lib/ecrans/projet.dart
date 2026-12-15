@@ -4,6 +4,8 @@ import '../modele.dart';
 import '../src/rust/api/projet.dart';
 import 'editeur.dart';
 import 'fiche.dart';
+import 'reglages.dart';
+import '../stockage.dart';
 import 'saisie.dart';
 
 enum Genre { scene, fiche }
@@ -38,7 +40,7 @@ class _EcranProjetState extends State<EcranProjet> {
 
   Future<void> _recharger() async {
     try {
-      final p = await ouvrirProjet(dossier: _projet.racine);
+      final p = await ouvrirRoman(_projet.racine);
       if (mounted) setState(() => _projet = p);
     } catch (e) {
       _erreur(e);
@@ -141,13 +143,32 @@ class _EcranProjetState extends State<EcranProjet> {
     );
   }
 
+  Future<void> _reglages([OngletReglages onglet = OngletReglages.apparence]) async {
+    if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+    await EcranReglages.ouvrir(context, projet: _projet, onglet: onglet);
+    await _recharger(); // les modèles de fiches ont pu changer
+  }
+
+  /// Bouton engrenage, en bas du panneau de gauche.
+  Widget _piedPanneau(BuildContext context) => ListTile(
+        leading: const Icon(Icons.settings_outlined),
+        title: const Text('Réglages'),
+        onTap: _reglages,
+      );
+
   Widget _contenu() {
     final s = _selection;
     if (s == null) return const Center(child: Text('Choisissez une scène ou une fiche.'));
+    final chapitres = _projet.chapitres;
+    final iChapitre = chapitres.indexWhere((c) => c.scenes.any((sc) => sc.chemin == s.chemin));
     return switch (s.genre) {
+      Genre.scene when iChapitre < 0 => const Center(child: Text('Scène introuvable.')),
       Genre.scene => EditeurScene(
           key: ValueKey(s.chemin),
           projet: _projet,
+          chapitre: chapitres[iChapitre],
+          numeroChapitre: iChapitre + 1,
+          onTypographie: () => _reglages(OngletReglages.ecriture),
           chemin: s.chemin,
           onModifie: _recharger,
           onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
@@ -162,7 +183,17 @@ class _EcranProjetState extends State<EcranProjet> {
     return Scaffold(
       key: _cleScaffold,
       appBar: large ? null : AppBar(title: Text(_projet.titre)),
-      drawer: large ? null : Drawer(child: SafeArea(child: _arborescence(context))),
+      drawer: large
+          ? null
+          : Drawer(
+              child: SafeArea(
+                child: Column(children: [
+                  Expanded(child: _arborescence(context)),
+                  const Divider(height: 1),
+                  _piedPanneau(context),
+                ]),
+              ),
+            ),
       body: SafeArea(
         child: large
             ? Row(children: [
@@ -180,6 +211,8 @@ class _EcranProjetState extends State<EcranProjet> {
                         ),
                       ),
                       Expanded(child: _arborescence(context)),
+                      const Divider(height: 1),
+                      _piedPanneau(context),
                     ]),
                   ),
                 ),

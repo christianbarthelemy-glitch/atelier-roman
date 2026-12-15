@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1949341043;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 2091767664;
 
 // Section: executor
 
@@ -141,10 +141,15 @@ fn wire__crate__api__projet__creer_projet_impl(
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_dossier = <String>::sse_decode(&mut deserializer);
             let api_titre = <String>::sse_decode(&mut deserializer);
+            let api_modeles_appli = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::projet::creer_projet(api_dossier, api_titre)?;
+                    let output_ok = crate::api::projet::creer_projet(
+                        api_dossier,
+                        api_titre,
+                        api_modeles_appli,
+                    )?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -296,6 +301,39 @@ fn wire__crate__api__projet__init_app_impl(
         },
     )
 }
+fn wire__crate__api__projet__initialiser_modeles_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "initialiser_modeles",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_dossier = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::projet::initialiser_modeles(api_dossier)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__projet__lire_document_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -420,10 +458,12 @@ fn wire__crate__api__projet__ouvrir_projet_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_dossier = <String>::sse_decode(&mut deserializer);
+            let api_modeles_appli = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
-                    let output_ok = crate::api::projet::ouvrir_projet(api_dossier)?;
+                    let output_ok =
+                        crate::api::projet::ouvrir_projet(api_dossier, api_modeles_appli)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -613,10 +653,12 @@ impl SseDecode for crate::api::projet::TypeFicheInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_source = <String>::sse_decode(deserializer);
         let mut var_modeleJson = <String>::sse_decode(deserializer);
         let mut var_fiches = <Vec<crate::api::projet::FicheInfo>>::sse_decode(deserializer);
         return crate::api::projet::TypeFicheInfo {
             id: var_id,
+            source: var_source,
             modele_json: var_modeleJson,
             fiches: var_fiches,
         };
@@ -672,10 +714,11 @@ fn pde_ffi_dispatcher_primary_impl(
         5 => wire__crate__api__projet__ecrire_document_impl(port, ptr, rust_vec_len, data_len),
         6 => wire__crate__api__projet__importer_media_impl(port, ptr, rust_vec_len, data_len),
         7 => wire__crate__api__projet__init_app_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__projet__lire_document_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__projet__lire_media_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__projet__lister_projets_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__projet__initialiser_modeles_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__projet__lire_document_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__api__projet__lire_media_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__api__projet__lister_projets_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -824,6 +867,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::projet::TypeFicheInfo {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.id.into_into_dart().into_dart(),
+            self.source.into_into_dart().into_dart(),
             self.modele_json.into_into_dart().into_dart(),
             self.fiches.into_into_dart().into_dart(),
         ]
@@ -976,6 +1020,7 @@ impl SseEncode for crate::api::projet::TypeFicheInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
+        <String>::sse_encode(self.source, serializer);
         <String>::sse_encode(self.modele_json, serializer);
         <Vec<crate::api::projet::FicheInfo>>::sse_encode(self.fiches, serializer);
     }
