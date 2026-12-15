@@ -1,11 +1,11 @@
 name: Construction
 
 # À chaque envoi : tests et construction pour Linux, Windows et Android.
-# Pour une étiquette « v* » (ex. v0.2.0) : publication d'une version téléchargeable.
+# Sur la branche main : publication automatique de la version indiquée dans
+# pubspec.yaml (« version: 0.2.0+2 » → v0.2.0), si elle n'est pas encore publiée.
 on:
   push:
     branches: ["**"]
-    tags: ["v*"]
   pull_request:
 
 env:
@@ -45,8 +45,7 @@ jobs:
       - run: flutter build linux --release
       - name: Paquets .deb et .tar.gz
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          [[ "$GITHUB_REF" == refs/tags/v* ]] || VERSION="0.0.0-dev"
+          VERSION="$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')"
           outils/paquet-deb.sh "$VERSION"
           tar -czf "build/atelier-roman-${VERSION}-linux-x64.tar.gz" -C build/linux/x64/release bundle
       - uses: actions/upload-artifact@v4
@@ -115,19 +114,35 @@ jobs:
           path: build/atelier-roman-android.apk
 
   publication:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main'
     needs: [linux, windows, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v5
+      - name: Version à publier
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')"
+          echo "tag=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "$V" >/dev/null 2>&1; then
+            echo "existe=oui" >> "$GITHUB_OUTPUT"
+            echo "La version $V est déjà publiée : rien à faire."
+          fi
       - uses: actions/download-artifact@v4
+        if: steps.version.outputs.existe != 'oui'
         with:
           path: fichiers
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
+        if: steps.version.outputs.existe != 'oui'
         with:
-          name: Atelier Roman ${{ github.ref_name }}
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Atelier Roman ${{ steps.version.outputs.tag }}
           prerelease: true
           files: fichiers/*
           body: |

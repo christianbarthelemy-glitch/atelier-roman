@@ -240,12 +240,7 @@ flutter analyze                               # vérification du code
 
 ### Publier une nouvelle version de test
 
-Les versions sont construites automatiquement par GitHub (Linux, Windows, Android) quand on pousse une étiquette :
-
-```bash
-git tag v0.2.1
-git push origin v0.2.1
-```
+Les versions sont construites et publiées automatiquement par GitHub (Linux, Windows, Android) à chaque envoi sur la branche `main`, si le numéro de version a changé. Pour publier, augmentez la version dans `pubspec.yaml`, par exemple `version: 0.2.0+2` → `version: 0.2.1+3` (le nombre après `+` doit toujours augmenter, Android en a besoin), puis envoyez le changement sur `main`.
 
 Une vingtaine de minutes plus tard, la nouvelle version apparaît dans **Releases**.
 
