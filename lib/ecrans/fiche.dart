@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../modele.dart';
 import '../reglages.dart';
+import '../synchro.dart';
 import '../src/rust/api/projet.dart';
 import 'editeur.dart' show imageDuProjet;
 
@@ -93,7 +94,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
 
   @override
   void dispose() {
-    if (_modifie) _enregistrer();
+    if (_modifie) suivreEnregistrement(_enregistrer());
     _minuterie?.cancel();
     _notes.dispose();
     for (final c in _champsTexte.values) {

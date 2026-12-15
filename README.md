@@ -4,14 +4,14 @@ Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (tél�
 
 ![L'éditeur sous Linux](docs/captures/editeur.png)
 
-> **Prototype.** Cette version sert à essayer l'écriture au clavier et la dictée sur vos appareils. La synchronisation avec Google Drive ou Nextcloud n'existe pas encore : chaque appareil garde ses propres romans pour l'instant.
+> **Prototype.** Cette version sert à essayer l'écriture, la dictée, la chronologie et la synchronisation **Nextcloud**. La synchronisation Google Drive viendra ensuite.
 
 ## Sommaire
 
 1. [Installer la version de test sur Android](#1-installer-la-version-de-test-sur-android)
 2. [Installer la version de test sur Ubuntu](#2-installer-la-version-de-test-sur-ubuntu)
 3. [Installer la version de test sur Windows](#3-installer-la-version-de-test-sur-windows)
-4. [Premiers pas](#4-premiers-pas)
+4. [Premiers pas](#4-premiers-pas) (dont [la synchronisation Nextcloud](#synchroniser-avec-nextcloud))
 5. [Préparer un ordinateur Ubuntu pour développer](#5-préparer-un-ordinateur-ubuntu-pour-développer)
 6. [Format des romans et architecture](#6-format-des-romans-et-architecture)
 7. [En cas de problème](#7-en-cas-de-problème)
@@ -110,6 +110,13 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Barre d'outils** : annuler/rétablir, gras, italique, souligné, barré, alignements (gauche, centré, droite, justifié), style du paragraphe (Normal, Titre 1 à 3, Citation), listes numérotées et à puces, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (police et taille), recherche.
 - **Correcteur orthographique** : les mots inconnus sont soulignés en rouge ondulé. **Clic droit** sur un mot souligné : choisissez une proposition de remplacement, ou **Ajouter au dictionnaire**. Les noms de vos fiches (personnages, lieux…) sont acceptés automatiquement. Il vérifie l'orthographe des mots, pas la grammaire ni les accords. Désactivable dans Réglages → Écriture, où vous pouvez aussi retirer des mots de votre dictionnaire personnel.
 - **Analyse du manuscrit** (en bas du panneau de gauche) : nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description (expliquée en bas de l'écran). Touchez une ligne pour le détail, ✎ pour l'ouvrir dans l'éditeur.
+- **Chronologie** (en bas du panneau de gauche) : la frise de l'histoire, dans l'ordre des dates. Elle réunit :
+  - les **événements** que vous créez avec **Nouvel événement** (titre, date, date de fin facultative, personnages et lieux concernés, ce qui se passe). Touchez un événement pour le modifier ou le supprimer ;
+  - les **scènes datées** : sous le titre d'une scène, touchez **Dater dans l'histoire**. Le bouton 👤+ à côté lie la scène à des personnages ou des lieux ;
+  - les **dates des fiches** : tout champ de type « Date » d'une fiche (par exemple « Naissance » d'un personnage).
+
+  Les dates sont du **texte libre** : `1892-03-14`, `14/03/1892 08h30`, `Jour 3`, `An 12` ou `-52` (avant l'an 1) sont rangés correctement. Le bouton 📅 propose aussi un calendrier. En haut de la frise, filtrez par **personnage ou lieu** et par sorte d'élément. Touchez une scène ou une fiche pour l'ouvrir.
+- **Synchronisation Nextcloud** : voir [ci-dessous](#synchroniser-avec-nextcloud).
 - **Réglages** : bouton ⚙ **Réglages** en bas du panneau de gauche (ou en bas à gauche de l'accueil) :
   - **Apparence** : thème clair, sombre ou celui du système ; couleur du fond et de la page ; taille de l'interface.
   - **Écriture** : police, taille du texte, interligne, avec un aperçu.
@@ -120,6 +127,36 @@ Vos romans sont rangés dans **Documents\Romans**.
   - **Ce roman** (quand un roman est ouvert) : enregistrer un modèle ici crée une version propre à ce roman, dans son dossier `modeles/`, qui remplace celle de l'application pour ce roman seulement. **Revenir au modèle de l'application** l'efface.
 
 > Si vous aviez installé le roman d'exemple avec la version 0.2.0, ses modèles sont considérés comme « propres au roman ». Pour qu'il utilise ceux de l'application : Réglages → Modèles de fiches → Ce roman → choisissez le modèle → **Revenir au modèle de l'application**.
+
+### Synchroniser avec Nextcloud
+
+La synchronisation copie vos romans (et vos modèles de fiches) dans un dossier de votre Nextcloud, et récupère ce que vous avez écrit sur un autre appareil. Elle se fait toute seule à l'ouverture du logiciel, quand vous revenez à la liste des romans et quand vous fermez les réglages ; le bouton **Synchroniser** (accueil, ou en bas du panneau d'un roman) la lance à la demande.
+
+**Étape 1 : créer un mot de passe d'application dans Nextcloud.** Il sert uniquement à Atelier Roman et peut être révoqué sans changer votre mot de passe habituel.
+
+1. Ouvrez votre Nextcloud dans le navigateur et connectez-vous.
+2. Cliquez sur votre **avatar** (en haut à droite) → **Paramètres personnels** → **Sécurité** (colonne de gauche).
+3. Tout en bas, section **Appareils & sessions** : tapez `Atelier Roman` dans le champ « Nom de l'application », puis cliquez sur **Créer un nouveau mot de passe d'application**.
+4. Nextcloud affiche un **identifiant** et un **mot de passe** (de la forme `xxxxx-xxxxx-xxxxx-xxxxx-xxxxx`). Copiez-les : le mot de passe ne sera plus affiché.
+
+**Étape 2 : régler Atelier Roman.** ⚙ **Réglages** → onglet **Sauvegarde** → section **Nextcloud** :
+
+1. Activez **Synchroniser mes romans avec Nextcloud**.
+2. **Adresse du serveur** : celle que vous tapez dans le navigateur, par exemple `https://cloud.exemple.fr`.
+3. **Identifiant Nextcloud** et **Mot de passe d'application** : ceux de l'étape 1.
+4. **Dossier sur Nextcloud** : `Atelier Roman` par défaut ; il est créé s'il n'existe pas.
+5. Touchez **Tester la connexion**. Résultat attendu : « Connexion réussie. Le dossier « Atelier Roman » est prêt (vide pour l'instant). » la première fois.
+6. Fermez les réglages : la première synchronisation envoie vos romans. La ligne « Nextcloud : … » de l'accueil indique ce qui a été envoyé et reçu, et l'heure.
+
+Faites la même chose sur chaque appareil (avec le même dossier) : les romans s'y retrouvent.
+
+**Bon à savoir**
+
+- **Rien n'est jamais écrasé.** Si le même fichier a été modifié sur deux appareils entre deux synchronisations, les deux versions sont gardées : la vôtre garde son nom, l'autre devient une copie `… (conflit 2026-12-15 16h27)`, visible comme une scène de plus dans le panneau, avec cette mention dans le titre. Comparez, gardez le bon texte, puis supprimez la copie.
+- **Suppressions** : un fichier supprimé sur un appareil est supprimé sur les autres, sauf s'il y a été modifié entre-temps (il est alors gardé).
+- **Sécurité** : si le dossier Nextcloud apparaît vide alors que des romans y avaient déjà été envoyés (mauvais dossier, serveur en panne), la synchronisation s'arrête sans rien supprimer.
+- **Mot de passe** : il est enregistré sur l'appareil, dans un fichier lisible par vous seul (`~/.local/share/com.atelierroman.atelier_roman/compte-nextcloud.json` sous Ubuntu), pas dans le trousseau du système. C'est pour cela qu'il faut un mot de passe d'application, que vous pouvez révoquer dans Nextcloud (même écran qu'à l'étape 1).
+- **Ne combinez pas** avec le client de bureau Nextcloud sur le même dossier : si votre dossier des romans est déjà synchronisé par le client Nextcloud, laissez la synchronisation d'Atelier Roman désactivée sur cet ordinateur.
 
 ## 5. Préparer un ordinateur Ubuntu pour développer
 
@@ -270,8 +307,20 @@ MonRoman/
       001-le-quai.md               une scène : en-tête YAML + texte Markdown
   fiches/personnages/alice.md      en-tête YAML = champs de la fiche, corps = notes
   modeles/personnages.schema.json  (facultatif) modèle propre à ce roman
+  chronologie/la-lettre.md         un événement : titre, date, fin, fiches liées + texte
   medias/alice.png
 ```
+
+La date d'une scène et ses fiches liées sont dans son en-tête :
+
+```yaml
+date: 1892-03-14 07h00
+fiches:
+- fiches/personnages/alice.md
+- fiches/lieux/le-port.md
+```
+
+La synchronisation garde son état dans `.synchro/etat.json` à côté des romans (ce dossier n'est pas envoyé). Les fichiers dont le nom commence par un point ne sont jamais synchronisés.
 
 Une image liée à une fiche s'écrit ainsi dans le texte :
 
@@ -285,7 +334,7 @@ Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>so
 
 | Dossier | Rôle |
 | --- | --- |
-| `noyau/` | Cœur en Rust : format des romans, écritures sûres (jamais de fichier à moitié écrit), fiches, médias. Testé seul. |
+| `noyau/` | Cœur en Rust : format des romans, écritures sûres (jamais de fichier à moitié écrit), fiches, médias, chronologie, synchronisation (`synchro.rs`) et client Nextcloud/WebDAV (`webdav.rs`). Testé seul. |
 | `rust/` | Pont entre le cœur Rust et l'interface ([flutter_rust_bridge](https://cjycode.com/flutter_rust_bridge/)). |
 | `lib/` | Interface Flutter : écrans, éditeur [flutter_quill](https://pub.dev/packages/flutter_quill), dictée, conversion Markdown. |
 | `outils/paquet-deb.sh` | Fabrication du paquet `.deb`. |
@@ -295,7 +344,7 @@ Après une modification de `rust/src/api/`, régénérez le pont : `cargo instal
 
 Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
 
-**À venir :** synchronisation Google Drive et Nextcloud, dictée hors ligne Whisper, chronologie, export DOCX/EPUB/PDF.
+**À venir :** synchronisation Google Drive, dictée hors ligne Whisper, export DOCX/EPUB/PDF.
 
 ## 7. En cas de problème
 
@@ -309,4 +358,7 @@ Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0,
 | `git clone` : `Repository not found` | La connexion à GitHub n'est pas faite : relancez `gh auth login`. |
 | `flutter run` semble bloqué sur « Building » | C'est normal la première fois : comptez 5 à 10 minutes. |
 | Ubuntu : à la fin de `apt install`, « Notification : … n'est pas accessible par l'utilisateur « _apt » » | Ce n'est pas une erreur : apt a simplement lu le fichier en tant qu'administrateur. L'installation a réussi. |
+| Nextcloud : « identifiant ou mot de passe refusé par le serveur » | Recréez un mot de passe d'application ([étape 1](#synchroniser-avec-nextcloud)) et recopiez-le sans espace. L'identifiant est celui affiché par Nextcloud avec le mot de passe. |
+| Nextcloud : erreur de connexion ou d'adresse | Vérifiez l'adresse dans le navigateur ; elle doit commencer par `https://`. Sans réseau, la synchronisation échoue sans rien changer : relancez-la plus tard. |
+| Une scène « (conflit …) » est apparue | Le même texte a été modifié sur deux appareils : les deux versions sont gardées. Voir « Bon à savoir » dans [Synchroniser avec Nextcloud](#synchroniser-avec-nextcloud). |
 | Une police choisie dans les réglages ne change rien | Elle n'est pas installée sur cet appareil : choisissez-en une autre (sous Ubuntu, `fc-list : family \| sort -u` liste les polices installées). |

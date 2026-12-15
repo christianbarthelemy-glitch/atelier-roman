@@ -7,6 +7,7 @@ import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import 'projet.dart';
 import 'reglages.dart';
+import '../synchro.dart';
 import 'saisie.dart';
 
 /// Premier écran : liste des romans, création, ouverture, exemple.
@@ -25,7 +26,13 @@ class _EcranAccueilState extends State<EcranAccueil> {
   @override
   void initState() {
     super.initState();
-    _rafraichir();
+    _rafraichir().then((_) => _synchroniser());
+  }
+
+  /// Synchronise avec Nextcloud (si configuré) puis relit la liste des romans.
+  Future<void> _synchroniser() async {
+    if (!Synchro.instance.configuree || !mounted) return;
+    if (await synchroniserAvecMessage(context)) await _rafraichir();
   }
 
   Future<void> _rafraichir() async {
@@ -44,7 +51,8 @@ class _EcranAccueilState extends State<EcranAccueil> {
       final projet = await ouvrirRoman(racine);
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => EcranProjet(projetInitial: projet)));
-      _rafraichir();
+      await _rafraichir();
+      await _synchroniser(); // envoie ce qui vient d'être écrit
     } catch (e) {
       _erreur(e);
     }
@@ -87,7 +95,8 @@ class _EcranAccueilState extends State<EcranAccueil> {
         tooltip: 'Réglages',
         onPressed: () async {
           await EcranReglages.ouvrir(context);
-          _rafraichir();
+          await _rafraichir();
+          await _synchroniser();
         },
         child: const Icon(Icons.settings_outlined),
       ),
@@ -110,6 +119,30 @@ class _EcranAccueilState extends State<EcranAccueil> {
                 ]),
                 const SizedBox(height: 8),
                 Text('Vos romans sont de simples fichiers, rangés dans $_dossier', style: texte.bodyMedium),
+                ListenableBuilder(
+                  listenable: Synchro.instance,
+                  builder: (context, _) {
+                    final s = Synchro.instance;
+                    if (!s.configuree) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(children: [
+                        Icon(
+                          s.etat == EtatSynchro.erreur ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
+                          size: 18,
+                          color: s.etat == EtatSynchro.erreur ? Theme.of(context).colorScheme.error : null,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text('Nextcloud : ${s.resume}', style: texte.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis)),
+                        TextButton.icon(
+                          onPressed: s.etat == EtatSynchro.enCours ? null : _synchroniser,
+                          icon: const Icon(Icons.sync, size: 18),
+                          label: const Text('Synchroniser'),
+                        ),
+                      ]),
+                    );
+                  },
+                ),
                 const SizedBox(height: 24),
                 Wrap(spacing: 12, runSpacing: 12, children: [
                   FilledButton.icon(onPressed: _nouveau, icon: const Icon(Icons.add), label: const Text('Nouveau roman')),

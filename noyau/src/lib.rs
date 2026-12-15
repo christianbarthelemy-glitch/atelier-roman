@@ -9,11 +9,16 @@
 //!       001-scene.md            Markdown + en-tête YAML
 //!   fiches/<type>/<nom>.md      en-tête YAML = champs, corps = notes libres
 //!   modeles/<type>.schema.json  champs de la fiche, définis par l'utilisateur
+//!   chronologie/<nom>.md        événements datés (en-tête : titre, date, fin, fiches)
 //!   medias/                     images
 //!   .cache/                     index local, jamais synchronisé
 //! ```
 //!
 //! Ce module ne dépend pas de Tauri, pour rester testable et réutilisable.
+
+pub mod chronologie;
+pub mod synchro;
+pub mod webdav;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -134,7 +139,7 @@ pub fn resoudre(racine: &Path, relatif: &str) -> Resultat<PathBuf> {
     Ok(racine.join(rel))
 }
 
-fn relatif(racine: &Path, chemin: &Path) -> String {
+pub(crate) fn relatif(racine: &Path, chemin: &Path) -> String {
     chemin
         .strip_prefix(racine)
         .unwrap_or(chemin)
@@ -184,7 +189,7 @@ fn sans_accent(c: char) -> Vec<char> {
 
 /// Écriture atomique : on écrit un fichier temporaire puis on le renomme,
 /// pour ne jamais laisser un fichier à moitié écrit (coupure, synchro cloud).
-fn ecrire_atomique(chemin: &Path, contenu: &[u8]) -> Resultat<()> {
+pub(crate) fn ecrire_atomique(chemin: &Path, contenu: &[u8]) -> Resultat<()> {
     if let Some(parent) = chemin.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -303,6 +308,18 @@ fn texte_de_ligne(ligne: &str) -> &str {
     l
 }
 
+/// Une copie de conflit (« scene (conflit 2026-12-15 16h27).md ») porte le même titre que
+/// l'original : on ajoute la mention au titre affiché pour les distinguer.
+pub(crate) fn avec_marque_conflit(titre: String, nom_fichier: &str) -> String {
+    match nom_fichier.find(" (conflit ") {
+        Some(i) => {
+            let marque = nom_fichier[i + 1..].trim_end_matches(".md");
+            if titre.contains(marque) { titre } else { format!("{titre} {marque}") }
+        }
+        None => titre,
+    }
+}
+
 fn titre_depuis_nom(nom: &str) -> String {
     let sans_ext = nom.trim_end_matches(".md");
     let sans_num = match sans_ext.split_once('-') {
@@ -316,7 +333,7 @@ fn titre_depuis_nom(nom: &str) -> String {
     t
 }
 
-fn texte_meta(meta: &Map<String, Value>, cle: &str) -> Option<String> {
+pub(crate) fn texte_meta(meta: &Map<String, Value>, cle: &str) -> Option<String> {
     meta.get(cle).and_then(|v| v.as_str()).map(str::to_string).filter(|s| !s.is_empty())
 }
 
@@ -364,10 +381,11 @@ pub fn modele_personnage() -> Value {
             "portrait": { "type": "string", "format": "image", "title": "Portrait" },
             "role": { "type": "string", "title": "Rôle", "enum": ["Protagoniste", "Antagoniste", "Secondaire", "Figurant"] },
             "age": { "type": "number", "title": "Âge" },
+            "naissance": { "type": "string", "format": "date", "title": "Naissance", "description": "Apparaît dans la chronologie" },
             "apparence": { "type": "string", "format": "textarea", "title": "Apparence" },
             "lieu": { "type": "string", "format": "fiche", "x-type-fiche": "lieux", "title": "Lieu principal" }
         },
-        "x-ordre": ["nom", "portrait", "role", "age", "apparence", "lieu"]
+        "x-ordre": ["nom", "portrait", "role", "age", "naissance", "apparence", "lieu"]
     })
 }
 
@@ -405,7 +423,7 @@ pub fn ouvrir_projet_avec_modeles(racine: &Path, modeles_appli: Option<&Path>) -
     })
 }
 
-fn entrees_triees(dossier: &Path) -> Resultat<Vec<PathBuf>> {
+pub(crate) fn entrees_triees(dossier: &Path) -> Resultat<Vec<PathBuf>> {
     if !dossier.exists() {
         return Ok(vec![]);
     }
@@ -445,7 +463,7 @@ fn lister_chapitres(racine: &Path) -> Resultat<Vec<Chapitre>> {
             let chemin_s = relatif(racine, &f);
             let doc = lire_document(racine, &chemin_s)?;
             scenes.push(Scene {
-                titre: texte_meta(&doc.meta, "titre").unwrap_or_else(|| titre_depuis_nom(&nom_f)),
+                titre: avec_marque_conflit(texte_meta(&doc.meta, "titre").unwrap_or_else(|| titre_depuis_nom(&nom_f)), &nom_f),
                 statut: texte_meta(&doc.meta, "statut"),
                 mots: compter_mots(&doc.corps),
                 chemin: chemin_s,
@@ -485,7 +503,7 @@ fn lister_types_fiches(racine: &Path, modeles_appli: Option<&Path>) -> Resultat<
             let chemin = relatif(racine, &fiche);
             let doc = lire_document(racine, &chemin)?;
             fiches.push(Fiche {
-                nom: texte_meta(&doc.meta, "nom").unwrap_or_else(|| titre_depuis_nom(&nom_f)),
+                nom: avec_marque_conflit(texte_meta(&doc.meta, "nom").unwrap_or_else(|| titre_depuis_nom(&nom_f)), &nom_f),
                 chemin,
             });
         }
@@ -568,6 +586,8 @@ mod tests {
         assert_eq!(slug("L'arrivée au port !"), "larrivee-au-port");
         assert_eq!(slug("  Œuvre   d'été "), "oeuvre-dete");
         assert_eq!(slug("???"), "sans-titre");
+        assert_eq!(avec_marque_conflit("Le quai".into(), "001-le-quai (conflit 2026-12-15 16h27).md"), "Le quai (conflit 2026-12-15 16h27)");
+        assert_eq!(avec_marque_conflit("Le quai".into(), "001-le-quai.md"), "Le quai");
     }
 
     #[test]

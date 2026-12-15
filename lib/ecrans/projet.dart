@@ -3,13 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import '../modele.dart';
 import '../src/rust/api/projet.dart';
 import 'analyse.dart';
+import 'chronologie.dart';
 import 'editeur.dart';
 import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
+import '../synchro.dart';
 import 'saisie.dart';
 
-enum Genre { scene, fiche, analyse }
+enum Genre { scene, fiche, analyse, chronologie }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -153,10 +155,31 @@ class _EcranProjetState extends State<EcranProjet> {
   /// Bouton engrenage, en bas du panneau de gauche.
   Widget _piedPanneau(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
+          leading: const Icon(Icons.view_timeline_outlined),
+          title: const Text('Chronologie'),
+          selected: _selection?.genre == Genre.chronologie,
+          onTap: () => _choisir(const Selection(Genre.chronologie, '')),
+        ),
+        ListTile(
           leading: const Icon(Icons.insights_outlined),
           title: const Text('Analyse du manuscrit'),
           selected: _selection?.genre == Genre.analyse,
           onTap: () => _choisir(const Selection(Genre.analyse, '')),
+        ),
+        ListenableBuilder(
+          listenable: Synchro.instance,
+          builder: (context, _) {
+            final s = Synchro.instance;
+            if (!s.configuree) return const SizedBox.shrink();
+            return ListTile(
+              leading: s.etat == EtatSynchro.enCours
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(s.etat == EtatSynchro.erreur ? Icons.cloud_off_outlined : Icons.sync),
+              title: const Text('Synchroniser'),
+              subtitle: Text(s.resume, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: s.etat == EtatSynchro.enCours ? null : _synchroniser,
+            );
+          },
         ),
         ListTile(
           leading: const Icon(Icons.settings_outlined),
@@ -164,6 +187,17 @@ class _EcranProjetState extends State<EcranProjet> {
           onTap: _reglages,
         ),
       ]);
+
+  /// Ferme l'éditeur (ce qui l'enregistre), synchronise, puis relit le roman.
+  Future<void> _synchroniser() async {
+    final avant = _selection;
+    setState(() => _selection = null);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await synchroniserAvecMessage(context);
+    await _recharger();
+    if (mounted && avant != null) setState(() => _selection = avant);
+  }
 
   Widget _contenu() {
     final s = _selection;
@@ -186,6 +220,11 @@ class _EcranProjetState extends State<EcranProjet> {
           key: ValueKey(_projet),
           projet: _projet,
           onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+        ),
+      Genre.chronologie => EcranChronologie(
+          key: ValueKey(_projet),
+          projet: _projet,
+          onOuvrir: (genre, c) => _choisir(Selection(genre == 'scene' ? Genre.scene : Genre.fiche, c)),
         ),
       Genre.fiche => FormulaireFiche(key: ValueKey(s.chemin), projet: _projet, chemin: s.chemin, onModifie: _recharger),
     };
