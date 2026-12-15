@@ -575,12 +575,9 @@ class _EditeurSceneState extends State<EditeurScene> {
   /// tablette, ils restent sur une seule ligne qu'on fait défiler du doigt, et le
   /// micro reste toujours visible à droite.
   Widget _disposerBarre(List<Widget> boutons, {Widget? micro}) => LayoutBuilder(builder: (context, contraintes) {
-        if (contraintes.maxWidth >= 900) {
-          return Wrap(
-            alignment: WrapAlignment.center,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [...boutons, ?micro],
-          );
+        if (contraintes.maxWidth >= 1000) {
+          final barre = Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: boutons);
+          return micro == null ? barre : Row(children: [Expanded(child: barre), micro]);
         }
         return Row(children: [
           Expanded(

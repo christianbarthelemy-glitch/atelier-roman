@@ -4,3 +4,4 @@ pub mod synchro;
 pub mod chronologie;
 pub mod idees;
 pub mod grammaire;
+pub mod dictee;

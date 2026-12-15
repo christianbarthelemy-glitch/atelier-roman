@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../dictee_whisper.dart';
 import '../orthographe.dart';
 import '../reglages.dart';
 import '../src/rust/api/grammaire.dart' show definirTypographie;
@@ -279,6 +280,7 @@ class _EcritureState extends State<_Ecriture> {
               : null,
         ),
       ]),
+      const _SectionDictee(),
       _section(context, 'Aperçu', [
         Container(
           padding: const EdgeInsets.all(20),
@@ -564,6 +566,159 @@ class _SectionNextcloudState extends State<_SectionNextcloud> {
       ],
       aide: "Tout le dossier des romans (et vos modèles de fiches) est copié sur votre Nextcloud. Un fichier modifié sur deux "
           "appareils n'est jamais écrasé : les deux versions sont gardées.",
+    );
+  }
+}
+
+/// Choix du moteur de dictée et installation des modèles Whisper (hors ligne).
+class _SectionDictee extends StatefulWidget {
+  const _SectionDictee();
+
+  @override
+  State<_SectionDictee> createState() => _SectionDicteeState();
+}
+
+class _SectionDicteeState extends State<_SectionDictee> {
+  final Map<String, bool> _installes = {};
+
+  /// Modèle en cours de téléchargement et avancement (0 à 1).
+  String? _enCours;
+  double _avancement = 0;
+  String? _erreur;
+
+  static bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+  @override
+  void initState() {
+    super.initState();
+    _verifier();
+  }
+
+  Future<void> _verifier() async {
+    for (final m in modelesWhisper) {
+      _installes[m.id] = await modeleInstalle(m);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _installer(ModeleWhisper m) async {
+    setState(() {
+      _enCours = m.id;
+      _avancement = 0;
+      _erreur = null;
+    });
+    try {
+      await for (final a in installerModele(m)) {
+        if (mounted) setState(() => _avancement = a);
+      }
+      await Reglages.instance.modifier((r) => r.modeleWhisper = m.id);
+    } catch (e) {
+      final texte = e.toString();
+      _erreur = texte.contains('annulé') ? null : 'Échec du téléchargement : ${texte.replaceFirst('Exception: ', '')}';
+    }
+    _enCours = null;
+    await _verifier();
+  }
+
+  Future<void> _supprimer(ModeleWhisper m) async {
+    await supprimerModeleWhisper(m);
+    await _verifier();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = Reglages.instance;
+    final theme = Theme.of(context);
+    final whisper = r.moteurDictee == 'whisper' || !_mobile;
+    return _section(
+      context,
+      'Dictée',
+      aide: 'Touchez le micro de la barre d\'outils pour dicter. Dites « virgule », « point », « à la ligne »… pour la ponctuation.',
+      [
+        if (_mobile) ...[
+          RadioGroup<String>(
+            groupValue: r.moteurDictee,
+            onChanged: (v) => r.modifier((r) => r.moteurDictee = v ?? 'systeme'),
+            child: const Column(children: [
+              RadioListTile(
+                contentPadding: EdgeInsets.zero,
+                value: 'systeme',
+                title: Text('Reconnaissance du système'),
+                subtitle: Text('Celle d\'Android (Google). Rapide, affiche le texte pendant que vous parlez. '
+                    'Hors ligne seulement si le pack français est installé sur l\'appareil.'),
+              ),
+              RadioListTile(
+                contentPadding: EdgeInsets.zero,
+                value: 'whisper',
+                title: Text('Hors ligne (Whisper)'),
+                subtitle: Text('Tout se passe sur l\'appareil, sans Internet. Le texte apparaît phrase par phrase, '
+                    'à chaque pause. Nécessite de télécharger un modèle une fois.'),
+              ),
+            ]),
+          ),
+          const SizedBox(height: 8),
+        ] else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text('Sur ordinateur, la dictée fonctionne hors ligne avec Whisper. Téléchargez un modèle une fois :',
+                style: theme.textTheme.bodyMedium),
+          ),
+        if (whisper)
+          for (final m in modelesWhisper)
+            Card.outlined(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(m.titre, style: theme.textTheme.titleSmall)),
+                    if (_installes[m.id] == true)
+                      Chip(
+                        avatar: Icon(r.modeleWhisper == m.id ? Icons.check_circle : Icons.download_done, size: 18),
+                        label: Text(r.modeleWhisper == m.id ? 'Utilisé' : 'Installé'),
+                      ),
+                  ]),
+                  const SizedBox(height: 4),
+                  Text('${m.description} Téléchargement : ${m.aTelecharger}, place occupée : ${m.installe}.',
+                      style: theme.textTheme.bodySmall),
+                  const SizedBox(height: 8),
+                  if (_enCours == m.id) ...[
+                    LinearProgressIndicator(value: _avancement > 0 ? _avancement : null),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Text(_avancement >= 0.99 ? 'Installation…' : '${(_avancement * 100).floor()} %'),
+                      const Spacer(),
+                      TextButton(onPressed: annulerInstallation, child: const Text('Annuler')),
+                    ]),
+                  ] else
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      if (_installes[m.id] != true)
+                        FilledButton.tonalIcon(
+                          onPressed: _enCours == null ? () => _installer(m) : null,
+                          icon: const Icon(Icons.download),
+                          label: const Text('Télécharger'),
+                        )
+                      else ...[
+                        if (r.modeleWhisper != m.id)
+                          FilledButton.tonal(
+                            onPressed: () => r.modifier((r) => r.modeleWhisper = m.id),
+                            child: const Text('Utiliser ce modèle'),
+                          ),
+                        OutlinedButton.icon(
+                          onPressed: _enCours == null ? () => _supprimer(m) : null,
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Supprimer'),
+                        ),
+                      ],
+                    ]),
+                ]),
+              ),
+            ),
+        if (_erreur != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_erreur!, style: TextStyle(color: theme.colorScheme.error)),
+          ),
+      ],
     );
   }
 }

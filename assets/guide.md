@@ -43,7 +43,13 @@ Vous pouvez dicter la ponctuation : « virgule », « point », « point d'inter
 **Deux moteurs**, au choix dans Réglages → Écriture → Dictée :
 
 - **Reconnaissance du système** (Android seulement) : celle de Google, rapide. Selon votre téléphone, elle peut avoir besoin d'Internet.
-- **Hors ligne (Whisper)** : tout se passe sur l'appareil, sans Internet, sur Android, Linux et Windows. Il faut d'abord télécharger le modèle une fois (bouton **Télécharger** dans les réglages, Wi-Fi conseillé). Le texte arrive à chaque pause, après une ou deux secondes de calcul.
+- **Hors ligne (Whisper)** : tout se passe sur l'appareil, sans Internet, sur Android, Linux et Windows (sur ordinateur, c'est le seul moteur). Il faut d'abord télécharger un modèle une fois (bouton **Télécharger** dans les réglages, Wi-Fi conseillé) :
+  - **Whisper small** (recommandé) : 640 Mo à télécharger, 360 Mo une fois installé ;
+  - **Whisper base** : plus léger et plus rapide, mais moins précis.
+
+  Le texte arrive phrase par phrase, une ou deux secondes après chaque pause. Au-dessus de la page, « Écoute… » puis « Transcription… » indiquent où en est la dictée. Quand vous arrêtez, la dernière phrase est encore transcrite.
+
+Sous Linux, si le micro est inaccessible, installez `pulseaudio-utils` (`sudo apt install pulseaudio-utils`).
 
 ## Corriger
 
