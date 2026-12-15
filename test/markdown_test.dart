@@ -1,0 +1,91 @@
+import 'package:atelier_roman/markdown.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const scene =
+      'Le brouillard montait. **Alice** posa sa *valise* sur les pavés.\n\n'
+      '![Alice sur le quai](medias/alice.png){fiche=fiches/personnages/alice.md}\n\n'
+      '## Plus tard\n\n'
+      '> Une citation\n> sur deux lignes\n\n'
+      '---\n\n'
+      'Personne ne l\'attendait.\n';
+
+  test('lit les paragraphes, styles, images liées et blocs', () {
+    final ops = markdownVersDelta(scene);
+    expect(ops.first, {'insert': 'Le brouillard montait. '});
+    expect(ops[1], {
+      'insert': 'Alice',
+      'attributes': {'bold': true},
+    });
+    final image = ops.firstWhere(
+      (o) =>
+          o['insert'] is Map &&
+          (o['insert'] as Map).containsKey(typeImageFiche),
+    );
+    final donnees = ImageFiche.depuisJson(
+      (image['insert'] as Map)[typeImageFiche] as String,
+    );
+    expect(donnees.src, 'medias/alice.png');
+    expect(donnees.alt, 'Alice sur le quai');
+    expect(donnees.fiche, 'fiches/personnages/alice.md');
+    expect(
+      ops.where((o) => (o['attributes'] as Map?)?['header'] == 2).length,
+      1,
+    );
+    expect(
+      ops.where((o) => (o['attributes'] as Map?)?['blockquote'] == true).length,
+      2,
+    );
+  });
+
+  test('aller-retour sans perte', () {
+    expect(deltaVersMarkdown(markdownVersDelta(scene)), scene);
+  });
+
+  test('protège les caractères spéciaux', () {
+    const texte = r'Un astérisque \* et un dièse # au milieu.';
+    expect(deltaVersMarkdown(markdownVersDelta(texte)), '$texte\n');
+    final ops = [
+      {'insert': '# pas un titre\n'},
+      {'insert': '---\n'},
+      {'insert': 'nom_de_fichier et 2*3\n'},
+    ];
+    final md = deltaVersMarkdown(ops);
+    expect(md, '\\# pas un titre\n\n\\---\n\nnom\\_de\\_fichier et 2\\*3\n');
+    expect(deltaVersMarkdown(markdownVersDelta(md)), md);
+  });
+
+  test('garde les espaces hors des marques', () {
+    final md = deltaVersMarkdown([
+      {'insert': 'Un '},
+      {
+        'insert': 'mot ',
+        'attributes': {'bold': true},
+      },
+      {'insert': 'fort, '},
+      {
+        'insert': 'très',
+        'attributes': {'bold': true, 'italic': true},
+      },
+      {'insert': '.\n'},
+    ]);
+    expect(md, 'Un **mot** fort, ***très***.\n');
+  });
+
+  test('document vide', () {
+    expect(markdownVersDelta(''), [
+      {'insert': '\n'},
+    ]);
+    expect(
+      deltaVersMarkdown([
+        {'insert': '\n'},
+      ]),
+      '',
+    );
+  });
+
+  test('compte les mots', () {
+    expect(compterMots("L'arrivée d'**Alice** — enfin !"), 3);
+    expect(compterMots(scene), 20);
+  });
+}

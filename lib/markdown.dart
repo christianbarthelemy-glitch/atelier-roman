@@ -1,0 +1,284 @@
+// Conversion entre le Markdown des fichiers de scène et le « Delta » de
+// l'éditeur flutter_quill.
+//
+// Sous-ensemble pris en charge, volontairement simple et stable :
+//   paragraphes, **gras**, *italique*, ***gras italique***,
+//   intertitres (#, ##, ###), citations (> ...), séparateur de scène (---),
+//   image liée à une fiche : ![légende](medias/x.png){fiche=fiches/personnages/alice.md}
+import 'dart:convert';
+
+/// Type d'embed de l'éditeur pour une image liée à une fiche.
+const String typeImageFiche = 'imageFiche';
+
+/// Type d'embed de l'éditeur pour un séparateur de scène (⁂).
+const String typeSeparateur = 'separateur';
+
+final RegExp _motifImageFiche = RegExp(
+  r'^!\[([^\]\n]*)\]\(([^)\s]+)\)\{fiche=([^}\s]+)\}\s*$',
+);
+final RegExp _motifTitre = RegExp(r'^(#{1,3})\s+(.*)$');
+final RegExp _motifSeparateur = RegExp(r'^\s*(?:-{3,}|\*{3,}|\* \* \*|⁂)\s*$');
+
+/// Données d'une image liée à une fiche.
+class ImageFiche {
+  ImageFiche({required this.src, required this.alt, required this.fiche});
+  final String src;
+  final String alt;
+  final String fiche;
+
+  String versJson() => jsonEncode({'src': src, 'alt': alt, 'fiche': fiche});
+
+  static ImageFiche depuisJson(String json) {
+    final m = jsonDecode(json) as Map<String, dynamic>;
+    return ImageFiche(
+      src: (m['src'] ?? '') as String,
+      alt: (m['alt'] ?? '') as String,
+      fiche: (m['fiche'] ?? '') as String,
+    );
+  }
+
+  String versMarkdown() =>
+      '![${alt.replaceAll(RegExp(r'[\]\n]'), ' ')}]($src){fiche=$fiche}';
+}
+
+// ------------------------------------------------------------ Markdown → Delta
+
+/// Convertit le Markdown d'une scène en opérations Delta (format JSON de Quill).
+List<Map<String, dynamic>> markdownVersDelta(String markdown) {
+  final ops = <Map<String, dynamic>>[];
+  final lignes = markdown.replaceAll('\r\n', '\n').split('\n');
+  final paragraphe = <String>[];
+
+  void viderParagraphe() {
+    if (paragraphe.isEmpty) return;
+    _ajouterEnLigne(ops, paragraphe.join(' '));
+    ops.add({'insert': '\n'});
+    paragraphe.clear();
+  }
+
+  for (final brute in lignes) {
+    final ligne = brute.trimRight();
+    if (ligne.trim().isEmpty) {
+      viderParagraphe();
+      continue;
+    }
+    final image = _motifImageFiche.firstMatch(ligne.trim());
+    if (image != null) {
+      viderParagraphe();
+      final donnees = ImageFiche(
+        alt: image[1]!,
+        src: image[2]!,
+        fiche: image[3]!,
+      );
+      ops.add({
+        'insert': {typeImageFiche: donnees.versJson()},
+      });
+      ops.add({'insert': '\n'});
+      continue;
+    }
+    if (_motifSeparateur.hasMatch(ligne)) {
+      viderParagraphe();
+      ops.add({
+        'insert': {typeSeparateur: '⁂'},
+      });
+      ops.add({'insert': '\n'});
+      continue;
+    }
+    final titre = _motifTitre.firstMatch(ligne);
+    if (titre != null) {
+      viderParagraphe();
+      _ajouterEnLigne(ops, titre[2]!);
+      ops.add({
+        'insert': '\n',
+        'attributes': {'header': titre[1]!.length},
+      });
+      continue;
+    }
+    if (ligne.startsWith('>')) {
+      viderParagraphe();
+      _ajouterEnLigne(ops, ligne.replaceFirst(RegExp(r'^>\s?'), ''));
+      ops.add({
+        'insert': '\n',
+        'attributes': {'blockquote': true},
+      });
+      continue;
+    }
+    paragraphe.add(ligne.trim());
+  }
+  viderParagraphe();
+  if (ops.isEmpty) ops.add({'insert': '\n'});
+  return _fusionner(ops);
+}
+
+/// Découpe une ligne en segments gras / italique.
+void _ajouterEnLigne(List<Map<String, dynamic>> ops, String texte) {
+  var gras = false;
+  var italique = false;
+  final tampon = StringBuffer();
+
+  void emettre() {
+    if (tampon.isEmpty) return;
+    final attributs = <String, dynamic>{
+      if (gras) 'bold': true,
+      if (italique) 'italic': true,
+    };
+    ops.add({
+      'insert': tampon.toString(),
+      if (attributs.isNotEmpty) 'attributes': attributs,
+    });
+    tampon.clear();
+  }
+
+  var i = 0;
+  while (i < texte.length) {
+    final c = texte[i];
+    if (c == '\\' &&
+        i + 1 < texte.length &&
+        r'\*_#>[]-'.contains(texte[i + 1])) {
+      tampon.write(texte[i + 1]);
+      i += 2;
+      continue;
+    }
+    if (c == '*' || c == '_') {
+      var n = 1;
+      while (i + n < texte.length && texte[i + n] == c && n < 3) {
+        n++;
+      }
+      // « l'_ » au milieu d'un mot n'est pas de l'italique (ex. nom_de_fichier).
+      final dansMot =
+          c == '_' &&
+          i > 0 &&
+          i + n < texte.length &&
+          RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(texte[i - 1]) &&
+          RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(texte[i + n]);
+      if (!dansMot) {
+        emettre();
+        if (n >= 2) gras = !gras;
+        if (n == 1 || n == 3) italique = !italique;
+        i += n;
+        continue;
+      }
+    }
+    tampon.write(c);
+    i++;
+  }
+  emettre();
+}
+
+/// Regroupe les segments de texte voisins de même style.
+List<Map<String, dynamic>> _fusionner(List<Map<String, dynamic>> ops) {
+  final sortie = <Map<String, dynamic>>[];
+  for (final op in ops) {
+    if (sortie.isNotEmpty) {
+      final dernier = sortie.last;
+      if (dernier['insert'] is String &&
+          op['insert'] is String &&
+          !(dernier['insert'] as String).endsWith('\n') &&
+          (op['insert'] as String) != '\n' &&
+          _memesAttributs(dernier['attributes'], op['attributes'])) {
+        dernier['insert'] =
+            (dernier['insert'] as String) + (op['insert'] as String);
+        continue;
+      }
+    }
+    sortie.add(Map<String, dynamic>.from(op));
+  }
+  return sortie;
+}
+
+bool _memesAttributs(dynamic a, dynamic b) =>
+    jsonEncode(a ?? const {}) == jsonEncode(b ?? const {});
+
+// ------------------------------------------------------------ Delta → Markdown
+
+/// Convertit les opérations Delta de l'éditeur en Markdown.
+String deltaVersMarkdown(List<dynamic> ops) {
+  final blocs = <String>[];
+  final ligne = StringBuffer();
+  String? embedEnCours;
+
+  for (final op in ops) {
+    final insert = (op as Map)['insert'];
+    final attributs = (op['attributes'] as Map?) ?? const {};
+    if (insert is Map) {
+      final type = insert.keys.first as String;
+      final donnees = insert.values.first;
+      if (type == typeImageFiche) {
+        embedEnCours = ImageFiche.depuisJson(donnees as String).versMarkdown();
+      } else if (type == typeSeparateur) {
+        embedEnCours = '---';
+      }
+      continue;
+    }
+    final texte = insert as String;
+    final morceaux = texte.split('\n');
+    for (var k = 0; k < morceaux.length; k++) {
+      if (morceaux[k].isNotEmpty) {
+        ligne.write(_enLigneVersMarkdown(morceaux[k], attributs));
+      }
+      if (k < morceaux.length - 1) {
+        // Fin de ligne : les attributs de bloc sont portés par le « \n ».
+        final contenu = ligne.toString().trim();
+        if (embedEnCours != null) {
+          blocs.add(embedEnCours);
+          embedEnCours = null;
+        }
+        if (contenu.isNotEmpty) {
+          final niveau = attributs['header'];
+          if (niveau is int) {
+            blocs.add('${'#' * niveau} $contenu');
+          } else if (attributs['blockquote'] == true) {
+            blocs.add('> $contenu');
+          } else {
+            blocs.add(_protegerDebut(contenu));
+          }
+        }
+        ligne.clear();
+      }
+    }
+  }
+  if (embedEnCours != null) blocs.add(embedEnCours);
+  final reste = ligne.toString().trim();
+  if (reste.isNotEmpty) blocs.add(_protegerDebut(reste));
+
+  // Les citations consécutives restent groupées.
+  final sortie = StringBuffer();
+  for (var i = 0; i < blocs.length; i++) {
+    if (i > 0) {
+      final citationSuivie =
+          blocs[i].startsWith('> ') && blocs[i - 1].startsWith('> ');
+      sortie.write(citationSuivie ? '\n' : '\n\n');
+    }
+    sortie.write(blocs[i]);
+  }
+  return blocs.isEmpty ? '' : '$sortie\n';
+}
+
+String _enLigneVersMarkdown(String texte, Map attributs) {
+  var t = texte.replaceAllMapped(RegExp(r'([\\*_])'), (m) => '\\${m[1]}');
+  final gras = attributs['bold'] == true;
+  final italique = attributs['italic'] == true;
+  if (!gras && !italique) return t;
+  // Les espaces restent hors des marques (« **mot** » et non « **mot ** »).
+  final debut = RegExp(r'^\s*').stringMatch(t)!;
+  final fin = RegExp(r'\s*$').stringMatch(t)!;
+  t = t.trim();
+  if (t.isEmpty) return texte;
+  final marque = gras && italique ? '***' : (gras ? '**' : '*');
+  return '$debut$marque$t$marque$fin';
+}
+
+String _protegerDebut(String ligne) {
+  if (ligne.startsWith('#') || ligne.startsWith('>')) return '\\$ligne';
+  if (_motifSeparateur.hasMatch(ligne)) return '\\$ligne';
+  return ligne;
+}
+
+/// Nombre de mots, comme un traitement de texte (« l'arrivée » = 1 mot).
+int compterMots(String markdown) => markdown
+    .split('\n')
+    .where((l) => !_motifImageFiche.hasMatch(l.trim()))
+    .join('\n')
+    .split(RegExp(r'\s+'))
+    .where((m) => RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch(m))
+    .length;

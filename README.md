@@ -1,101 +1,133 @@
 # Atelier Roman
 
-Logiciel d'écriture de romans pour Linux, Windows, macOS, iOS et Android : manuscrit découpé en chapitres et scènes, fiches entièrement configurables (personnages, lieux…), images au milieu du texte liées à une fiche, et synchronisation via le cloud de votre choix.
+Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (téléphone et tablette) : manuscrit découpé en chapitres et scènes, fiches entièrement configurables (personnages, lieux…), images au milieu du texte liées à une fiche, dictée vocale sur Android.
 
-![Éditeur](docs/captures/editeur.png)
+![L'éditeur sous Linux](docs/captures/editeur.png)
 
-## Principes
+> **Prototype.** Cette version sert à essayer l'écriture au clavier et la dictée sur vos appareils. La synchronisation avec Google Drive ou Nextcloud n'existe pas encore : chaque appareil garde ses propres romans pour l'instant.
 
-- **Vos textes sont de simples fichiers.** Un roman est un dossier de fichiers Markdown, lisibles sans le logiciel et faciles à synchroniser (Dropbox, OneDrive, Google Drive, Nextcloud, Syncthing…).
-- **Fiches configurables.** Chaque type de fiche est décrit par un modèle `modeles/<type>.schema.json` ; le formulaire est généré à partir de ce modèle.
-- **Images liées.** Une image insérée dans le texte garde un lien vers sa fiche : `![Alice sur le quai](medias/alice.png){fiche=fiches/personnages/alice.md}`.
+## Sommaire
 
-## Format d'un projet
+1. [Installer la version de test sur Android](#1-installer-la-version-de-test-sur-android)
+2. [Installer la version de test sur Ubuntu](#2-installer-la-version-de-test-sur-ubuntu)
+3. [Installer la version de test sur Windows](#3-installer-la-version-de-test-sur-windows)
+4. [Premiers pas](#4-premiers-pas)
+5. [Préparer un ordinateur Ubuntu pour développer](#5-préparer-un-ordinateur-ubuntu-pour-développer)
+6. [Format des romans et architecture](#6-format-des-romans-et-architecture)
+7. [En cas de problème](#7-en-cas-de-problème)
 
-```
-MonRoman/
-  projet.json                  titre, langue, version du format
-  manuscrit/
-    01-larrivee/
-      _chapitre.md             titre du chapitre
-      001-le-quai.md           une scène : en-tête YAML + texte Markdown
-  fiches/personnages/alice.md  en-tête YAML = champs de la fiche, corps = notes
-  modeles/personnages.schema.json
-  medias/alice.png
-  .cache/                      index local, jamais synchronisé
-```
+Les versions prêtes à installer se trouvent dans la page **[Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases)** du dépôt. Le dépôt étant privé, il faut être connecté à votre compte GitHub pour les télécharger.
 
-Un exemple complet se trouve dans [`exemples/Le Port des Brumes`](exemples/Le%20Port%20des%20Brumes).
+---
 
-## Architecture
+## 1. Installer la version de test sur Android
 
-| Dossier | Rôle |
-| --- | --- |
-| `noyau/` | Cœur en Rust, indépendant de Tauri : format de projet, lecture/écriture atomique, fiches, médias. Testé seul. |
-| `src-tauri/` | Coquille Tauri 2 : expose le cœur à l'interface (commandes), fenêtres, dialogues. |
-| `src/` | Interface en TypeScript + Svelte 5, éditeur TipTap 3 (ProseMirror). |
-| `src/lib/image-fiche.ts` | Le bloc « image de fiche » de l'éditeur et sa syntaxe Markdown. |
+Testé pour Google Pixel 10 et Samsung Galaxy Tab S8 (et tout appareil Android 64 bits récent).
 
-## Installation et lancement
+**Étape 1 : télécharger l'application.**
 
-Le logiciel est encore un prototype : on le lance depuis son code source. Il faut d'abord installer une fois quelques outils, puis récupérer le code et lancer le logiciel. Comptez 20 à 40 minutes la première fois, surtout à cause des téléchargements.
+1. Sur le téléphone ou la tablette, ouvrez **Chrome** et allez sur [github.com](https://github.com). Connectez-vous à votre compte GitHub si ce n'est pas déjà fait.
+2. Ouvrez la page [Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases) du dépôt.
+3. Dans la version la plus récente, section **Assets**, touchez **`atelier-roman-android.apk`**. Chrome peut avertir que « ce type de fichier peut être dangereux » : touchez **Télécharger quand même**.
 
-Suivez **uniquement la partie de votre système** (Linux, Windows ou macOS), dans l'ordre, puis passez à [Récupérer le code et lancer le logiciel](#récupérer-le-code-et-lancer-le-logiciel-tous-systèmes).
+**Étape 2 : l'installer.**
+
+1. À la fin du téléchargement, touchez **Ouvrir** (ou ouvrez l'application **Fichiers** → **Téléchargements** → `atelier-roman-android.apk`).
+2. Android indique que Chrome n'est pas autorisé à installer des applications : touchez **Paramètres**, activez **Autoriser cette source**, puis revenez en arrière.
+3. Touchez **Installer**.
+4. Si **Play Protect** affiche « Application non vérifiée » : touchez **Plus de détails** → **Installer quand même**. C'est normal pour une application qui ne vient pas du Play Store.
+
+Vérification : l'icône **Atelier Roman** apparaît parmi vos applications.
+
+**Étape 3 : préparer la dictée hors ligne (recommandé).**
+
+La dictée utilise la reconnaissance vocale de votre appareil. Pour qu'elle fonctionne sans connexion, installez le français :
+
+- **Pixel 10** : **Paramètres** → **Système** → **Langues** → **Reconnaissance vocale sur l'appareil** → ajoutez **Français (France)**.
+- **Galaxy Tab S8** : la reconnaissance passe par les services vocaux de Google. Dans **Paramètres** → **Gestion globale** → **Liste et paramètres du clavier**, vérifiez que la **Saisie vocale Google** est présente ; dans ses paramètres, ouvrez **Reconnaissance vocale hors connexion** et téléchargez **Français**.
+
+Les intitulés exacts peuvent varier selon la version d'Android.
+
+**Mettre à jour plus tard :** téléchargez le nouvel `atelier-roman-android.apk` et installez-le par-dessus. Vos romans sont conservés. Si Android refuse (« conflit avec un package existant »), ne désinstallez pas sans lire la remarque ci-dessous.
+
+> **Important tant que la synchronisation n'existe pas :** sur Android, les romans sont rangés dans l'espace privé de l'application. **Désinstaller l'application efface vos romans.** Pour l'instant, servez-vous de la version Android pour des essais.
+
+## 2. Installer la version de test sur Ubuntu
+
+Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 et plus récents.
+
+1. Dans votre navigateur, connecté à GitHub, ouvrez la page [Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases) et téléchargez **`atelier-roman_…_amd64.deb`**. Il arrive dans votre dossier **Téléchargements**.
+2. Ouvrez un terminal (**Ctrl + Alt + T**) et tapez :
+
+   ```bash
+   cd ~/Téléchargements
+   sudo apt install ./atelier-roman_*_amd64.deb
+   ```
+
+   `sudo` demande votre mot de passe de session : rien ne s'affiche pendant la saisie, c'est normal. Tapez-le puis **Entrée**.
+
+3. Vérifiez :
+
+   ```bash
+   dpkg -s atelier-roman | grep -E 'Status|Version'
+   ```
+
+   Résultat attendu :
+
+   ```
+   Status: install ok installed
+   Version: 0.2.0
+   ```
+
+4. Lancez **Atelier Roman** depuis le menu des applications (touche **Super**, tapez « Atelier »), ou dans le terminal :
+
+   ```bash
+   atelier-roman
+   ```
+
+**Mettre à jour plus tard :** téléchargez le nouveau `.deb` et refaites l'étape 2. **Désinstaller :** `sudo apt remove atelier-roman` (vos romans, dans `~/Documents/Romans`, ne sont pas touchés).
+
+Autres distributions : téléchargez `atelier-roman-…-linux-x64.tar.gz`, décompressez-le, puis lancez `bundle/atelier_roman`. Il faut la bibliothèque GTK 3 (presque toujours déjà installée).
+
+## 3. Installer la version de test sur Windows
+
+1. Connecté à GitHub, téléchargez **`atelier-roman-windows-x64.zip`** depuis la page [Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases).
+2. Clic droit sur le fichier → **Extraire tout…** → **Extraire**.
+3. Dans le dossier extrait, double-cliquez sur **`atelier_roman.exe`**.
+4. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
+
+Vos romans sont rangés dans **Documents\Romans**.
+
+## 4. Premiers pas
+
+- **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes », avec un personnage, un lieu et une image liée.
+- **Nouveau roman** : donnez-lui un titre ; un premier chapitre et une première scène sont créés.
+- **Chapitres et scènes** : boutons **+** dans le panneau de gauche. Sur téléphone, le panneau s'ouvre avec le bouton ☰ en haut à gauche.
+- **Fiches** : boutons **+** à côté de « Personnages » ou « Lieux ». Les champs proposés viennent du modèle de la fiche (voir [section 6](#6-format-des-romans-et-architecture)).
+- **Image d'une fiche dans le texte** : bouton 🖼️ de la barre d'outils, puis choisissez la fiche. Si elle n'a pas encore d'image, choisissez-en une : elle est aussi ajoutée à la fiche. Touchez le nom sous l'image pour ouvrir la fiche.
+- **Dictée (Android)** : touchez le **micro**, autorisez l'accès au micro la première fois, puis parlez. Le texte s'insère à l'endroit du curseur. La dictée continue après chaque pause ; touchez à nouveau le micro pour l'arrêter. Vous pouvez dicter la ponctuation : « virgule », « point » (en fin de phrase), « point d'interrogation », « point d'exclamation », « deux points », « point virgule », « points de suspension », « ouvrez les guillemets », « fermez les guillemets », « à la ligne ».
+- **Enregistrement** : automatique, moins d'une seconde après chaque modification (« Enregistré » en haut de l'éditeur).
+
+## 5. Préparer un ordinateur Ubuntu pour développer
+
+Cette partie ne sert que pour modifier le logiciel ou le compiler soi-même. Comptez 30 à 45 minutes la première fois.
 
 Quelques conventions :
 
-- Les blocs gris contiennent des commandes à **copier-coller dans un terminal**, puis valider avec **Entrée**. Copiez une ligne ou un bloc à la fois.
-- Une ligne qui commence par `#` est un commentaire : il n'y a rien à taper.
-- `sudo` demande votre mot de passe de session. Rien ne s'affiche pendant la saisie, c'est normal : tapez-le puis appuyez sur Entrée.
-- Quand une étape dit **« fermez et rouvrez le terminal »**, faites-le vraiment : sinon la commande suivante répondra « commande introuvable ».
+- Copiez-collez les commandes des blocs gris dans un terminal, **une ligne ou un bloc à la fois**, puis **Entrée**.
+- Une ligne qui commence par `#` est un commentaire : rien à taper.
+- Quand une étape dit **« fermez et rouvrez le terminal »**, faites-le vraiment, sinon la commande suivante répondra `command not found`.
 
-Ce qui sera installé :
-
-| Outil | Rôle |
-| --- | --- |
-| [Git](https://git-scm.com/) | Récupérer le code depuis GitHub |
-| [Node.js](https://nodejs.org/) 22 ou plus | Construire l'interface |
-| [Rust](https://www.rust-lang.org/fr/tools/install) | Compiler le cœur de l'application |
-| Bibliothèques système de Tauri | Afficher la fenêtre du logiciel |
-
-### Linux
-
-Ouvrez un **terminal** (sous Ubuntu : touches Ctrl + Alt + T).
-
-#### Étape 1 : bibliothèques système
-
-Choisissez **un seul** des blocs suivants, selon votre distribution.
-
-Ubuntu, Debian, Linux Mint, Pop!_OS :
+### Étape 1 : outils système
 
 ```bash
 sudo apt update
-sudo apt install -y git curl wget file build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+sudo apt install -y git curl unzip xz-utils zip clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
 ```
 
-Fedora :
+L'installation est finie quand l'invite du terminal (`vous@machine:~$`) réapparaît.
 
-```bash
-sudo dnf install -y git curl wget file webkit2gtk4.1-devel openssl-devel libappindicator-gtk3-devel librsvg2-devel libxdo-devel
-sudo dnf group install -y "c-development"
-```
-
-Arch, Manjaro :
-
-```bash
-sudo pacman -S --needed git curl wget file base-devel webkit2gtk-4.1 openssl appmenu-gtk-module libappindicator-gtk3 librsvg xdotool
-```
-
-openSUSE :
-
-```bash
-sudo zypper in git curl wget file webkit2gtk3-devel libopenssl-devel libappindicator3-1 librsvg-devel
-sudo zypper in -t pattern devel_basis
-```
-
-L'installation se termine quand l'invite du terminal (`vous@machine:~$`) réapparaît.
-
-#### Étape 2 : Rust
+### Étape 2 : Rust
 
 ```bash
 curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh
@@ -110,318 +142,157 @@ Le programme affiche un menu qui se termine par :
 >
 ```
 
-Appuyez simplement sur **Entrée** (choix 1). Quand il affiche `Rust is installed now. Great!`, rendez Rust disponible dans ce terminal :
+Appuyez sur **Entrée**. Quand il affiche `Rust is installed now. Great!`, rendez Rust disponible dans ce terminal et vérifiez :
 
 ```bash
 . "$HOME/.cargo/env"
-```
-
-Vérifiez :
-
-```bash
 rustc --version
-cargo --version
 ```
 
-Résultat attendu : deux lignes du type `rustc 1.97.0 (…)` et `cargo 1.97.0 (…)`. Le numéro exact importe peu.
+Résultat attendu : `rustc 1.97.0 (…)` ou un numéro plus récent.
 
-#### Étape 3 : Node.js
-
-La version de Node.js fournie par les distributions est souvent trop ancienne. On utilise donc **nvm**, qui installe la bonne version :
+### Étape 3 : Flutter
 
 ```bash
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+cd ~
+curl -LO https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz
+tar -xf flutter_linux_3.50.3-stable.tar.xz
+echo 'export PATH="$HOME/flutter/bin:$PATH"' >> ~/.bashrc
 ```
 
-**Fermez le terminal et rouvrez-en un nouveau** (sinon : `nvm: command not found`). Puis :
+Le téléchargement fait environ 1 Go. **Fermez le terminal et rouvrez-en un nouveau**, puis :
 
 ```bash
-nvm install --lts
+flutter --version
 ```
 
-Vérifiez :
+Résultat attendu (la première fois, Flutter prépare ses outils pendant une minute) :
 
-```bash
-node --version
-npm --version
+```
+Flutter 3.50.3 • channel stable • …
 ```
 
-Résultat attendu : `v22.…` ou plus récent (par exemple `v26.15.0`) pour Node.js, et un numéro du type `11.21.3` pour npm.
-
-#### Étape 4 : connexion à GitHub
-
-Le dépôt est privé : Git doit pouvoir s'identifier auprès de GitHub. Le plus simple est l'outil officiel `gh`.
-
-Ubuntu, Debian, Linux Mint, Pop!_OS : `sudo apt install -y gh`. Fedora : `sudo dnf install -y gh`. Arch : `sudo pacman -S github-cli`. Pour les autres, suivez les [instructions de GitHub CLI](https://github.com/cli/cli#installation).
+Puis :
 
 ```bash
+flutter doctor
+```
+
+Résultat attendu : une ligne `[✓] Linux toolchain - develop for Linux desktop`. Les lignes concernant Android ou Chrome peuvent être en erreur : elles ne gênent pas pour Linux.
+
+### Étape 4 : connexion à GitHub
+
+Le dépôt est privé : Git doit pouvoir s'identifier.
+
+```bash
+sudo apt install -y gh
 gh auth login
 ```
 
-Répondez aux questions avec les flèches et Entrée :
+Répondez avec les flèches et **Entrée** :
 
 1. `Where do you use GitHub?` → **GitHub.com**
 2. `What is your preferred protocol for Git operations?` → **HTTPS**
 3. `Authenticate Git with your GitHub credentials?` → **Yes**
 4. `How would you like to authenticate GitHub CLI?` → **Login with a web browser**
-5. Notez le code à 8 caractères affiché, appuyez sur Entrée : le navigateur s'ouvre. Collez le code et autorisez.
+5. Notez le code à 8 caractères, appuyez sur **Entrée** : le navigateur s'ouvre. Collez le code et autorisez.
 
 Résultat attendu : `✓ Logged in as votre-identifiant`.
 
-Passez maintenant à [Récupérer le code et lancer le logiciel](#récupérer-le-code-et-lancer-le-logiciel-tous-systèmes).
-
-### Windows 10 et 11
-
-Ouvrez **PowerShell** : menu Démarrer, tapez `PowerShell`, cliquez sur **Windows PowerShell**. Lancez les commandes **une par une** et acceptez les fenêtres d'autorisation qui s'affichent.
-
-#### Étape 1 : outils de compilation C++ de Microsoft
-
-Environ 2 Go à télécharger, comptez 10 à 20 minutes :
-
-```powershell
-winget install Microsoft.VisualStudio.2022.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
-```
-
-La première utilisation de `winget` peut demander d'accepter ses conditions : tapez `Y` puis Entrée. Une fenêtre « Visual Studio Installer » s'ouvre et se ferme seule à la fin. Si `winget` n'est pas reconnu, installez **App Installer** depuis le Microsoft Store, puis recommencez.
-
-#### Étape 2 : Rust, Node.js et Git
-
-```powershell
-winget install Rustlang.Rustup
-winget install OpenJS.NodeJS.LTS
-winget install Git.Git
-```
-
-**Fermez PowerShell et rouvrez-en un nouveau**, puis :
-
-```powershell
-rustup default stable-msvc
-```
-
-#### Étape 3 : autoriser npm dans PowerShell
-
-Par défaut, Windows bloque les scripts comme `npm` dans PowerShell (message « l'exécution de scripts est désactivée sur ce système »). Autorisez-les pour votre compte :
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-Répondez `O` (ou `Y`) puis Entrée si une confirmation est demandée.
-
-#### Étape 4 : vérifier
-
-```powershell
-rustc --version
-node --version
-npm --version
-git --version
-```
-
-Résultat attendu : quatre lignes avec des numéros de version, par exemple `rustc 1.97.0 (…)`, `v24.…` ou plus récent (au moins `v22`), `11.…` et `git version 2.…`.
-
-WebView2, le moteur d'affichage, est déjà présent sous Windows 11 et Windows 10 à jour. S'il manque, la fenêtre du logiciel restera blanche : installez-le alors depuis la [page WebView2 de Microsoft](https://developer.microsoft.com/fr-fr/microsoft-edge/webview2/) (« Evergreen Bootstrapper »).
-
-Pour la connexion à GitHub, rien à préparer : une fenêtre de connexion s'ouvrira automatiquement au premier `git clone`.
-
-Passez maintenant à [Récupérer le code et lancer le logiciel](#récupérer-le-code-et-lancer-le-logiciel-tous-systèmes).
-
-### macOS
-
-Ouvrez le **Terminal** : Finder → Applications → Utilitaires → Terminal (ou Cmd + Espace, tapez `Terminal`).
-
-#### Étape 1 : outils de développement d'Apple
-
-```bash
-xcode-select --install
-```
-
-Une fenêtre s'ouvre : cliquez sur **Installer** et attendez la fin (5 à 15 minutes). Si le Terminal répond `command line tools are already installed`, ils sont déjà là : passez à l'étape suivante.
-
-#### Étape 2 : Homebrew
-
-```bash
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-Le programme demande votre mot de passe de session (rien ne s'affiche pendant la saisie), puis `Press RETURN to continue` : appuyez sur Entrée.
-
-À la fin, sur un Mac à puce Apple (M1, M2, M3…), il affiche une section **Next steps** avec des commandes à lancer. Lancez-les, ou bien celles-ci, qui font la même chose :
-
-```bash
-echo 'eval "$(/opt/homebrew/bin/brew shellenv)"' >> ~/.zprofile
-eval "$(/opt/homebrew/bin/brew shellenv)"
-```
-
-Vérifiez avec `brew --version` : résultat attendu `Homebrew 4.…` ou plus récent.
-
-#### Étape 3 : Node.js et Git
-
-```bash
-brew install node git
-```
-
-Vérifiez avec `node --version` : résultat attendu `v22.…` ou plus récent.
-
-#### Étape 4 : Rust
-
-```bash
-curl --proto '=https' --tlsv1.2 https://sh.rustup.rs -sSf | sh
-```
-
-Au menu qui s'affiche (`1) Proceed with standard installation (default - just press enter)`), appuyez sur **Entrée**. Quand il affiche `Rust is installed now. Great!` :
-
-```bash
-. "$HOME/.cargo/env"
-rustc --version
-```
-
-Résultat attendu : `rustc 1.97.0 (…)` ou plus récent.
-
-#### Étape 5 : connexion à GitHub
-
-```bash
-brew install gh
-gh auth login
-```
-
-Répondez : **GitHub.com**, puis **HTTPS**, puis **Yes**, puis **Login with a web browser**. Notez le code affiché, appuyez sur Entrée, collez-le dans le navigateur et autorisez. Résultat attendu : `✓ Logged in as votre-identifiant`.
-
-### Récupérer le code et lancer le logiciel (tous systèmes)
-
-Dans le terminal (PowerShell sous Windows), placez-vous dans le dossier où vous voulez ranger le code, par exemple votre dossier personnel, puis téléchargez-le :
+### Étape 5 : récupérer le code et lancer le logiciel
 
 ```bash
 cd ~
 git clone https://github.com/christianbarthelemy-glitch/atelier-roman.git
 cd atelier-roman
+flutter run -d linux
 ```
 
-Résultat attendu : `Cloning into 'atelier-roman'...` puis quelques lignes se terminant par `done.` Un dossier `atelier-roman` est créé dans votre dossier personnel. Sous Windows, une fenêtre de connexion GitHub peut s'ouvrir : choisissez **Sign in with your browser**.
+Résultat attendu : `Cloning into 'atelier-roman'...` puis, après `flutter run`, de nombreuses lignes. **Le premier lancement prend 5 à 10 minutes** : Flutter télécharge ses composants et compile le cœur Rust. La fenêtre **Atelier Roman** s'ouvre ensuite. Pour quitter, fermez la fenêtre ou tapez `q` dans le terminal.
 
-Installez les composants de l'interface (une minute environ, à refaire après chaque mise à jour du code) :
-
-```bash
-npm install
-```
-
-Résultat attendu : une ligne du type `added 150 packages`. Des lignes `npm warn` peuvent s'afficher : elles sont sans gravité.
-
-Lancez le logiciel :
-
-```bash
-npm run tauri dev
-```
-
-Le **premier lancement prend 5 à 15 minutes** : de nombreuses lignes `Compiling …` défilent, c'est normal. Les lancements suivants prennent quelques secondes. La fenêtre **Atelier Roman** s'ouvre ensuite.
-
-Pour essayer tout de suite : cliquez sur **Ouvrir un dossier…** et choisissez `atelier-roman/exemples/Le Port des Brumes`.
-
-Pour **quitter**, fermez la fenêtre (ou appuyez sur Ctrl + C dans le terminal).
-
-Pour **relancer** le logiciel un autre jour : ouvrez un terminal, puis
-
-```bash
-cd ~/atelier-roman
-npm run tauri dev
-```
-
-Pour **récupérer les dernières modifications** :
+Pour récupérer les dernières modifications plus tard :
 
 ```bash
 cd ~/atelier-roman
 git pull
-npm install
-npm run tauri dev
+flutter run -d linux
 ```
 
-### Créer un installateur
+### Étape 6 (facultative) : lancer sur votre téléphone ou tablette depuis Ubuntu
+
+1. Installez [Android Studio](https://developer.android.com/studio), lancez-le une fois et laissez l'assistant installer le SDK Android.
+2. Acceptez les licences : `flutter doctor --android-licenses` (répondez `y` à chaque question).
+3. Sur l'appareil : **Paramètres** → **À propos du téléphone** → touchez 7 fois **Numéro de build** pour activer les options pour les développeurs ; puis **Système** → **Options pour les développeurs** → activez **Débogage USB**.
+4. Branchez l'appareil en USB, acceptez l'autorisation qui s'affiche dessus, puis :
+
+   ```bash
+   flutter devices     # l'appareil doit apparaître dans la liste
+   flutter run         # choisissez l'appareil si on vous le demande
+   ```
+
+### Tests
 
 ```bash
-npm run tauri build
+flutter test                                  # éditeur : Markdown, images liées, ponctuation dictée
+cargo test --manifest-path noyau/Cargo.toml   # cœur Rust : format des romans
+flutter analyze                               # vérification du code
 ```
 
-L'installateur apparaît dans `src-tauri/target/release/bundle/` : `.msi` et `.exe` sous Windows, `.dmg` et `.app` sous macOS, `.deb`, `.rpm` et `.AppImage` sous Linux. Chaque système ne produit que ses propres installateurs.
+### Publier une nouvelle version de test
 
-Sous Windows, la création du `.msi` demande d'activer la fonctionnalité VBSCRIPT : Paramètres → Applications → Fonctionnalités facultatives → Plus de fonctionnalités Windows.
+Les versions sont construites automatiquement par GitHub (Linux, Windows, Android) quand on pousse une étiquette :
 
-### Android (expérimental)
+```bash
+git tag v0.2.1
+git push origin v0.2.1
+```
 
-1. Installez [Android Studio](https://developer.android.com/studio).
-2. Dans Android Studio, ouvrez **SDK Manager** et installez : Android SDK Platform, Android SDK Platform-Tools, NDK (Side by side), Android SDK Build-Tools et Android SDK Command-line Tools.
-3. Déclarez les variables d'environnement :
+Une vingtaine de minutes plus tard, la nouvelle version apparaît dans **Releases**.
 
-   Linux (à ajouter dans `~/.bashrc`) :
+## 6. Format des romans et architecture
 
-   ```bash
-   export JAVA_HOME=/opt/android-studio/jbr
-   export ANDROID_HOME="$HOME/Android/Sdk"
-   export NDK_HOME="$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)"
-   ```
+Un roman est un dossier de fichiers texte, lisibles sans le logiciel :
 
-   macOS (à ajouter dans `~/.zshrc`) :
+```
+MonRoman/
+  projet.json                      titre, langue, version du format
+  manuscrit/
+    01-larrivee/
+      _chapitre.md                 titre du chapitre
+      001-le-quai.md               une scène : en-tête YAML + texte Markdown
+  fiches/personnages/alice.md      en-tête YAML = champs de la fiche, corps = notes
+  modeles/personnages.schema.json  les champs proposés pour ce type de fiche
+  medias/alice.png
+```
 
-   ```bash
-   export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-   export ANDROID_HOME="$HOME/Library/Android/sdk"
-   export NDK_HOME="$ANDROID_HOME/ndk/$(ls -1 $ANDROID_HOME/ndk)"
-   ```
+Une image liée à une fiche s'écrit ainsi dans le texte :
 
-   Windows (PowerShell) :
+```markdown
+![Alice sur le quai](medias/alice.png){fiche=fiches/personnages/alice.md}
+```
 
-   ```powershell
-   [System.Environment]::SetEnvironmentVariable("JAVA_HOME", "C:\Program Files\Android\Android Studio\jbr", "User")
-   [System.Environment]::SetEnvironmentVariable("ANDROID_HOME", "$env:LocalAppData\Android\Sdk", "User")
-   $VERSION = Get-ChildItem -Name "$env:LocalAppData\Android\Sdk\ndk" | Select-Object -Last 1
-   [System.Environment]::SetEnvironmentVariable("NDK_HOME", "$env:LocalAppData\Android\Sdk\ndk\$VERSION", "User")
-   ```
+**Créer un nouveau type de fiche** (en attendant l'éditeur de modèles dans l'application) : copiez `modeles/lieux.schema.json` sous un autre nom, par exemple `modeles/objets.schema.json`, et changez les champs. Types de champs possibles : texte (`"type": "string"`), texte long (`"format": "textarea"`), nombre (`"type": "number"`), liste de choix (`"enum": [...]`), image (`"format": "image"`), lien vers une autre fiche (`"format": "fiche"`, avec `"x-type-fiche": "lieux"`). Rouvrez le roman : le nouveau type apparaît dans le panneau.
 
-4. Ajoutez les cibles Rust, préparez le projet Android puis lancez-le sur un téléphone branché en USB (mode développeur activé) ou sur un émulateur :
+| Dossier | Rôle |
+| --- | --- |
+| `noyau/` | Cœur en Rust : format des romans, écritures sûres (jamais de fichier à moitié écrit), fiches, médias. Testé seul. |
+| `rust/` | Pont entre le cœur Rust et l'interface ([flutter_rust_bridge](https://cjycode.com/flutter_rust_bridge/)). |
+| `lib/` | Interface Flutter : écrans, éditeur [flutter_quill](https://pub.dev/packages/flutter_quill), dictée, conversion Markdown. |
+| `outils/paquet-deb.sh` | Fabrication du paquet `.deb`. |
+| `.github/workflows/construction.yml` | Tests, constructions Linux/Windows/Android et publication des versions. |
 
-   ```bash
-   rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android
-   npm run tauri android init
-   npm run tauri android dev
-   ```
+Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 
-### iOS (expérimental, Mac obligatoire)
+**À venir :** synchronisation Google Drive et Nextcloud, dictée hors ligne Whisper, correcteur orthographique sous Linux, chronologie, éditeur de modèles de fiches, recherche, export DOCX/EPUB/PDF.
 
-1. Installez **Xcode** complet depuis le Mac App Store et lancez-le une fois.
-2. Dans le Terminal :
-
-   ```bash
-   rustup target add aarch64-apple-ios x86_64-apple-ios aarch64-apple-ios-sim
-   brew install cocoapods
-   npm run tauri ios init
-   npm run tauri ios dev
-   ```
-
-Installer l'application sur un vrai iPhone demande un compte Apple Developer ; le simulateur d'Xcode fonctionne sans.
-
-Sur mobile, la sélection d'un dossier de projet n'est pas encore adaptée : elle arrivera avec la synchronisation intégrée.
-
-### En cas de problème
+## 7. En cas de problème
 
 | Symptôme | Solution |
 | --- | --- |
-| `npm`, `node`, `nvm`, `rustc` ou `cargo` : « commande introuvable » / `command not found` | Fermez et rouvrez le terminal ; sinon refaites l'étape d'installation de cet outil |
-| Windows : « l'exécution de scripts est désactivée sur ce système » | Étape 3 de Windows : `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` |
-| `git clone` : `Repository not found` ou demande de mot de passe | La connexion à GitHub n'est pas faite : relancez `gh auth login` (Linux, macOS) |
-| `npm install` : `ENOENT … package.json` | Vous n'êtes pas dans le bon dossier : faites `cd ~/atelier-roman` |
-| Linux : erreur mentionnant `webkit2gtk` ou `javascriptcoregtk` | Les bibliothèques système de l'étape 1 manquent |
-| Linux : fenêtre blanche ou vide | Lancez `WEBKIT_DISABLE_DMABUF_RENDERER=1 npm run tauri dev` |
-| Windows : `link.exe not found` | Les Build Tools C++ manquent, ou `rustup default stable-msvc` n'a pas été lancé |
-| Le premier lancement semble bloqué sur « Compiling » | C'est normal : la première compilation prend plusieurs minutes |
-
-## Développement
-
-```bash
-npm test             # tests de l'éditeur (Markdown, images liées)
-npm run test:rust    # tests du cœur Rust
-npm run check        # vérification TypeScript et Svelte
-```
-
-## État du prototype
-
-Fait : création et ouverture de projet, chapitres et scènes, éditeur avec enregistrement automatique, fiches générées depuis leur modèle, images importées et liées aux fiches, comptage de mots.
-
-À venir : synchronisation intégrée (Apache OpenDAL) et gestion des conflits, index SQLite (recherche, apparitions d'une fiche), éditeur de modèles de fiches, réorganisation par glisser-déposer, export DOCX/EPUB/PDF, versions mobiles.
+| Android : « Application non installée » | Libérez de la place, puis réessayez. Si une ancienne version est installée et que le message parle de conflit, signalez-le avant de désinstaller (vos romans seraient effacés). |
+| Android : la dictée ne démarre pas | Autorisez le micro : **Paramètres** → **Applications** → **Atelier Roman** → **Autorisations** → **Micro**. |
+| Android : « Réseau indisponible » pendant la dictée | Installez le français hors ligne ([section 1, étape 3](#1-installer-la-version-de-test-sur-android)). |
+| Ubuntu : `apt` répond `Unable to locate package` | Vérifiez que vous êtes dans le dossier **Téléchargements** et que le nom commence par `./`. |
+| `rustc`, `flutter` ou `gh` : `command not found` | Fermez et rouvrez le terminal ; sinon refaites l'étape d'installation de cet outil. |
+| `git clone` : `Repository not found` | La connexion à GitHub n'est pas faite : relancez `gh auth login`. |
+| `flutter run` semble bloqué sur « Building » | C'est normal la première fois : comptez 5 à 10 minutes. |
