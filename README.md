@@ -76,7 +76,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 
    ```
    Status: install ok installed
-   Version: 0.3.0
+   Version: 0.4.0
    ```
 
 4. Lancez **Atelier Roman** depuis le menu des applications (touche **Super**, tapez « Atelier »), ou dans le terminal :
@@ -108,6 +108,8 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Dictée (Android)** : touchez le **micro**, autorisez l'accès au micro la première fois, puis parlez. Le texte s'insère à l'endroit du curseur. La dictée continue après chaque pause ; touchez à nouveau le micro pour l'arrêter. Vous pouvez dicter la ponctuation : « virgule », « point » (en fin de phrase), « point d'interrogation », « point d'exclamation », « deux points », « point virgule », « points de suspension », « ouvrez les guillemets », « fermez les guillemets », « à la ligne ».
 - **Description et objectifs du chapitre** : au-dessus du texte, deux cadres « Description du chapitre » et « Objectifs du récit ». Le petit bouton ⌃ à droite du titre du chapitre les masque ou les affiche.
 - **Barre d'outils** : annuler/rétablir, gras, italique, souligné, barré, alignements (gauche, centré, droite, justifié), style du paragraphe (Normal, Titre 1 à 3, Citation), listes numérotées et à puces, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (police et taille), recherche.
+- **Correcteur orthographique** : les mots inconnus sont soulignés en rouge ondulé. **Clic droit** sur un mot souligné : choisissez une proposition de remplacement, ou **Ajouter au dictionnaire**. Les noms de vos fiches (personnages, lieux…) sont acceptés automatiquement. Il vérifie l'orthographe des mots, pas la grammaire ni les accords. Désactivable dans Réglages → Écriture, où vous pouvez aussi retirer des mots de votre dictionnaire personnel.
+- **Analyse du manuscrit** (en bas du panneau de gauche) : nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description (expliquée en bas de l'écran). Touchez une ligne pour le détail, ✎ pour l'ouvrir dans l'éditeur.
 - **Réglages** : bouton ⚙ **Réglages** en bas du panneau de gauche (ou en bas à gauche de l'accueil) :
   - **Apparence** : thème clair, sombre ou celui du système ; couleur du fond et de la page ; taille de l'interface.
   - **Écriture** : police, taille du texte, interligne, avec un aperçu.
@@ -291,7 +293,9 @@ Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>so
 
 Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 
-**À venir :** synchronisation Google Drive et Nextcloud, dictée hors ligne Whisper, correcteur orthographique sous Linux, chronologie, export DOCX/EPUB/PDF.
+Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
+
+**À venir :** synchronisation Google Drive et Nextcloud, dictée hors ligne Whisper, chronologie, export DOCX/EPUB/PDF.
 
 ## 7. En cas de problème
 

@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../modele.dart';
 import '../src/rust/api/projet.dart';
+import 'analyse.dart';
 import 'editeur.dart';
 import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
 import 'saisie.dart';
 
-enum Genre { scene, fiche }
+enum Genre { scene, fiche, analyse }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -150,11 +151,19 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   /// Bouton engrenage, en bas du panneau de gauche.
-  Widget _piedPanneau(BuildContext context) => ListTile(
-        leading: const Icon(Icons.settings_outlined),
-        title: const Text('Réglages'),
-        onTap: _reglages,
-      );
+  Widget _piedPanneau(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.insights_outlined),
+          title: const Text('Analyse du manuscrit'),
+          selected: _selection?.genre == Genre.analyse,
+          onTap: () => _choisir(const Selection(Genre.analyse, '')),
+        ),
+        ListTile(
+          leading: const Icon(Icons.settings_outlined),
+          title: const Text('Réglages'),
+          onTap: _reglages,
+        ),
+      ]);
 
   Widget _contenu() {
     final s = _selection;
@@ -172,6 +181,11 @@ class _EcranProjetState extends State<EcranProjet> {
           chemin: s.chemin,
           onModifie: _recharger,
           onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+        ),
+      Genre.analyse => EcranAnalyse(
+          key: ValueKey(_projet),
+          projet: _projet,
+          onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
         ),
       Genre.fiche => FormulaireFiche(key: ValueKey(s.chemin), projet: _projet, chemin: s.chemin, onModifie: _recharger),
     };

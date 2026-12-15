@@ -55,6 +55,9 @@ class Reglages extends ChangeNotifier {
   bool sauvegardeAuto = true;
   int intervalleSauvegarde = 0;
 
+  /// Souligne les mots inconnus du dictionnaire.
+  bool correcteur = true;
+
   /// Affiche la description et les objectifs du chapitre au-dessus du texte.
   bool donneesChapitreVisibles = true;
 
@@ -79,6 +82,7 @@ class Reglages extends ChangeNotifier {
       sauvegardeAuto = (j['sauvegardeAuto'] as bool?) ?? sauvegardeAuto;
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
+      correcteur = (j['correcteur'] as bool?) ?? correcteur;
     } catch (_) {
       // Fichier abîmé : on garde les valeurs par défaut.
     }
@@ -96,6 +100,7 @@ class Reglages extends ChangeNotifier {
         'sauvegardeAuto': sauvegardeAuto,
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,
+        'correcteur': correcteur,
       };
 
   /// Applique une modification, prévient l'interface et enregistre.

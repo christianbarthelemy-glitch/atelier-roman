@@ -3,12 +3,15 @@ import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_quill/flutter_quill.dart';
+import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../dictee.dart';
 import '../markdown.dart';
 import '../modele.dart';
+import '../orthographe.dart';
+import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 
@@ -59,6 +62,10 @@ class _EditeurSceneState extends State<EditeurScene> {
   Timer? _minuterie;
   StreamSubscription? _abonnement;
 
+  /// Correcteur : mots inconnus du dernier passage (début, longueur).
+  List<(int, int)> _fautes = [];
+  Timer? _minuterieOrtho;
+
   late final Dictee _dictee = Dictee(
     onTexte: _insererDicte,
     onProvisoire: (t) => setState(() => _provisoire = t),
@@ -78,8 +85,15 @@ class _EditeurSceneState extends State<EditeurScene> {
     _charger();
   }
 
+  bool _correcteurAvant = Reglages.instance.correcteur;
+
   void _reglagesChanges() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    if (_correcteurAvant != Reglages.instance.correcteur) {
+      _correcteurAvant = Reglages.instance.correcteur;
+      _verifierOrthographe();
+    }
   }
 
   Future<void> _charger() async {
@@ -91,12 +105,20 @@ class _EditeurSceneState extends State<EditeurScene> {
         document: Document.fromJson(markdownVersDelta(doc.corps)),
         selection: const TextSelection.collapsed(offset: 0),
       );
-      _abonnement = controleur.document.changes.listen((_) => _planifier());
+      // Les changements « remote » sont le marquage du correcteur : ils ne modifient pas le texte.
+      _abonnement = controleur.document.changes.listen((e) {
+        if (e.source == ChangeSource.local) {
+          _planifier();
+          _planifierOrthographe();
+        }
+      });
       controleur.addListener(() => setState(() {})); // met à jour les boutons de style
       setState(() {
         _controleur = controleur;
         _mots = compterMots(doc.corps);
       });
+      await Orthographe.instance.preparer(widget.projet);
+      _verifierOrthographe();
     } catch (e) {
       setState(() {
         _erreur = '$e';
@@ -148,11 +170,103 @@ class _EditeurSceneState extends State<EditeurScene> {
     if (_dictee.active) _dictee.arreter();
     Reglages.instance.removeListener(_reglagesChanges);
     _minuterie?.cancel();
+    _minuterieOrtho?.cancel();
     _abonnement?.cancel();
     _controleur?.dispose();
     _titre.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  // ---------------------------------------------------------------- orthographe
+
+  void _planifierOrthographe() {
+    _minuterieOrtho?.cancel();
+    _minuterieOrtho = Timer(const Duration(milliseconds: 700), _verifierOrthographe);
+  }
+
+  /// Repère les mots inconnus et met à jour leur soulignement.
+  Future<void> _verifierOrthographe() async {
+    final c = _controleur;
+    if (c == null || !mounted) return;
+    final texte = c.document.toPlainText();
+    final plages = <(int, int)>[];
+    if (Reglages.instance.correcteur) {
+      try {
+        for (final m in await motsInconnus(texte: texte)) {
+          plages.add((m.debut, m.longueur));
+        }
+      } catch (_) {
+        return;
+      }
+    }
+    // Le texte a changé pendant la vérification : on recommencera au prochain arrêt de frappe.
+    if (!mounted || _controleur != c || c.document.toPlainText() != texte) return;
+    _fautes = plages;
+    final ops = calculerMarquage(c.document.toDelta().toJson(), plages);
+    if (ops.isEmpty) return;
+    final historique = c.document.history;
+    historique.ignoreChange = true;
+    try {
+      c.compose(Delta.fromJson(ops), c.selection, ChangeSource.remote);
+    } finally {
+      historique.ignoreChange = false;
+    }
+  }
+
+  (int, int, String)? _fauteA(int position) {
+    final c = _controleur;
+    if (c == null) return null;
+    for (final (debut, longueur) in _fautes) {
+      if (position >= debut && position <= debut + longueur) {
+        return (debut, longueur, c.document.getPlainText(debut, longueur));
+      }
+    }
+    return null;
+  }
+
+  /// Menu du clic droit : propositions de remplacement si le curseur est sur un mot inconnu.
+  Widget _menuContextuel(BuildContext context, QuillRawEditorState etat) {
+    final c = _controleur!;
+    final faute = c.selection.isValid ? _fauteA(c.selection.start) : null;
+    if (faute == null || c.selection.end > faute.$1 + faute.$2) {
+      return QuillRawEditorConfig.defaultContextMenuBuilder(context, etat);
+    }
+    final (debut, longueur, mot) = faute;
+    return TextFieldTapRegion(
+      child: FutureBuilder<List<String>>(
+        future: suggestions(mot: mot, nombre: 6),
+        builder: (context, s) {
+          final propositions = s.data ?? const <String>[];
+          return AdaptiveTextSelectionToolbar.buttonItems(
+            anchors: etat.contextMenuAnchors,
+            buttonItems: [
+              if (!s.hasData) ContextMenuButtonItem(label: 'Recherche de propositions…', onPressed: () {}),
+              if (s.hasData && propositions.isEmpty) ContextMenuButtonItem(label: 'Aucune proposition', onPressed: () {}),
+              for (final p in propositions)
+                ContextMenuButtonItem(
+                  label: p,
+                  onPressed: () {
+                    etat.hideToolbar();
+                    c.replaceText(debut, longueur, p, TextSelection.collapsed(offset: debut + p.length));
+                    c.formatText(debut, p.length, const ColorAttribute(null));
+                    _focus.requestFocus();
+                  },
+                ),
+              ContextMenuButtonItem(
+                label: 'Ajouter au dictionnaire',
+                onPressed: () async {
+                  etat.hideToolbar();
+                  await Orthographe.instance.ajouter(mot);
+                  _verifierOrthographe();
+                },
+              ),
+              ...etat.contextMenuButtonItems,
+            ],
+          );
+        },
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- actions
@@ -432,6 +546,16 @@ class _EditeurSceneState extends State<EditeurScene> {
               padding: EdgeInsets.fromLTRB(etroit ? 16 : 28, 0, etroit ? 16 : 28, 200),
               placeholder: 'Il était une fois…',
               textCapitalization: TextCapitalization.sentences,
+              contextMenuBuilder: _menuContextuel,
+              customStyleBuilder: (attribut) => attribut.key == 'color' && attribut.value == couleurFaute
+                  ? TextStyle(
+                      color: encre,
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.wavy,
+                      decorationColor: const Color(0xFFD32F2F),
+                      decorationThickness: 1.6,
+                    )
+                  : const TextStyle(),
               customStyles: DefaultStyles(
                 paragraph: bloc(styleTexte, 0, r.tailleTexte * 0.7),
                 h1: bloc(styleTexte.copyWith(fontSize: r.tailleTexte * 1.6, fontWeight: FontWeight.w600, height: 1.3), 16, 8),

@@ -100,7 +100,14 @@ class _EcranAccueilState extends State<EcranAccueil> {
               padding: const EdgeInsets.all(24),
               children: [
                 const SizedBox(height: 32),
-                Text('Atelier Roman', style: texte.displaySmall?.copyWith(fontFamily: 'serif')),
+                Row(children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.asset('assets/icone.png', width: 64, height: 64),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(child: Text('Atelier Roman', style: texte.displaySmall?.copyWith(fontFamily: 'serif'))),
+                ]),
                 const SizedBox(height: 8),
                 Text('Vos romans sont de simples fichiers, rangés dans $_dossier', style: texte.bodyMedium),
                 const SizedBox(height: 24),
