@@ -1,0 +1,156 @@
+name: Construction
+
+# À chaque envoi : tests et construction pour Linux, Windows et Android.
+# Sur la branche main : publication automatique de la version indiquée dans
+# pubspec.yaml (« version: 0.2.0+2 » → v0.2.0), si elle n'est pas encore publiée.
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+env:
+  FLUTTER_VERSION: "3.50.3"
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: cargo test --manifest-path noyau/Cargo.toml
+
+  linux:
+    needs: tests
+    runs-on: ubuntu-22.04 # compatible avec Ubuntu 22.04 et plus récent
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Dépendances de construction Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+      - run: flutter build linux --release
+      - name: Paquets .deb et .tar.gz
+        run: |
+          VERSION="$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')"
+          outils/paquet-deb.sh "$VERSION"
+          tar -czf "build/atelier-roman-${VERSION}-linux-x64.tar.gz" -C build/linux/x64/release bundle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            build/*.deb
+            build/*.tar.gz
+
+  windows:
+    needs: tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+      - run: flutter build windows --release
+      - name: Archive .zip
+        shell: pwsh
+        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/atelier-roman-windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/atelier-roman-windows-x64.zip
+
+  android:
+    needs: tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - name: Clé de signature (si le secret est défini)
+        env:
+          CLE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$CLE" ]; then
+            echo "$CLE" | base64 -d > "$RUNNER_TEMP/atelier-roman.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/atelier-roman.jks" >> "$GITHUB_ENV"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 absent : APK signé avec une clé de débogage."
+          fi
+      - name: APK (téléphones et tablettes 64 bits)
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          mv build/app/outputs/flutter-apk/app-release.apk build/atelier-roman-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: build/atelier-roman-android.apk
+
+  publication:
+    if: github.ref == 'refs/heads/main'
+    needs: [linux, windows, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Version à publier
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')"
+          echo "tag=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "$V" >/dev/null 2>&1; then
+            echo "existe=oui" >> "$GITHUB_OUTPUT"
+            echo "La version $V est déjà publiée : rien à faire."
+          fi
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.existe != 'oui'
+        with:
+          path: fichiers
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        if: steps.version.outputs.existe != 'oui'
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Atelier Roman ${{ steps.version.outputs.tag }}
+          prerelease: true
+          files: fichiers/*
+          body: |
+            Version de test d'Atelier Roman.
+
+            - **Android** (Pixel, Galaxy Tab…) : `atelier-roman-android.apk`
+            - **Ubuntu, Debian, Mint** : `atelier-roman_…_amd64.deb`
+            - **Autres Linux** : `atelier-roman-…-linux-x64.tar.gz`
+            - **Windows** : `atelier-roman-windows-x64.zip`
+
+            Le guide d'installation pas à pas est dans le README du dépôt.

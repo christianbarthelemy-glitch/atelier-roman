@@ -268,9 +268,11 @@ pub fn ecrire_document(racine: &Path, chemin: &str, doc: &Document) -> Resultat<
 /// Nombre de mots du texte, sans compter la syntaxe Markdown courante.
 pub fn compter_mots(corps: &str) -> usize {
     corps
-        .split_whitespace()
+        .lines()
+        // Une image liée à une fiche n'est pas du texte du roman.
+        .filter(|l| !(l.trim_start().starts_with("![") && l.contains("){fiche=")))
+        .flat_map(str::split_whitespace)
         .filter(|m| m.chars().any(|c| c.is_alphanumeric()))
-        .filter(|m| !m.starts_with("![") && !m.starts_with("]("))
         .count()
 }
 
@@ -550,6 +552,7 @@ mod tests {
         // Comme les traitements de texte : « l'arrivée » compte pour un mot.
         assert_eq!(compter_mots("L'arrivée d'Alice — enfin !"), 3);
         assert_eq!(compter_mots(""), 0);
+        assert_eq!(compter_mots("Un deux.\n\n![Alice sur le quai](medias/a.png){fiche=fiches/personnages/a.md}\n"), 2);
     }
 
     #[test]
