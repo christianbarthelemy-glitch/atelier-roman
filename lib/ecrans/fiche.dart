@@ -236,7 +236,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     final liste = _relations;
     final r = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => _DialogueRelation(
+      builder: (_) => DialogueRelation(
         projet: widget.projet,
         depuis: widget.chemin,
         initiale: indice == null ? null : liste[indice],
@@ -322,10 +322,14 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
                 ),
             ]),
             const SizedBox(height: 16),
+            // Les relations d'abord : elles se voient sans faire défiler la fiche.
+            Card.outlined(
+              margin: EdgeInsets.zero,
+              child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 8, 8), child: _sectionRelations(theme)),
+            ),
+            const SizedBox(height: 20),
             if (modele != null)
               for (final champ in modele.champs) ...[_champ(champ), const SizedBox(height: 16)],
-            _sectionRelations(theme),
-            const SizedBox(height: 16),
             TextField(
               controller: _notes,
               decoration: const InputDecoration(labelText: 'Notes libres', border: OutlineInputBorder(), alignLabelWithHint: true),
@@ -356,25 +360,29 @@ const relationsCourantes = [
   'possède', 'se trouve à',
 ];
 
-class _DialogueRelation extends StatefulWidget {
-  const _DialogueRelation({required this.projet, required this.depuis, required this.natures, this.initiale});
+/// Fenêtre d'une relation. Sans [depuis], on choisit aussi la fiche de départ ;
+/// elle est alors renvoyée sous la clé `de`.
+class DialogueRelation extends StatefulWidget {
+  const DialogueRelation({super.key, required this.projet, this.depuis, required this.natures, this.initiale});
   final ProjetInfo projet;
-  final String depuis;
+  final String? depuis;
   final List<String> natures;
   final Map<String, dynamic>? initiale;
 
   @override
-  State<_DialogueRelation> createState() => _DialogueRelationState();
+  State<DialogueRelation> createState() => DialogueRelationState();
 }
 
-class _DialogueRelationState extends State<_DialogueRelation> {
+class DialogueRelationState extends State<DialogueRelation> {
   late String? _fiche = widget.initiale?['fiche'] as String?;
+  late String? _de = widget.depuis ?? widget.initiale?['de'] as String?;
   late final _nature = TextEditingController(text: '${widget.initiale?['type'] ?? ''}');
   late final _note = TextEditingController(text: '${widget.initiale?['note'] ?? ''}');
 
   void _valider() {
-    if (_fiche == null || _nature.text.trim().isEmpty) return;
+    if (_de == null || _fiche == null || _fiche == _de || _nature.text.trim().isEmpty) return;
     Navigator.of(context).pop(<String, dynamic>{
+      if (widget.depuis == null) 'de': _de,
       'fiche': _fiche,
       'type': _nature.text.trim(),
       if (_note.text.trim().isNotEmpty) 'note': _note.text.trim(),
@@ -384,18 +392,39 @@ class _DialogueRelationState extends State<_DialogueRelation> {
   @override
   Widget build(BuildContext context) {
     final annuaire = AnnuaireFiches(widget.projet);
-    final fiches = annuaire.fiches.entries.where((e) => e.key != widget.depuis).toList()
+    final toutes = annuaire.fiches.entries.toList()
       ..sort((a, b) => a.value.nom.toLowerCase().compareTo(b.value.nom.toLowerCase()));
+    final fiches = toutes.where((e) => e.key != _de).toList();
+    DropdownMenuItem<String> entree(MapEntry<String, ({String nom, String type, String typeId})> e) => DropdownMenuItem(
+          value: e.key,
+          child: Row(children: [
+            Icon(AnnuaireFiches.icone(e.value.typeId), size: 18),
+            const SizedBox(width: 8),
+            Text(e.value.nom),
+            const SizedBox(width: 6),
+            Text('(${e.value.type})', style: Theme.of(context).textTheme.bodySmall),
+          ]),
+        );
     return AlertDialog(
       title: Text(widget.initiale == null ? 'Nouvelle relation' : 'Relation'),
       content: SizedBox(
         width: 480,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (widget.depuis == null) ...[
+            DropdownButtonFormField<String>(
+              initialValue: _de,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Qui (ou quoi)'),
+              items: [for (final e in toutes) entree(e)],
+              onChanged: (v) => setState(() => _de = v),
+            ),
+            const SizedBox(height: 12),
+          ],
           Autocomplete<String>(
             initialValue: _nature.value,
             optionsBuilder: (v) {
-              final q = _simple(v.text.trim());
-              return widget.natures.where((n) => _simple(n).contains(q));
+              final q = simplifierTexte(v.text.trim());
+              return widget.natures.where((n) => simplifierTexte(n).contains(q));
             },
             onSelected: (v) => _nature.text = v,
             fieldViewBuilder: (context, c, focus, _) => TextField(
@@ -411,19 +440,7 @@ class _DialogueRelationState extends State<_DialogueRelation> {
             initialValue: fiches.any((e) => e.key == _fiche) ? _fiche : null,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Avec'),
-            items: [
-              for (final e in fiches)
-                DropdownMenuItem(
-                  value: e.key,
-                  child: Row(children: [
-                    Icon(AnnuaireFiches.icone(e.value.typeId), size: 18),
-                    const SizedBox(width: 8),
-                    Text(e.value.nom),
-                    const SizedBox(width: 6),
-                    Text('(${e.value.type})', style: Theme.of(context).textTheme.bodySmall),
-                  ]),
-                ),
-            ],
+            items: [for (final e in fiches) entree(e)],
             onChanged: (v) => setState(() => _fiche = v),
           ),
           const SizedBox(height: 12),
@@ -439,7 +456,7 @@ class _DialogueRelationState extends State<_DialogueRelation> {
 }
 
 /// Minuscules sans accents, pour chercher « soeur » et trouver « sœur ».
-String _simple(String s) {
+String simplifierTexte(String s) {
   const de = 'àâäáãéèêëíìîïóòôöõúùûüçÿñ';
   const vers = 'aaaaaeeeeiiiiooooouuuucyn';
   final b = StringBuffer();

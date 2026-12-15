@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../dictee.dart';
@@ -479,10 +480,8 @@ class _EditeurSceneState extends State<EditeurScene> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: IconButtonTheme(
         data: IconButtonThemeData(style: IconButton.styleFrom(visualDensity: VisualDensity.compact)),
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
+        child: _disposerBarre(
+          [
             IconButton(icon: const Icon(Icons.undo), tooltip: 'Annuler (Ctrl+Z)', onPressed: c.hasUndo ? c.undo : null),
             IconButton(icon: const Icon(Icons.redo), tooltip: 'Rétablir (Ctrl+Maj+Z)', onPressed: c.hasRedo ? c.redo : null),
             trait,
@@ -558,18 +557,55 @@ class _EditeurSceneState extends State<EditeurScene> {
               controller: c,
               options: const QuillToolbarSearchButtonOptions(iconData: Icons.find_in_page_outlined, tooltip: 'Rechercher'),
             ),
-            if (Dictee.disponibleSurCettePlateforme)
-              IconButton.filledTonal(
-                icon: Icon(_dicteeActive ? Icons.mic : Icons.mic_none),
-                tooltip: _dicteeActive ? 'Arrêter la dictée' : 'Dicter',
-                isSelected: _dicteeActive,
-                onPressed: _dictee.basculer,
-              ),
           ],
+          micro: Dictee.disponibleSurCettePlateforme
+              ? IconButton.filledTonal(
+                  icon: Icon(_dicteeActive ? Icons.mic : Icons.mic_none),
+                  tooltip: _dicteeActive ? 'Arrêter la dictée' : 'Dicter',
+                  isSelected: _dicteeActive,
+                  onPressed: _dictee.basculer,
+                )
+              : null,
         ),
       ),
     );
   }
+
+  /// Sur grand écran, les boutons tiennent sur une ou deux lignes. Sur téléphone et
+  /// tablette, ils restent sur une seule ligne qu'on fait défiler du doigt, et le
+  /// micro reste toujours visible à droite.
+  Widget _disposerBarre(List<Widget> boutons, {Widget? micro}) => LayoutBuilder(builder: (context, contraintes) {
+        if (contraintes.maxWidth >= 900) {
+          return Wrap(
+            alignment: WrapAlignment.center,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [...boutons, ?micro],
+          );
+        }
+        return Row(children: [
+          Expanded(
+            child: ShaderMask(
+              // Léger fondu à droite : on devine qu'il y a d'autres boutons.
+              shaderCallback: (r) => const LinearGradient(
+                colors: [Colors.white, Colors.white, Colors.transparent],
+                stops: [0, 0.92, 1],
+              ).createShader(r),
+              blendMode: BlendMode.dstIn,
+              // Défilement au doigt (téléphone, tablette) mais aussi à la souris
+              // en faisant glisser, pour une fenêtre étroite sur ordinateur.
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.only(right: 24),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: boutons),
+                ),
+              ),
+            ),
+          ),
+          if (micro != null) Padding(padding: const EdgeInsets.only(left: 4), child: micro),
+        ]);
+      });
 
   Widget _ligneEtat(BuildContext context) {
     final theme = Theme.of(context);

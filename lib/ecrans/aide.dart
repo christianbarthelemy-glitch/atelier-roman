@@ -1,0 +1,148 @@
+// Aide : guide utilisateur (assets/guide.md) et « À propos » (version, licences).
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+class EcranAide extends StatelessWidget {
+  const EcranAide({super.key, this.ongletInitial = 0});
+  final int ongletInitial;
+
+  static Future<void> ouvrir(BuildContext context, {bool aPropos = false}) =>
+      Navigator.of(context).push(MaterialPageRoute(builder: (_) => EcranAide(ongletInitial: aPropos ? 1 : 0)));
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 2,
+      initialIndex: ongletInitial,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Aide'),
+          bottom: const TabBar(
+            tabs: [
+              Tab(icon: Icon(Icons.menu_book_outlined), text: 'Guide utilisateur'),
+              Tab(icon: Icon(Icons.info_outline), text: 'À propos'),
+            ],
+          ),
+        ),
+        body: const TabBarView(children: [_Guide(), _APropos()]),
+      ),
+    );
+  }
+}
+
+Future<void> _ouvrirLien(String? url) async {
+  if (url == null) return;
+  final u = Uri.tryParse(url);
+  if (u != null && (u.scheme == 'https' || u.scheme == 'http')) await launchUrl(u);
+}
+
+class _Guide extends StatelessWidget {
+  const _Guide();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<String>(
+      future: rootBundle.loadString('assets/guide.md'),
+      builder: (context, s) {
+        if (!s.hasData) return const Center(child: CircularProgressIndicator());
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Markdown(
+              data: s.data!,
+              selectable: true,
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 48),
+              onTapLink: (_, href, _) => _ouvrirLien(href),
+              styleSheet: MarkdownStyleSheet(
+                a: TextStyle(color: theme.colorScheme.primary, decoration: TextDecoration.underline),
+                code: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
+                strong: const TextStyle(fontWeight: FontWeight.w700),
+                em: const TextStyle(fontStyle: FontStyle.italic),
+                h1: theme.textTheme.headlineMedium,
+                h2: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary),
+                h3: theme.textTheme.titleMedium,
+                p: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+                listBullet: theme.textTheme.bodyLarge,
+                blockSpacing: 12,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _APropos extends StatelessWidget {
+  const _APropos();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return FutureBuilder<PackageInfo>(
+      future: PackageInfo.fromPlatform(),
+      builder: (context, s) {
+        final version = s.data == null ? '…' : s.data!.version;
+        return ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            Center(
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Image.asset('assets/icone.png', width: 96, height: 96),
+                  ),
+                  const SizedBox(height: 12),
+                  Text('Atelier Roman', style: theme.textTheme.headlineSmall),
+                  const SizedBox(height: 4),
+                  SelectableText('Version $version', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 4),
+                  Text('Logiciel d\'écriture de romans', style: theme.textTheme.bodyMedium),
+                ],
+              ),
+            ),
+            const SizedBox(height: 24),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Composants', style: theme.textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    const Text('• Correcteur de grammaire : Grammalecte, par Olivier R. (licence GPL v3).'),
+                    const Text('• Dictionnaire orthographique français de Grammalecte (licence MPL 2.0).'),
+                    const Text('• Interface : Flutter et flutter_quill ; cœur : Rust.'),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: () => _ouvrirLien('https://grammalecte.net'),
+                          icon: const Icon(Icons.open_in_new, size: 18),
+                          label: const Text('grammalecte.net'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: () =>
+                              showLicensePage(context: context, applicationName: 'Atelier Roman', applicationVersion: version),
+                          icon: const Icon(Icons.gavel_outlined, size: 18),
+                          label: const Text('Licences des composants'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

@@ -5,6 +5,8 @@ import '../src/rust/api/projet.dart';
 import 'analyse.dart';
 import 'chronologie.dart';
 import 'idees.dart';
+import 'aide.dart';
+import 'relations.dart';
 import 'editeur.dart';
 import 'fiche.dart';
 import 'reglages.dart';
@@ -12,7 +14,7 @@ import '../stockage.dart';
 import '../synchro.dart';
 import 'saisie.dart';
 
-enum Genre { scene, fiche, analyse, chronologie, idees }
+enum Genre { scene, fiche, analyse, chronologie, idees, relations }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -154,12 +156,20 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   /// Bouton engrenage, en bas du panneau de gauche.
-  Widget _piedPanneau(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, children: [
+  Widget _piedPanneau(BuildContext context) => ListTileTheme(
+      data: const ListTileThemeData(dense: true, visualDensity: VisualDensity(vertical: -2)),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
         ListTile(
           leading: const Icon(Icons.lightbulb_outline),
           title: const Text('Boîte à idées'),
           selected: _selection?.genre == Genre.idees,
           onTap: () => _choisir(const Selection(Genre.idees, '')),
+        ),
+        ListTile(
+          leading: const Icon(Icons.hub_outlined),
+          title: const Text('Relations'),
+          selected: _selection?.genre == Genre.relations,
+          onTap: () => _choisir(const Selection(Genre.relations, '')),
         ),
         ListTile(
           leading: const Icon(Icons.view_timeline_outlined),
@@ -188,12 +198,25 @@ class _EcranProjetState extends State<EcranProjet> {
             );
           },
         ),
-        ListTile(
-          leading: const Icon(Icons.settings_outlined),
-          title: const Text('Réglages'),
-          onTap: _reglages,
-        ),
-      ]);
+        Row(children: [
+          Expanded(
+            child: ListTile(
+              leading: const Icon(Icons.settings_outlined),
+              title: const Text('Réglages'),
+              onTap: _reglages,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Aide : guide utilisateur et version',
+            icon: const Icon(Icons.help_outline),
+            onPressed: () {
+              if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+              EcranAide.ouvrir(context);
+            },
+          ),
+          const SizedBox(width: 8),
+        ]),
+      ]));
 
   /// Ferme l'éditeur (ce qui l'enregistre), synchronise, puis relit le roman.
   Future<void> _synchroniser() async {
@@ -233,6 +256,12 @@ class _EcranProjetState extends State<EcranProjet> {
           projet: _projet,
           onModifie: _recharger,
           onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+        ),
+      Genre.relations => EcranRelations(
+          key: ValueKey(_projet),
+          projet: _projet,
+          onModifie: _recharger,
+          onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
         ),
       Genre.chronologie => EcranChronologie(
           key: ValueKey(_projet),
