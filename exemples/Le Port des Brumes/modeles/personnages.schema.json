@@ -1,0 +1,49 @@
+{
+  "title": "Personnages",
+  "titleSingular": "Personnage",
+  "type": "object",
+  "properties": {
+    "nom": {
+      "type": "string",
+      "title": "Nom"
+    },
+    "portrait": {
+      "type": "string",
+      "format": "image",
+      "title": "Portrait"
+    },
+    "role": {
+      "type": "string",
+      "title": "Rôle",
+      "enum": [
+        "Protagoniste",
+        "Antagoniste",
+        "Secondaire",
+        "Figurant"
+      ]
+    },
+    "age": {
+      "type": "number",
+      "title": "Âge"
+    },
+    "apparence": {
+      "type": "string",
+      "format": "textarea",
+      "title": "Apparence"
+    },
+    "lieu": {
+      "type": "string",
+      "format": "fiche",
+      "x-type-fiche": "lieux",
+      "title": "Lieu principal"
+    }
+  },
+  "x-ordre": [
+    "nom",
+    "portrait",
+    "role",
+    "age",
+    "apparence",
+    "lieu"
+  ]
+}
