@@ -1,0 +1,260 @@
+//! Chronologie du récit : événements (`chronologie/*.md`), scènes datées
+//! (champ `date` de l'en-tête) et dates des fiches (champs de type date).
+//!
+//! Les dates sont du texte libre, affiché tel quel. Pour les ranger, on en tire
+//! une suite de nombres : `1892-03-14 08h30` → [1892, 3, 14, 8, 30].
+//! `14/03/1892` est compris comme jour/mois/année. Une date commençant par `-`
+//! (ex. `-52`) est avant l'an 1. « Jour 3 » ou « An 12 » fonctionnent aussi.
+
+use crate::{
+    analyser_document, ecrire_document, entrees_triees, relatif, resoudre, slug, texte_meta, Document, Projet,
+    Resultat,
+};
+use serde::Serialize;
+use serde_json::{Map, Value};
+use std::cmp::Ordering;
+use std::fs;
+use std::path::Path;
+
+pub const DOSSIER_CHRONOLOGIE: &str = "chronologie";
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Evenement {
+    /// Fichier d'où vient l'élément (événement, scène ou fiche).
+    pub chemin: String,
+    /// `evenement`, `scene` ou `fiche`.
+    pub genre: String,
+    pub titre: String,
+    /// Date telle que saisie ; vide si l'événement n'est pas encore daté.
+    pub date: String,
+    pub fin: Option<String>,
+    /// Fiches liées (personnages, lieux…), par leur chemin.
+    pub fiches: Vec<String>,
+    /// Précision : chapitre de la scène, champ de la fiche…
+    pub detail: String,
+    /// Début du texte (événements) : quelques lignes.
+    pub resume: String,
+}
+
+/// Suite de nombres qui sert à ranger une date libre.
+pub fn cle_date(date: &str) -> Vec<i64> {
+    let t = date.trim();
+    let mut nombres: Vec<i64> = vec![];
+    let mut courant = String::new();
+    for c in t.chars().chain(std::iter::once(' ')) {
+        if c.is_ascii_digit() {
+            courant.push(c);
+        } else if !courant.is_empty() {
+            nombres.push(courant.parse().unwrap_or(i64::MAX));
+            courant.clear();
+        }
+    }
+    // JJ/MM/AAAA (ou JJ.MM.AAAA) → AAAA, MM, JJ.
+    let jma = {
+        let b = t.as_bytes();
+        let sep = |i: usize| b.get(i).is_some_and(|c| *c == b'/' || *c == b'.');
+        nombres.len() >= 3 && (sep(1) || sep(2)) && (sep(3) || sep(4) || sep(5)) && nombres[2] > 31
+    };
+    if jma {
+        nombres.swap(0, 2);
+    }
+    if t.starts_with('-') {
+        if let Some(a) = nombres.first_mut() {
+            *a = -*a;
+        }
+    }
+    nombres
+}
+
+/// Range deux dates libres ; les éléments sans date vont à la fin.
+pub fn comparer_dates(a: &str, b: &str) -> Ordering {
+    let (ca, cb) = (cle_date(a), cle_date(b));
+    match (ca.is_empty(), cb.is_empty()) {
+        (true, true) => Ordering::Equal,
+        (true, false) => Ordering::Greater,
+        (false, true) => Ordering::Less,
+        _ => ca.cmp(&cb),
+    }
+}
+
+fn liste_textes(meta: &Map<String, Value>, cle: &str) -> Vec<String> {
+    match meta.get(cle) {
+        Some(Value::Array(v)) => v.iter().filter_map(|x| x.as_str()).filter(|s| !s.is_empty()).map(String::from).collect(),
+        Some(Value::String(s)) if !s.is_empty() => vec![s.clone()],
+        _ => vec![],
+    }
+}
+
+fn resume(corps: &str) -> String {
+    let texte: String = corps.split_whitespace().collect::<Vec<_>>().join(" ");
+    if texte.chars().count() <= 240 {
+        texte
+    } else {
+        let mut r: String = texte.chars().take(240).collect();
+        if let Some(i) = r.rfind(' ') {
+            r.truncate(i);
+        }
+        r + "…"
+    }
+}
+
+/// Tous les éléments datés du roman, rangés dans l'ordre de l'histoire.
+pub fn lister_chronologie(projet: &Projet) -> Resultat<Vec<Evenement>> {
+    let racine = Path::new(&projet.racine);
+    let mut v = vec![];
+
+    // Événements libres.
+    for f in entrees_triees(&racine.join(DOSSIER_CHRONOLOGIE))? {
+        let nom = f.file_name().unwrap().to_string_lossy().into_owned();
+        if !f.is_file() || !nom.ends_with(".md") || nom.starts_with('.') {
+            continue;
+        }
+        let chemin = relatif(racine, &f);
+        let doc = analyser_document(&fs::read_to_string(&f)?, &chemin)?;
+        v.push(Evenement {
+            titre: crate::avec_marque_conflit(texte_meta(&doc.meta, "titre").unwrap_or_else(|| nom.trim_end_matches(".md").into()), &nom),
+            date: texte_meta(&doc.meta, "date").unwrap_or_default(),
+            fin: texte_meta(&doc.meta, "fin").filter(|s| !s.is_empty()),
+            fiches: liste_textes(&doc.meta, "fiches"),
+            detail: String::new(),
+            resume: resume(&doc.corps),
+            genre: "evenement".into(),
+            chemin,
+        });
+    }
+
+    // Scènes datées.
+    for (i, chap) in projet.chapitres.iter().enumerate() {
+        for sc in &chap.scenes {
+            let doc = crate::lire_document(racine, &sc.chemin)?;
+            let Some(date) = texte_meta(&doc.meta, "date").filter(|d| !d.trim().is_empty()) else { continue };
+            v.push(Evenement {
+                chemin: sc.chemin.clone(),
+                genre: "scene".into(),
+                titre: sc.titre.clone(),
+                date,
+                fin: texte_meta(&doc.meta, "fin").filter(|s| !s.is_empty()),
+                fiches: liste_textes(&doc.meta, "fiches"),
+                detail: format!("Chapitre {} · {}", i + 1, chap.titre),
+                resume: String::new(),
+            });
+        }
+    }
+
+    // Champs de type date des fiches (naissance, fondation…).
+    for t in &projet.types_fiches {
+        let Some(props) = t.modele.get("properties").and_then(|p| p.as_object()) else { continue };
+        let champs: Vec<(&String, String)> = props
+            .iter()
+            .filter(|(_, p)| p.get("format").and_then(|f| f.as_str()) == Some("date"))
+            .map(|(k, p)| (k, p.get("title").and_then(|x| x.as_str()).unwrap_or(k).to_string()))
+            .collect();
+        if champs.is_empty() {
+            continue;
+        }
+        for fiche in &t.fiches {
+            let doc = crate::lire_document(racine, &fiche.chemin)?;
+            for (cle, titre_champ) in &champs {
+                let Some(date) = texte_meta(&doc.meta, cle).filter(|d| !d.trim().is_empty()) else { continue };
+                v.push(Evenement {
+                    chemin: fiche.chemin.clone(),
+                    genre: "fiche".into(),
+                    titre: format!("{titre_champ} : {}", fiche.nom),
+                    date: date.get(..10).filter(|_| date.len() > 10 && date.as_bytes()[10] == b'T').unwrap_or(&date).to_string(),
+                    fin: None,
+                    fiches: vec![fiche.chemin.clone()],
+                    detail: titre_champ.clone(),
+                    resume: String::new(),
+                });
+            }
+        }
+    }
+
+    let rang = |g: &str| match g {
+        "fiche" => 0,
+        "evenement" => 1,
+        _ => 2,
+    };
+    v.sort_by(|a, b| {
+        comparer_dates(&a.date, &b.date)
+            .then_with(|| rang(&a.genre).cmp(&rang(&b.genre)))
+            .then_with(|| a.chemin.cmp(&b.chemin))
+    });
+    Ok(v)
+}
+
+/// Crée un événement dans `chronologie/` et renvoie son chemin.
+pub fn creer_evenement(racine: &Path, titre: &str, date: &str) -> Resultat<String> {
+    let dossier = resoudre(racine, DOSSIER_CHRONOLOGIE)?;
+    fs::create_dir_all(&dossier)?;
+    let base = slug(titre);
+    let mut fichier = dossier.join(format!("{base}.md"));
+    let mut n = 2;
+    while fichier.exists() {
+        fichier = dossier.join(format!("{base}-{n}.md"));
+        n += 1;
+    }
+    let mut meta = Map::new();
+    meta.insert("titre".into(), Value::String(titre.into()));
+    meta.insert("date".into(), Value::String(date.into()));
+    meta.insert("fiches".into(), Value::Array(vec![]));
+    let chemin = relatif(racine, &fichier);
+    ecrire_document(racine, &chemin, &Document { meta, corps: String::new() })?;
+    Ok(chemin)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dates_libres() {
+        assert_eq!(cle_date("1892-03-14 08h30"), vec![1892, 3, 14, 8, 30]);
+        assert_eq!(cle_date("14/03/1892"), vec![1892, 3, 14]);
+        assert_eq!(cle_date("-52"), vec![-52]);
+        assert_eq!(cle_date("Jour 3, soir"), vec![3]);
+        assert!(cle_date("un jour").is_empty());
+        assert_eq!(comparer_dates("1892-03-14", "1892-3-2"), Ordering::Greater);
+        assert_eq!(comparer_dates("", "1892"), Ordering::Greater);
+        assert_eq!(comparer_dates("-52", "12"), Ordering::Less);
+    }
+
+    #[test]
+    fn chronologie_complete() {
+        let dir = std::env::temp_dir().join(format!("chrono-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        crate::creer_projet(&dir, "Essai").unwrap();
+        let mut modele = crate::modele_personnage();
+        modele["properties"]["naissance"] = serde_json::json!({"type": "string", "format": "date", "title": "Naissance"});
+        crate::ecrire_atomique(&dir.join("modeles/personnages.schema.json"), modele.to_string().as_bytes()).unwrap();
+        let alice = crate::creer_fiche(&dir, "personnages", "Alice").unwrap();
+        let mut d = crate::lire_document(&dir, &alice).unwrap();
+        d.meta.insert("naissance".into(), "1870-05-02T00:00:00.000".into());
+        crate::ecrire_document(&dir, &alice, &d).unwrap();
+
+        let e = creer_evenement(&dir, "La tempête", "1892-03-10").unwrap();
+        let mut d = crate::lire_document(&dir, &e).unwrap();
+        d.meta.insert("fiches".into(), serde_json::json!([alice]));
+        d.corps = "Le port est ravagé.".into();
+        crate::ecrire_document(&dir, &e, &d).unwrap();
+        creer_evenement(&dir, "Plus tard", "").unwrap();
+
+        let p = crate::ouvrir_projet(&dir).unwrap();
+        let scene = p.chapitres[0].scenes[0].chemin.clone();
+        let mut d = crate::lire_document(&dir, &scene).unwrap();
+        d.meta.insert("date".into(), "14/03/1892".into());
+        crate::ecrire_document(&dir, &scene, &d).unwrap();
+
+        let p = crate::ouvrir_projet(&dir).unwrap();
+        let c = lister_chronologie(&p).unwrap();
+        let titres: Vec<_> = c.iter().map(|e| (e.genre.as_str(), e.date.as_str())).collect();
+        assert_eq!(
+            titres,
+            vec![("fiche", "1870-05-02"), ("evenement", "1892-03-10"), ("scene", "14/03/1892"), ("evenement", "")]
+        );
+        assert_eq!(c[1].fiches, vec![alice]);
+        assert_eq!(c[1].resume, "Le port est ravagé.");
+        assert_eq!(c[0].titre, "Naissance : Alice");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+}

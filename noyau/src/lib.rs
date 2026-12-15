@@ -9,12 +9,14 @@
 //!       001-scene.md            Markdown + en-tête YAML
 //!   fiches/<type>/<nom>.md      en-tête YAML = champs, corps = notes libres
 //!   modeles/<type>.schema.json  champs de la fiche, définis par l'utilisateur
+//!   chronologie/<nom>.md        événements datés (en-tête : titre, date, fin, fiches)
 //!   medias/                     images
 //!   .cache/                     index local, jamais synchronisé
 //! ```
 //!
 //! Ce module ne dépend pas de Tauri, pour rester testable et réutilisable.
 
+pub mod chronologie;
 pub mod synchro;
 pub mod webdav;
 
@@ -137,7 +139,7 @@ pub fn resoudre(racine: &Path, relatif: &str) -> Resultat<PathBuf> {
     Ok(racine.join(rel))
 }
 
-fn relatif(racine: &Path, chemin: &Path) -> String {
+pub(crate) fn relatif(racine: &Path, chemin: &Path) -> String {
     chemin
         .strip_prefix(racine)
         .unwrap_or(chemin)
@@ -308,7 +310,7 @@ fn texte_de_ligne(ligne: &str) -> &str {
 
 /// Une copie de conflit (« scene (conflit 2026-12-15 16h27).md ») porte le même titre que
 /// l'original : on ajoute la mention au titre affiché pour les distinguer.
-fn avec_marque_conflit(titre: String, nom_fichier: &str) -> String {
+pub(crate) fn avec_marque_conflit(titre: String, nom_fichier: &str) -> String {
     match nom_fichier.find(" (conflit ") {
         Some(i) => {
             let marque = nom_fichier[i + 1..].trim_end_matches(".md");
@@ -331,7 +333,7 @@ fn titre_depuis_nom(nom: &str) -> String {
     t
 }
 
-fn texte_meta(meta: &Map<String, Value>, cle: &str) -> Option<String> {
+pub(crate) fn texte_meta(meta: &Map<String, Value>, cle: &str) -> Option<String> {
     meta.get(cle).and_then(|v| v.as_str()).map(str::to_string).filter(|s| !s.is_empty())
 }
 
@@ -379,10 +381,11 @@ pub fn modele_personnage() -> Value {
             "portrait": { "type": "string", "format": "image", "title": "Portrait" },
             "role": { "type": "string", "title": "Rôle", "enum": ["Protagoniste", "Antagoniste", "Secondaire", "Figurant"] },
             "age": { "type": "number", "title": "Âge" },
+            "naissance": { "type": "string", "format": "date", "title": "Naissance", "description": "Apparaît dans la chronologie" },
             "apparence": { "type": "string", "format": "textarea", "title": "Apparence" },
             "lieu": { "type": "string", "format": "fiche", "x-type-fiche": "lieux", "title": "Lieu principal" }
         },
-        "x-ordre": ["nom", "portrait", "role", "age", "apparence", "lieu"]
+        "x-ordre": ["nom", "portrait", "role", "age", "naissance", "apparence", "lieu"]
     })
 }
 
@@ -420,7 +423,7 @@ pub fn ouvrir_projet_avec_modeles(racine: &Path, modeles_appli: Option<&Path>) -
     })
 }
 
-fn entrees_triees(dossier: &Path) -> Resultat<Vec<PathBuf>> {
+pub(crate) fn entrees_triees(dossier: &Path) -> Resultat<Vec<PathBuf>> {
     if !dossier.exists() {
         return Ok(vec![]);
     }

@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/chronologie.dart';
 import 'api/orthographe.dart';
 import 'api/projet.dart';
 import 'api/synchro.dart';
@@ -38,13 +39,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DocumentInfo dco_decode_document_info(dynamic raw);
 
   @protected
+  EvenementInfo dco_decode_evenement_info(dynamic raw);
+
+  @protected
   FicheInfo dco_decode_fiche_info(dynamic raw);
+
+  @protected
+  int dco_decode_i_32(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
   List<ChapitreInfo> dco_decode_list_chapitre_info(dynamic raw);
+
+  @protected
+  List<EvenementInfo> dco_decode_list_evenement_info(dynamic raw);
 
   @protected
   List<FicheInfo> dco_decode_list_fiche_info(dynamic raw);
@@ -107,13 +117,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DocumentInfo sse_decode_document_info(SseDeserializer deserializer);
 
   @protected
+  EvenementInfo sse_decode_evenement_info(SseDeserializer deserializer);
+
+  @protected
   FicheInfo sse_decode_fiche_info(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
   List<ChapitreInfo> sse_decode_list_chapitre_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<EvenementInfo> sse_decode_list_evenement_info(
     SseDeserializer deserializer,
   );
 
@@ -170,9 +191,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
-  int sse_decode_i_32(SseDeserializer deserializer);
-
-  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
@@ -185,7 +203,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_document_info(DocumentInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_evenement_info(EvenementInfo self, SseSerializer serializer);
+
+  @protected
   void sse_encode_fiche_info(FicheInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -193,6 +217,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_chapitre_info(
     List<ChapitreInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_evenement_info(
+    List<EvenementInfo> self,
     SseSerializer serializer,
   );
 
@@ -264,9 +294,6 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
-
-  @protected
-  void sse_encode_i_32(int self, SseSerializer serializer);
 }
 
 // Section: wire_class

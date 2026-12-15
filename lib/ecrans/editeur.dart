@@ -14,6 +14,7 @@ import '../orthographe.dart';
 import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
 import '../reglages.dart';
 import '../synchro.dart';
+import 'chronologie.dart';
 import '../src/rust/api/projet.dart';
 
 const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']);
@@ -536,6 +537,21 @@ class _EditeurSceneState extends State<EditeurScene> {
               border: InputBorder.none,
               hintText: 'Titre de la scène',
               hintStyle: TextStyle(color: encre.withValues(alpha: 0.35)),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(etroit ? 12 : 24, 0, etroit ? 12 : 24, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: BandeauChronologie(
+              projet: widget.projet,
+              meta: _meta,
+              couleur: encre,
+              onModifie: () {
+                setState(() {});
+                _planifier();
+              },
             ),
           ),
         ),
