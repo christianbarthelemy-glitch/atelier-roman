@@ -45,6 +45,10 @@ android {
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName(if (cleSignature != null) "publication" else "debug")
+            // La version publiée ne vise que les appareils 64 bits ARM (tous les téléphones et
+            // tablettes récents) : sans ce filtre, la dictée hors ligne ajouterait ses
+            // bibliothèques pour quatre processeurs et l'APK grossirait inutilement.
+            ndk { abiFilters += listOf("arm64-v8a") }
         }
     }
 }

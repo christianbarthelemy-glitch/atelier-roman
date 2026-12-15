@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.6.0+6
+version: 0.7.0+7
 
 environment:
   sdk: ^3.14.3
@@ -44,6 +44,12 @@ dependencies:
   rust_lib_atelier_roman:
     path: rust_builder
   flutter_rust_bridge: 2.13.0
+  flutter_markdown_plus: ^1.1.0
+  package_info_plus: ^10.2.2
+  url_launcher: ^6.3.3
+  sherpa_onnx: ^2.0.4
+  record: ^7.2.0
+  archive: ^4.7.1
 
 dev_dependencies:
   flutter_test:
@@ -70,6 +76,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icone.png
+    - assets/guide.md
     - exemples/le-port-des-brumes/
     - exemples/le-port-des-brumes/manuscrit/01-larrivee/
     - exemples/le-port-des-brumes/fiches/personnages/

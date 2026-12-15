@@ -64,6 +64,13 @@ class Reglages extends ChangeNotifier {
   /// Grammaire : signaler aussi la typographie fine (apostrophe typographique, espaces insécables).
   bool typographie = false;
 
+  /// Moteur de dictée sur Android : « systeme » (reconnaissance d'Android) ou « whisper » (hors ligne).
+  /// Sur ordinateur, seule la dictée Whisper existe.
+  String moteurDictee = 'systeme';
+
+  /// Modèle Whisper utilisé pour la dictée hors ligne (« small » ou « base »).
+  String modeleWhisper = 'small';
+
   /// Affiche la description et les objectifs du chapitre au-dessus du texte.
   bool donneesChapitreVisibles = true;
 
@@ -91,6 +98,8 @@ class Reglages extends ChangeNotifier {
       correcteur = (j['correcteur'] as bool?) ?? correcteur;
       grammaire = (j['grammaire'] as bool?) ?? grammaire;
       typographie = (j['typographie'] as bool?) ?? typographie;
+      moteurDictee = (j['moteurDictee'] as String?) ?? moteurDictee;
+      modeleWhisper = (j['modeleWhisper'] as String?) ?? modeleWhisper;
     } catch (_) {
       // Fichier abîmé : on garde les valeurs par défaut.
     }
@@ -111,6 +120,8 @@ class Reglages extends ChangeNotifier {
         'correcteur': correcteur,
         'grammaire': grammaire,
         'typographie': typographie,
+        'moteurDictee': moteurDictee,
+        'modeleWhisper': modeleWhisper,
       };
 
   /// Applique une modification, prévient l'interface et enregistre.

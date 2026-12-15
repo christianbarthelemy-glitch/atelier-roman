@@ -31,7 +31,7 @@ Version: ${VERSION}
 Section: editors
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0 | libgtk-3-0t64
+Depends: libgtk-3-0 | libgtk-3-0t64, pulseaudio-utils
 Maintainer: Atelier Roman
 Description: Logiciel d'écriture de romans
  Manuscrit en chapitres et scènes, fiches configurables, images liées aux fiches.

@@ -21,6 +21,7 @@ pub mod chronologie;
 pub mod idees;
 pub mod relations;
 pub mod synchro;
+pub mod telechargement;
 pub mod webdav;
 
 use serde::{Deserialize, Serialize};

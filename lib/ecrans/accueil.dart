@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import 'projet.dart';
+import 'aide.dart';
 import 'reglages.dart';
 import '../synchro.dart';
 import 'saisie.dart';
@@ -91,15 +92,25 @@ class _EcranAccueilState extends State<EcranAccueil> {
   Widget build(BuildContext context) {
     final texte = Theme.of(context).textTheme;
     return Scaffold(
-      floatingActionButton: FloatingActionButton.small(
-        tooltip: 'Réglages',
-        onPressed: () async {
-          await EcranReglages.ouvrir(context);
-          await _rafraichir();
-          await _synchroniser();
-        },
-        child: const Icon(Icons.settings_outlined),
-      ),
+      floatingActionButton: Row(mainAxisSize: MainAxisSize.min, children: [
+        FloatingActionButton.small(
+          heroTag: 'reglages',
+          tooltip: 'Réglages',
+          onPressed: () async {
+            await EcranReglages.ouvrir(context);
+            await _rafraichir();
+            await _synchroniser();
+          },
+          child: const Icon(Icons.settings_outlined),
+        ),
+        const SizedBox(width: 8),
+        FloatingActionButton.small(
+          heroTag: 'aide',
+          tooltip: 'Aide : guide utilisateur et version',
+          onPressed: () => EcranAide.ouvrir(context),
+          child: const Icon(Icons.help_outline),
+        ),
+      ]),
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       body: SafeArea(
         child: Center(

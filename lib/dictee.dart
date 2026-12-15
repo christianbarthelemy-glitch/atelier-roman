@@ -1,8 +1,13 @@
-// Dictée vocale avec la reconnaissance vocale du système (Android).
-// Elle se relance d'elle-même après chaque pause, jusqu'à ce qu'on l'arrête.
+// Dictée vocale. Deux moteurs au choix (Réglages > Écriture > Dictée) :
+// - la reconnaissance vocale du système (Android), qui se relance d'elle-même
+//   après chaque pause jusqu'à ce qu'on l'arrête ;
+// - Whisper, entièrement hors ligne (Android, Linux, Windows), voir dictee_whisper.dart.
 import 'dart:io';
 
 import 'package:speech_to_text/speech_to_text.dart';
+
+import 'dictee_whisper.dart';
+import 'reglages.dart';
 
 class Dictee {
   Dictee({required this.onTexte, required this.onProvisoire, required this.onEtat});
@@ -20,13 +25,20 @@ class Dictee {
   bool _active = false;
   bool _pret = false;
 
-  static bool get disponibleSurCettePlateforme => Platform.isAndroid || Platform.isIOS;
+  static bool get disponibleSurCettePlateforme =>
+      Platform.isAndroid || Platform.isIOS || Platform.isLinux || Platform.isWindows;
+
+  /// Le moteur du système n'existe que sur Android et iOS : ailleurs, toujours Whisper.
+  static bool get horsLigne => Reglages.instance.moteurDictee == 'whisper' || !(Platform.isAndroid || Platform.isIOS);
+
+  DicteeWhisper? _whisper;
 
   bool get active => _active;
 
   Future<void> basculer() => _active ? arreter() : demarrer();
 
   Future<void> demarrer() async {
+    if (horsLigne) return _demarrerWhisper();
     if (!_pret) {
       _pret = await _stt.initialize(
         onStatus: (statut) {
@@ -73,8 +85,34 @@ class Dictee {
     );
   }
 
+  Future<void> _demarrerWhisper() async {
+    _active = true;
+    onEtat(true, null);
+    _whisper ??= DicteeWhisper(
+      onTexte: (t) {
+        final texte = ponctuationParlee(t);
+        if (texte.isNotEmpty) onTexte(texte);
+      },
+      onEcoute: onProvisoire,
+      onErreur: (m) => onEtat(_active, m),
+    );
+    final erreur = await _whisper!.demarrer(modeleWhisper(Reglages.instance.modeleWhisper));
+    if (erreur != null) {
+      _active = false;
+      onProvisoire('');
+      onEtat(false, erreur);
+    }
+  }
+
   Future<void> arreter() async {
     _active = false;
+    if (_whisper != null) {
+      onProvisoire('Fin de la transcription…');
+      await _whisper!.arreter();
+      onProvisoire('');
+      onEtat(false, null);
+      return;
+    }
     await _stt.stop();
     onProvisoire('');
     onEtat(false, null);
@@ -90,24 +128,33 @@ class Dictee {
 }
 
 /// Remplace la ponctuation dictée (« virgule », « point d'interrogation »…) par les signes.
+/// Whisper ajoute parfois sa propre ponctuation autour des mots dictés (« virgule, ») :
+/// les signes en double sont ensuite nettoyés.
 String ponctuationParlee(String texte) {
   const remplacements = <String, String>{
-    r"\s*point d'interrogation": ' ?',
-    r"\s*point d'exclamation": ' !',
-    r'\s*points de suspension': '…',
-    r'\s*point[- ]virgule': ' ;',
-    r'\s*deux[- ]points': ' :',
-    r'\s*virgule': ',',
-    r'\s*(?:à la ligne|nouveau paragraphe)\s*': '\n',
-    r'\s*ouvrez les guillemets\s*': ' « ',
-    r'\s*fermez les guillemets': ' »',
-    r'\s*point$': '.',
+    r"\s*\bpoints? d'interrogation\b[.,]?": ' ?',
+    r"\s*\bpoints? d'exclamation\b[.,]?": ' !',
+    r'\s*\bpoints de suspension\b[.,]?': '…',
+    r'\s*\bpoint[- ]virgule\b[.,]?': ' ;',
+    r'\s*\bdeux[- ]points\b[.,]?': ' :',
+    r'\s*\bvirgule\b[.,]?': ',',
+    r'[.,]?\s*\b(?:point à la ligne)\b[.,]?\s*': '.\n',
+    r'\s*(?:(?<!\w)à la ligne|\bnouveau paragraphe)\b[.,]?\s*': '\n',
+    r'\s*\bouvrez les guillemets\b[.,]?\s*': ' « ',
+    r'[.,]?\s*\bfermez les guillemets\b': ' »',
+    r'\s*\bpoint\b\.?$': '.',
   };
   var t = texte.trim();
   remplacements.forEach((motif, signe) {
-    t = t.replaceAll(RegExp(motif, caseSensitive: false), signe);
+    t = t.replaceAll(RegExp(motif, caseSensitive: false, unicode: true), signe);
   });
-  // Typographie française : espace insécable avant ; : ! ?
+  // Signes en double (« , . » → « , ») et ponctuation orpheline en début de ligne.
+  t = t.replaceAllMapped(RegExp(r'([,;:!?…])\s*[.,]'), (m) => m[1]!);
+  t = t.replaceAll(RegExp(r'\n\s*[.,]\s*'), '\n');
+  t = t.replaceAllMapped(RegExp(r',\s*([?!;:])'), (m) => ' ${m[1]}');
+  t = t.replaceAllMapped(RegExp(r',\s*([.…])'), (m) => m[1]!);
+  t = t.replaceAll(RegExp(r',(?=\S)'), ', ');
+  // Typographie française : espace insécable avant ; : ! ? »
   t = t.replaceAllMapped(RegExp(r' ([;:!?»])'), (m) => ' ${m[1]}');
   t = t.replaceAll('« ', '« ');
   return t.trim();
