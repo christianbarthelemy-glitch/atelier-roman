@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1614252217;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 429485870;
 
 // Section: executor
 
@@ -640,6 +640,92 @@ fn wire__crate__api__orthographe__suggestions_impl(
         },
     )
 }
+fn wire__crate__api__synchro__synchroniser_nextcloud_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "synchroniser_nextcloud",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_dossier_local = <String>::sse_decode(&mut deserializer);
+            let api_adresse = <String>::sse_decode(&mut deserializer);
+            let api_utilisateur = <String>::sse_decode(&mut deserializer);
+            let api_mot_de_passe = <String>::sse_decode(&mut deserializer);
+            let api_dossier_distant = <String>::sse_decode(&mut deserializer);
+            let api_horodatage = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::synchro::synchroniser_nextcloud(
+                        api_dossier_local,
+                        api_adresse,
+                        api_utilisateur,
+                        api_mot_de_passe,
+                        api_dossier_distant,
+                        api_horodatage,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__synchro__tester_nextcloud_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "tester_nextcloud",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_adresse = <String>::sse_decode(&mut deserializer);
+            let api_utilisateur = <String>::sse_decode(&mut deserializer);
+            let api_mot_de_passe = <String>::sse_decode(&mut deserializer);
+            let api_dossier_distant = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::synchro::tester_nextcloud(
+                        api_adresse,
+                        api_utilisateur,
+                        api_mot_de_passe,
+                        api_dossier_distant,
+                    )?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -848,6 +934,22 @@ impl SseDecode for crate::api::projet::ProjetResume {
     }
 }
 
+impl SseDecode for crate::api::synchro::RapportSynchro {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_envoyes = <u32>::sse_decode(deserializer);
+        let mut var_recus = <u32>::sse_decode(deserializer);
+        let mut var_supprimes = <u32>::sse_decode(deserializer);
+        let mut var_conflits = <Vec<String>>::sse_decode(deserializer);
+        return crate::api::synchro::RapportSynchro {
+            envoyes: var_envoyes,
+            recus: var_recus,
+            supprimes: var_supprimes,
+            conflits: var_conflits,
+        };
+    }
+}
+
 impl SseDecode for crate::api::projet::SceneInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -942,6 +1044,13 @@ fn pde_ffi_dispatcher_primary_impl(
             data_len,
         ),
         17 => wire__crate__api__orthographe__suggestions_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__synchro__synchroniser_nextcloud_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        19 => wire__crate__api__synchro__tester_nextcloud_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -1083,6 +1192,29 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::projet::ProjetResume>
     for crate::api::projet::ProjetResume
 {
     fn into_into_dart(self) -> crate::api::projet::ProjetResume {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::synchro::RapportSynchro {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.envoyes.into_into_dart().into_dart(),
+            self.recus.into_into_dart().into_dart(),
+            self.supprimes.into_into_dart().into_dart(),
+            self.conflits.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::synchro::RapportSynchro
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::synchro::RapportSynchro>
+    for crate::api::synchro::RapportSynchro
+{
+    fn into_into_dart(self) -> crate::api::synchro::RapportSynchro {
         self
     }
 }
@@ -1282,6 +1414,16 @@ impl SseEncode for crate::api::projet::ProjetResume {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.racine, serializer);
         <String>::sse_encode(self.titre, serializer);
+    }
+}
+
+impl SseEncode for crate::api::synchro::RapportSynchro {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.envoyes, serializer);
+        <u32>::sse_encode(self.recus, serializer);
+        <u32>::sse_encode(self.supprimes, serializer);
+        <Vec<String>>::sse_encode(self.conflits, serializer);
     }
 }
 

@@ -8,6 +8,7 @@ import '../orthographe.dart';
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
+import '../synchro.dart';
 import 'modeles.dart';
 
 const _fonds = <int?>[null, 0xFFF3EDE4, 0xFFE9E3D8, 0xFFDDE6DA, 0xFFDCE3EC, 0xFFEDE0E6, 0xFF2B2724, 0xFF1E2228];
@@ -340,6 +341,7 @@ class _SauvegardeState extends State<_Sauvegarde> {
             : "Là où l'accueil cherche vos romans et crée les nouveaux. Choisissez par exemple un dossier synchronisé "
                 '(Nextcloud, Google Drive). Les romans déjà créés ne sont pas déplacés.',
       ),
+      const _SectionNextcloud(),
       _section(context, 'Sauvegarde automatique', [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -405,5 +407,140 @@ class _DictionnairePersoState extends State<_DictionnairePerso> {
           ),
       ]),
     ]);
+  }
+}
+
+/// Compte Nextcloud pour la synchronisation.
+class _SectionNextcloud extends StatefulWidget {
+  const _SectionNextcloud();
+
+  @override
+  State<_SectionNextcloud> createState() => _SectionNextcloudState();
+}
+
+class _SectionNextcloudState extends State<_SectionNextcloud> {
+  final s = Synchro.instance;
+  late final _adresse = TextEditingController(text: s.compte.adresse);
+  late final _utilisateur = TextEditingController(text: s.compte.utilisateur);
+  late final _motDePasse = TextEditingController(text: s.compte.motDePasse);
+  late final _dossier = TextEditingController(text: s.compte.dossier);
+  late bool _active = s.active;
+  bool _voir = false;
+  bool _test = false;
+  String? _resultat;
+  bool _ok = false;
+
+  @override
+  void dispose() {
+    for (final c in [_adresse, _utilisateur, _motDePasse, _dossier]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  CompteNextcloud get _compte => CompteNextcloud(
+        adresse: _adresse.text.trim(),
+        utilisateur: _utilisateur.text.trim(),
+        motDePasse: _motDePasse.text,
+        dossier: _dossier.text.trim().isEmpty ? 'Atelier Roman' : _dossier.text.trim(),
+      );
+
+  Future<void> _enregistrer() async {
+    s.compte = _compte;
+    s.active = _active;
+    await s.enregistrer();
+  }
+
+  Future<void> _tester() async {
+    setState(() {
+      _test = true;
+      _resultat = null;
+    });
+    try {
+      final n = await s.tester(_compte);
+      _ok = true;
+      _resultat = n == 0
+          ? 'Connexion réussie. Le dossier « ${_compte.dossier} » est prêt (vide pour l\'instant).'
+          : 'Connexion réussie. Le dossier « ${_compte.dossier} » contient déjà $n fichier${n > 1 ? 's' : ''}.';
+      await _enregistrer();
+    } catch (e) {
+      _ok = false;
+      _resultat = '$e';
+    }
+    if (mounted) setState(() => _test = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    InputDecoration deco(String l, {String? aide}) =>
+        InputDecoration(labelText: l, helperText: aide, helperMaxLines: 3, border: const OutlineInputBorder());
+    return _section(
+      context,
+      'Synchronisation Nextcloud',
+      [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Synchroniser mes romans avec Nextcloud'),
+          subtitle: const Text("À l'ouverture du logiciel, en quittant un roman, et avec le bouton « Synchroniser »."),
+          value: _active,
+          onChanged: (v) {
+            setState(() => _active = v);
+            _enregistrer();
+          },
+        ),
+        if (_active) ...[
+          const SizedBox(height: 8),
+          TextField(
+            controller: _adresse,
+            keyboardType: TextInputType.url,
+            decoration: deco('Adresse du serveur', aide: 'Celle que vous tapez dans le navigateur, ex. https://cloud.exemple.fr'),
+            onChanged: (_) => _enregistrer(),
+          ),
+          const SizedBox(height: 12),
+          TextField(controller: _utilisateur, decoration: deco('Identifiant Nextcloud'), onChanged: (_) => _enregistrer()),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _motDePasse,
+            obscureText: !_voir,
+            decoration: deco(
+              "Mot de passe d'application",
+              aide: 'Dans Nextcloud : votre avatar → Paramètres personnels → Sécurité → « Créer un nouveau mot de passe '
+                  "d'application ». Il est rangé sur cet appareil, lisible par vous seul.",
+            ).copyWith(
+              suffixIcon: IconButton(
+                icon: Icon(_voir ? Icons.visibility_off : Icons.visibility),
+                tooltip: _voir ? 'Masquer' : 'Afficher',
+                onPressed: () => setState(() => _voir = !_voir),
+              ),
+            ),
+            onChanged: (_) => _enregistrer(),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _dossier,
+            decoration: deco('Dossier sur Nextcloud', aide: 'Créé automatiquement s\'il n\'existe pas.'),
+            onChanged: (_) => _enregistrer(),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            FilledButton.tonalIcon(
+              onPressed: _test ? null : _tester,
+              icon: _test
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.wifi_tethering),
+              label: const Text('Tester la connexion'),
+            ),
+          ]),
+          if (_resultat != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(_resultat!, style: TextStyle(color: _ok ? theme.colorScheme.primary : theme.colorScheme.error)),
+            ),
+        ],
+      ],
+      aide: "Tout le dossier des romans (et vos modèles de fiches) est copié sur votre Nextcloud. Un fichier modifié sur deux "
+          "appareils n'est jamais écrasé : les deux versions sont gardées.",
+    );
   }
 }

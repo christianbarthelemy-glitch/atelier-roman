@@ -5,6 +5,7 @@
 
 import 'api/orthographe.dart';
 import 'api/projet.dart';
+import 'api/synchro.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -70,7 +71,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => 1614252217;
+  int get rustContentHash => 429485870;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -155,6 +156,22 @@ abstract class RustLibApi extends BaseApi {
   Future<List<String>> crateApiOrthographeSuggestions({
     required String mot,
     required int nombre,
+  });
+
+  Future<RapportSynchro> crateApiSynchroSynchroniserNextcloud({
+    required String dossierLocal,
+    required String adresse,
+    required String utilisateur,
+    required String motDePasse,
+    required String dossierDistant,
+    required String horodatage,
+  });
+
+  Future<int> crateApiSynchroTesterNextcloud({
+    required String adresse,
+    required String utilisateur,
+    required String motDePasse,
+    required String dossierDistant,
   });
 }
 
@@ -723,6 +740,102 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         argNames: ["mot", "nombre"],
       );
 
+  @override
+  Future<RapportSynchro> crateApiSynchroSynchroniserNextcloud({
+    required String dossierLocal,
+    required String adresse,
+    required String utilisateur,
+    required String motDePasse,
+    required String dossierDistant,
+    required String horodatage,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(dossierLocal, serializer);
+          sse_encode_String(adresse, serializer);
+          sse_encode_String(utilisateur, serializer);
+          sse_encode_String(motDePasse, serializer);
+          sse_encode_String(dossierDistant, serializer);
+          sse_encode_String(horodatage, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 18,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_rapport_synchro,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiSynchroSynchroniserNextcloudConstMeta,
+        argValues: [
+          dossierLocal,
+          adresse,
+          utilisateur,
+          motDePasse,
+          dossierDistant,
+          horodatage,
+        ],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSynchroSynchroniserNextcloudConstMeta =>
+      const TaskConstMeta(
+        debugName: "synchroniser_nextcloud",
+        argNames: [
+          "dossierLocal",
+          "adresse",
+          "utilisateur",
+          "motDePasse",
+          "dossierDistant",
+          "horodatage",
+        ],
+      );
+
+  @override
+  Future<int> crateApiSynchroTesterNextcloud({
+    required String adresse,
+    required String utilisateur,
+    required String motDePasse,
+    required String dossierDistant,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(adresse, serializer);
+          sse_encode_String(utilisateur, serializer);
+          sse_encode_String(motDePasse, serializer);
+          sse_encode_String(dossierDistant, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 19,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_32,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiSynchroTesterNextcloudConstMeta,
+        argValues: [adresse, utilisateur, motDePasse, dossierDistant],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiSynchroTesterNextcloudConstMeta =>
+      const TaskConstMeta(
+        debugName: "tester_nextcloud",
+        argNames: ["adresse", "utilisateur", "motDePasse", "dossierDistant"],
+      );
+
   @protected
   String dco_decode_String(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
@@ -861,6 +974,20 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return ProjetResume(
       racine: dco_decode_String(arr[0]),
       titre: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  RapportSynchro dco_decode_rapport_synchro(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return RapportSynchro(
+      envoyes: dco_decode_u_32(arr[0]),
+      recus: dco_decode_u_32(arr[1]),
+      supprimes: dco_decode_u_32(arr[2]),
+      conflits: dco_decode_list_String(arr[3]),
     );
   }
 
@@ -1092,6 +1219,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  RapportSynchro sse_decode_rapport_synchro(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_envoyes = sse_decode_u_32(deserializer);
+    var var_recus = sse_decode_u_32(deserializer);
+    var var_supprimes = sse_decode_u_32(deserializer);
+    var var_conflits = sse_decode_list_String(deserializer);
+    return RapportSynchro(
+      envoyes: var_envoyes,
+      recus: var_recus,
+      supprimes: var_supprimes,
+      conflits: var_conflits,
+    );
+  }
+
+  @protected
   SceneInfo sse_decode_scene_info(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_chemin = sse_decode_String(deserializer);
@@ -1300,6 +1442,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.racine, serializer);
     sse_encode_String(self.titre, serializer);
+  }
+
+  @protected
+  void sse_encode_rapport_synchro(
+    RapportSynchro self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_32(self.envoyes, serializer);
+    sse_encode_u_32(self.recus, serializer);
+    sse_encode_u_32(self.supprimes, serializer);
+    sse_encode_list_String(self.conflits, serializer);
   }
 
   @protected

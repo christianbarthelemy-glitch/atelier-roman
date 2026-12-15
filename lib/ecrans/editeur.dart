@@ -13,6 +13,7 @@ import '../modele.dart';
 import '../orthographe.dart';
 import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
 import '../reglages.dart';
+import '../synchro.dart';
 import '../src/rust/api/projet.dart';
 
 const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']);
@@ -166,7 +167,7 @@ class _EditeurSceneState extends State<EditeurScene> {
   void dispose() {
     // Enregistre ce qui reste avant de quitter la scène (même sans sauvegarde automatique,
     // pour ne jamais perdre de texte).
-    if (_etat == _Etat.modifie) _enregistrer();
+    if (_etat == _Etat.modifie) suivreEnregistrement(_enregistrer());
     if (_dictee.active) _dictee.arreter();
     Reglages.instance.removeListener(_reglagesChanges);
     _minuterie?.cancel();
@@ -696,7 +697,7 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
   @override
   void dispose() {
     // On enregistre toujours en quittant, même sans sauvegarde automatique.
-    if (_modifie) _enregistrer();
+    if (_modifie) suivreEnregistrement(_enregistrer());
     Reglages.instance.removeListener(_reglagesChanges);
     _minuterie?.cancel();
     _description.dispose();

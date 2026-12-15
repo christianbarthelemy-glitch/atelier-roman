@@ -15,6 +15,9 @@
 //!
 //! Ce module ne dépend pas de Tauri, pour rester testable et réutilisable.
 
+pub mod synchro;
+pub mod webdav;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fs;
@@ -184,7 +187,7 @@ fn sans_accent(c: char) -> Vec<char> {
 
 /// Écriture atomique : on écrit un fichier temporaire puis on le renomme,
 /// pour ne jamais laisser un fichier à moitié écrit (coupure, synchro cloud).
-fn ecrire_atomique(chemin: &Path, contenu: &[u8]) -> Resultat<()> {
+pub(crate) fn ecrire_atomique(chemin: &Path, contenu: &[u8]) -> Resultat<()> {
     if let Some(parent) = chemin.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -301,6 +304,18 @@ fn texte_de_ligne(ligne: &str) -> &str {
         }
     }
     l
+}
+
+/// Une copie de conflit (« scene (conflit 2026-12-15 16h27).md ») porte le même titre que
+/// l'original : on ajoute la mention au titre affiché pour les distinguer.
+fn avec_marque_conflit(titre: String, nom_fichier: &str) -> String {
+    match nom_fichier.find(" (conflit ") {
+        Some(i) => {
+            let marque = nom_fichier[i + 1..].trim_end_matches(".md");
+            if titre.contains(marque) { titre } else { format!("{titre} {marque}") }
+        }
+        None => titre,
+    }
 }
 
 fn titre_depuis_nom(nom: &str) -> String {
@@ -445,7 +460,7 @@ fn lister_chapitres(racine: &Path) -> Resultat<Vec<Chapitre>> {
             let chemin_s = relatif(racine, &f);
             let doc = lire_document(racine, &chemin_s)?;
             scenes.push(Scene {
-                titre: texte_meta(&doc.meta, "titre").unwrap_or_else(|| titre_depuis_nom(&nom_f)),
+                titre: avec_marque_conflit(texte_meta(&doc.meta, "titre").unwrap_or_else(|| titre_depuis_nom(&nom_f)), &nom_f),
                 statut: texte_meta(&doc.meta, "statut"),
                 mots: compter_mots(&doc.corps),
                 chemin: chemin_s,
@@ -485,7 +500,7 @@ fn lister_types_fiches(racine: &Path, modeles_appli: Option<&Path>) -> Resultat<
             let chemin = relatif(racine, &fiche);
             let doc = lire_document(racine, &chemin)?;
             fiches.push(Fiche {
-                nom: texte_meta(&doc.meta, "nom").unwrap_or_else(|| titre_depuis_nom(&nom_f)),
+                nom: avec_marque_conflit(texte_meta(&doc.meta, "nom").unwrap_or_else(|| titre_depuis_nom(&nom_f)), &nom_f),
                 chemin,
             });
         }
@@ -568,6 +583,8 @@ mod tests {
         assert_eq!(slug("L'arrivée au port !"), "larrivee-au-port");
         assert_eq!(slug("  Œuvre   d'été "), "oeuvre-dete");
         assert_eq!(slug("???"), "sans-titre");
+        assert_eq!(avec_marque_conflit("Le quai".into(), "001-le-quai (conflit 2026-12-15 16h27).md"), "Le quai (conflit 2026-12-15 16h27)");
+        assert_eq!(avec_marque_conflit("Le quai".into(), "001-le-quai.md"), "Le quai");
     }
 
     #[test]

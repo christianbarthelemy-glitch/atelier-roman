@@ -5,6 +5,7 @@
 
 import 'api/orthographe.dart';
 import 'api/projet.dart';
+import 'api/synchro.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -72,6 +73,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProjetResume dco_decode_projet_resume(dynamic raw);
+
+  @protected
+  RapportSynchro dco_decode_rapport_synchro(dynamic raw);
 
   @protected
   SceneInfo dco_decode_scene_info(dynamic raw);
@@ -144,6 +148,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ProjetResume sse_decode_projet_resume(SseDeserializer deserializer);
+
+  @protected
+  RapportSynchro sse_decode_rapport_synchro(SseDeserializer deserializer);
 
   @protected
   SceneInfo sse_decode_scene_info(SseDeserializer deserializer);
@@ -234,6 +241,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_projet_resume(ProjetResume self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_rapport_synchro(
+    RapportSynchro self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_scene_info(SceneInfo self, SseSerializer serializer);

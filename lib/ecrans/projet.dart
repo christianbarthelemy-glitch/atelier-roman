@@ -7,6 +7,7 @@ import 'editeur.dart';
 import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
+import '../synchro.dart';
 import 'saisie.dart';
 
 enum Genre { scene, fiche, analyse }
@@ -158,12 +159,38 @@ class _EcranProjetState extends State<EcranProjet> {
           selected: _selection?.genre == Genre.analyse,
           onTap: () => _choisir(const Selection(Genre.analyse, '')),
         ),
+        ListenableBuilder(
+          listenable: Synchro.instance,
+          builder: (context, _) {
+            final s = Synchro.instance;
+            if (!s.configuree) return const SizedBox.shrink();
+            return ListTile(
+              leading: s.etat == EtatSynchro.enCours
+                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                  : Icon(s.etat == EtatSynchro.erreur ? Icons.cloud_off_outlined : Icons.sync),
+              title: const Text('Synchroniser'),
+              subtitle: Text(s.resume, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: s.etat == EtatSynchro.enCours ? null : _synchroniser,
+            );
+          },
+        ),
         ListTile(
           leading: const Icon(Icons.settings_outlined),
           title: const Text('Réglages'),
           onTap: _reglages,
         ),
       ]);
+
+  /// Ferme l'éditeur (ce qui l'enregistre), synchronise, puis relit le roman.
+  Future<void> _synchroniser() async {
+    final avant = _selection;
+    setState(() => _selection = null);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await synchroniserAvecMessage(context);
+    await _recharger();
+    if (mounted && avant != null) setState(() => _selection = avant);
+  }
 
   Widget _contenu() {
     final s = _selection;
