@@ -138,7 +138,9 @@ Attention : en ligne, le passage ou le chapitre traité est envoyé au service c
 
 ### Dans l'éditeur
 
-Sous le texte, **Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection. La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. Le style, le ton, le format de la reformulation et la longueur du développement se règlent dans Réglages → Assistant IA. **Imiter mon style** donne à l'IA des extraits de votre manuscrit comme modèle.
+Sous le texte, **Synonymes** propose une liste de synonymes pour le mot ou l'expression sélectionné (ou pour le mot sous le curseur), adaptés à la phrase : touchez-en un, retouchez-le si besoin, puis **Remplacer** (ou **Copier**, **Recommencer**, **Fermer**).
+
+**Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection. La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. Le style, le ton, le format de la reformulation et la longueur du développement se règlent dans Réglages → Assistant IA. **Imiter mon style** donne à l'IA des extraits de votre manuscrit comme modèle.
 
 En bas à droite, le nombre de pages estimé de la scène et du livre, au format choisi dans Réglages → Écriture.
 

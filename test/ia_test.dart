@@ -31,4 +31,11 @@ void main() {
     expect(morceaux.join('\n').replaceAll('\n', '').length, texte.replaceAll('\n', '').length);
     expect(decouper('court', 1000), ['court']);
   });
+
+  test('les synonymes proposés sont nettoyés', () {
+    expect(
+      lireSynonymes('1. brume\n- « vapeur »\n• nappe de brouillard (plus littéraire)\nBrouillard\n\nbrume\nfrimas.', 'brouillard'),
+      ['brume', 'vapeur', 'nappe de brouillard', 'frimas'],
+    );
+  });
 }
