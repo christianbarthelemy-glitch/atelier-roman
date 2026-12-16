@@ -67,10 +67,20 @@ jobs:
           channel: stable
           cache: true
       - uses: dtolnay/rust-toolchain@stable
-      - run: flutter build windows --release
-      - name: Archive .zip
+      # llama.cpp (compilé par CMake/MSBuild) dépasse la limite Windows de
+      # 260 caractères par chemin depuis D:\a\atelier-roman\atelier-roman :
+      # on construit depuis un dossier court, C:\w.
+      - name: Construction depuis un chemin court
         shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath build/atelier-roman-windows-x64.zip
+        run: |
+          New-Item -ItemType Directory -Force -Path C:\w | Out-Null
+          robocopy . C:\w /E /XD .git build .dart_tool target /NFL /NDL /NJH /NJS /NP
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          Set-Location C:\w
+          flutter build windows --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\build" | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "$env:GITHUB_WORKSPACE\build\atelier-roman-windows-x64.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: windows

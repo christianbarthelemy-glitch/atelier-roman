@@ -12,12 +12,13 @@ import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import '../synchro.dart';
 import 'modeles.dart';
+import 'reglages_ia.dart';
 import 'types_relations.dart';
 
 const _fonds = <int?>[null, 0xFFF3EDE4, 0xFFE9E3D8, 0xFFDDE6DA, 0xFFDCE3EC, 0xFFEDE0E6, 0xFF2B2724, 0xFF1E2228];
 const _pages = <int?>[null, 0xFFFFFFFF, 0xFFFFFDF7, 0xFFFAF3E3, 0xFFF1F4F0, 0xFFF4F1EA, 0xFF2A2A2A, 0xFF1F1B16];
 
-enum OngletReglages { apparence, ecriture, univers, sauvegarde, modeles, relations }
+enum OngletReglages { apparence, ecriture, univers, assistant, sauvegarde, modeles, relations }
 
 class EcranReglages extends StatelessWidget {
   const EcranReglages({super.key, this.projet, this.onglet = OngletReglages.apparence});
@@ -44,6 +45,7 @@ class EcranReglages extends StatelessWidget {
               Tab(icon: Icon(Icons.palette_outlined), text: 'Apparence'),
               Tab(icon: Icon(Icons.text_fields), text: 'Écriture'),
               Tab(icon: Icon(Icons.public), text: 'Univers'),
+              Tab(icon: Icon(Icons.auto_awesome_outlined), text: 'Assistant IA'),
               Tab(icon: Icon(Icons.save_outlined), text: 'Sauvegarde'),
               Tab(icon: Icon(Icons.badge_outlined), text: 'Modèles de fiches'),
               Tab(icon: Icon(Icons.hub_outlined), text: 'Types de relations'),
@@ -62,6 +64,7 @@ class EcranReglages extends StatelessWidget {
             _Ecriture(),
             // ignore: prefer_const_constructors
             _Univers(),
+            const ReglagesIa(),
             // ignore: prefer_const_constructors
             _Sauvegarde(),
             EditeurModeles(projet: projet),

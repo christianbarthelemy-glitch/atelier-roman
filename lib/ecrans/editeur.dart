@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
 import '../dictee.dart';
+import '../ia/assistant.dart';
 import '../markdown.dart';
 import '../modele.dart';
 import '../orthographe.dart';
@@ -17,6 +18,7 @@ import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
 import '../reglages.dart';
 import '../synchro.dart';
 import 'chronologie.dart';
+import 'dialogue_ia.dart';
 import '../src/rust/api/projet.dart';
 
 const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']);
@@ -642,16 +644,147 @@ class _EditeurSceneState extends State<EditeurScene> {
         ]);
       });
 
+  // ---------------------------------------------------------------- assistant IA
+
+  /// Passage traité par l'assistant : la sélection, ou à défaut le paragraphe du curseur.
+  (int, int) _passage() {
+    final c = _controleur!;
+    final sel = c.selection;
+    final texte = c.document.toPlainText();
+    if (sel.isValid && !sel.isCollapsed) return (sel.start, sel.end);
+    var pos = sel.isValid ? sel.start.clamp(0, texte.length) : 0;
+    if (pos == texte.length && pos > 0) pos--;
+    var debut = texte.lastIndexOf('\n', pos > 0 && texte[pos] == '\n' ? pos - 1 : pos);
+    debut = debut < 0 ? 0 : debut + 1;
+    var fin = texte.indexOf('\n', pos);
+    if (fin < 0) fin = texte.length;
+    return (debut, fin);
+  }
+
+  /// Extraits du manuscrit (autres scènes) pour que l'IA imite le style de l'auteur.
+  Future<String?> _extraitsStyle() async {
+    if (!Reglages.instance.iaImiterStyle) return null;
+    final scenes = [
+      for (final ch in widget.projet.chapitres)
+        for (final sc in ch.scenes)
+          if (sc.chemin != widget.chemin && sc.mots > 80) sc,
+    ]..sort((a, b) => b.mots.compareTo(a.mots));
+    final sb = StringBuffer();
+    final budget = (Reglages.instance.iaContexte * 0.25 * 3.4).round().clamp(800, 6000);
+    for (final sc in scenes.take(4)) {
+      try {
+        final doc = await lireDocument(racine: widget.projet.racine, chemin: sc.chemin);
+        final texte = doc.corps.replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)\{[^}]*\}|[*_=~#>]|<\/?u>|\{align=\w+\}'), '').trim();
+        sb.writeln(texte.length > budget ~/ 3 ? '${texte.substring(0, budget ~/ 3)}…' : texte);
+        sb.writeln();
+      } catch (_) {}
+      if (sb.length > budget) break;
+    }
+    // Aucune autre scène : la scène elle-même sert d'exemple.
+    if (sb.isEmpty) {
+      final t = _controleur!.document.toPlainText();
+      sb.write(t.length > budget ? t.substring(0, budget) : t);
+    }
+    return sb.toString();
+  }
+
+  Future<void> _actionIa(ActionIa action) async {
+    final c = _controleur;
+    if (c == null) return;
+    final (debut, fin) = _passage();
+    final passage = c.document.getPlainText(debut, fin - debut).trim();
+    if (passage.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text("Sélectionnez un passage, ou placez le curseur dans un paragraphe."),
+      ));
+      return;
+    }
+    final place = AssistantIa.instance.placePourTexte(reponse: jetonsEstimes(passage) * (action == ActionIa.developper ? 4 : 2));
+    if (jetonsEstimes(passage) > place) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text("Passage trop long pour la mémoire de lecture : sélectionnez-en une partie, "
+            "ou augmentez la mémoire de lecture dans Réglages → Assistant IA."),
+      ));
+      return;
+    }
+    final avantDebut = (debut - 1500).clamp(0, debut);
+    final avant = c.document.getPlainText(avantDebut, debut - avantDebut);
+    final r = await DialogueIa.ouvrir(
+      context,
+      action: action,
+      passage: passage,
+      consigne: () async => switch (action) {
+        ActionIa.reformuler => consigneReformuler(passage, extraits: await _extraitsStyle()),
+        ActionIa.corriger => consigneCorriger(passage),
+        ActionIa.developper => consigneDevelopper(passage, avant: avant, extraits: await _extraitsStyle()),
+      },
+    );
+    if (r == null || !mounted) return;
+    // Le texte a pu bouger pendant la génération : on retrouve le passage.
+    final actuel = c.document.toPlainText();
+    var d = debut;
+    if (d + passage.length > actuel.length || actuel.substring(d, (d + passage.length).clamp(0, actuel.length)) != passage) {
+      d = actuel.indexOf(passage);
+      if (d < 0) {
+        await Clipboard.setData(ClipboardData(text: r.texte));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Le passage a changé entre-temps : la proposition est copiée, collez-la où vous voulez.'),
+          ));
+        }
+        return;
+      }
+    } else {
+      // Espaces de début de passage (le passage a été « trim »).
+      d = actuel.indexOf(passage, debut);
+    }
+    if (r.remplacer) {
+      c.replaceText(d, passage.length, r.texte, TextSelection.collapsed(offset: d + r.texte.length));
+    } else {
+      final finPassage = d + passage.length;
+      final paragrapheEntier = finPassage < actuel.length && actuel[finPassage] == '\n';
+      final ajout = paragrapheEntier ? '\n${r.texte}' : ' ${r.texte}';
+      c.replaceText(finPassage, 0, ajout, TextSelection.collapsed(offset: finPassage + ajout.length));
+    }
+    _focus.requestFocus();
+  }
+
+  Widget _boutonsIa(BuildContext context) {
+    final etroit = MediaQuery.sizeOf(context).width < 600;
+    String nom(ActionIa a) => switch (a) { ActionIa.reformuler => 'Reformuler', ActionIa.corriger => 'Corriger', ActionIa.developper => 'Développer' };
+    Widget bouton(ActionIa a, IconData icone) => etroit
+        ? IconButton(icon: Icon(icone, size: 20), tooltip: nom(a), onPressed: () => _actionIa(a))
+        : TextButton.icon(icon: Icon(icone, size: 18), label: Text(nom(a)), onPressed: () => _actionIa(a));
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      bouton(ActionIa.reformuler, Icons.autorenew),
+      bouton(ActionIa.corriger, Icons.spellcheck),
+      bouton(ActionIa.developper, Icons.unfold_more),
+    ]);
+  }
+
   Widget _ligneEtat(BuildContext context) {
     final theme = Theme.of(context);
-    final auto = Reglages.instance.sauvegardeAuto;
+    final r = Reglages.instance;
+    final auto = r.sauvegardeAuto;
     final etat = switch (_etat) {
       _Etat.enregistre => 'Enregistré',
       _Etat.modifie => auto ? 'Modifié…' : 'Non enregistré',
       _Etat.erreur => "Erreur d'enregistrement",
     };
-    return Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-      Text('$etat · $_mots mots', style: theme.textTheme.bodySmall),
+    final pagesScene = pagesEstimees(_mots);
+    final totalMots = widget.projet.chapitres.expand((ch) => ch.scenes).fold<int>(0, (n, sc) => n + (sc.chemin == widget.chemin ? _mots : sc.mots));
+    final format = (formatsLivre[r.formatCible] ?? formatsLivre.values.first).nom.split(' (').first;
+    return Row(children: [
+      _boutonsIa(context),
+      const Spacer(),
+      Flexible(
+        child: Text(
+          '$etat · $_mots mots · ≈ $pagesScene / ${pagesEstimees(totalMots)} page${pagesEstimees(totalMots) > 1 ? 's' : ''} ($format)',
+          style: theme.textTheme.bodySmall,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end,
+        ),
+      ),
       if (!auto || _etat == _Etat.erreur)
         TextButton.icon(
           onPressed: _etat == _Etat.enregistre ? null : () => _enregistrer(force: true),

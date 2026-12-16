@@ -10,7 +10,9 @@ import 'idees.dart';
 import 'aide.dart';
 import 'relations.dart';
 import 'editeur.dart';
+import 'assistant_ia.dart';
 import 'export.dart';
+import 'import_texte.dart';
 import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
@@ -18,7 +20,7 @@ import '../synchro.dart';
 import 'saisie.dart';
 import 'univers.dart';
 
-enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers }
+enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -108,6 +110,66 @@ class _EcranProjetState extends State<EcranProjet> {
     }
   }
 
+  /// Crée une scène avec un texte importé (fichier ou image lue par l'IA).
+  Future<void> _sceneImportee(String chapitre, TexteImporte t) async {
+    try {
+      final c = await creerScene(racine: _projet.racine, chapitre: chapitre, titre: t.titre);
+      final doc = await lireDocument(racine: _projet.racine, chemin: c);
+      await ecrireDocument(racine: _projet.racine, chemin: c, metaJson: doc.metaJson, corps: t.texte);
+      await _recharger();
+      _choisir(Selection(Genre.scene, c));
+    } catch (e) {
+      _erreur(e);
+    }
+  }
+
+  /// Menu « + » d'un chapitre : scène vide, texte importé, ou image lue par l'IA.
+  Future<void> _ajouterAuChapitre(String chapitre, String choix) async {
+    switch (choix) {
+      case 'vide':
+        await _nouvelleScene(chapitre);
+      case 'texte':
+        final t = await importerFichierTexte();
+        if (t != null) await _sceneImportee(chapitre, t);
+      case 'image':
+        final t = await importerDepuisImages(context);
+        if (t != null) await _sceneImportee(chapitre, t);
+    }
+  }
+
+  /// Menu « + » du manuscrit : chapitre vide, ou chapitre créé depuis un texte ou une image.
+  Future<void> _ajouterChapitre(String choix) async {
+    if (choix == 'vide') return _nouveauChapitre();
+    final t = choix == 'texte' ? await importerFichierTexte() : await importerDepuisImages(context);
+    if (t == null) return;
+    try {
+      final ch = await creerChapitre(racine: _projet.racine, titre: t.titre);
+      await _recharger();
+      // Le chapitre neuf contient une première scène vide : on y met le texte.
+      final chap = _projet.chapitres.where((c) => c.chemin == ch).firstOrNull;
+      final premiere = chap?.scenes.firstOrNull;
+      if (premiere != null) {
+        final doc = await lireDocument(racine: _projet.racine, chemin: premiere.chemin);
+        await ecrireDocument(racine: _projet.racine, chemin: premiere.chemin, metaJson: doc.metaJson, corps: t.texte);
+        await _recharger();
+        _choisir(Selection(Genre.scene, premiere.chemin));
+      } else {
+        await _sceneImportee(ch, t);
+      }
+    } catch (e) {
+      _erreur(e);
+    }
+  }
+
+  List<PopupMenuEntry<String>> _menuAjout(String vide) => [
+        PopupMenuItem(value: 'vide', child: ListTile(leading: const Icon(Icons.add), title: Text(vide), dense: true)),
+        const PopupMenuItem(value: 'texte', child: ListTile(leading: Icon(Icons.description_outlined), title: Text('Importer un texte'), dense: true)),
+        const PopupMenuItem(
+          value: 'image',
+          child: ListTile(leading: Icon(Icons.document_scanner_outlined), title: Text('Importer depuis une image'), dense: true),
+        ),
+      ];
+
   Future<void> _nouvelleScene(String chapitre) async {
     final t = await demanderTexte(context, titre: 'Nouvelle scène', libelle: 'Titre', valeur: 'Nouvelle scène');
     if (t == null) return;
@@ -136,26 +198,35 @@ class _EcranProjetState extends State<EcranProjet> {
   Widget _arborescence(BuildContext context) {
     final theme = Theme.of(context);
     final total = _projet.chapitres.expand((c) => c.scenes).fold<int>(0, (n, s) => n + s.mots);
-    Widget entete(String texte, VoidCallback ajouter, String aide) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 4, 0),
-          child: Row(children: [
-            Expanded(child: Text(texte.toUpperCase(), style: theme.textTheme.labelSmall)),
-            IconButton(icon: const Icon(Icons.add, size: 18), tooltip: aide, onPressed: ajouter),
-          ]),
-        );
     return ListView(
       children: [
         ListTile(
           title: Text(_projet.titre, style: theme.textTheme.titleMedium),
           subtitle: Text('$total mots'),
         ),
-        entete('Manuscrit', _nouveauChapitre, 'Nouveau chapitre'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 4, 0),
+          child: Row(children: [
+            Expanded(child: Text('MANUSCRIT', style: theme.textTheme.labelSmall)),
+            PopupMenuButton<String>(
+              icon: const Icon(Icons.add, size: 18),
+              tooltip: 'Nouveau chapitre',
+              onSelected: _ajouterChapitre,
+              itemBuilder: (_) => _menuAjout('Nouveau chapitre vide'),
+            ),
+          ]),
+        ),
         for (final chap in _projet.chapitres) ...[
           Padding(
             padding: const EdgeInsets.only(left: 16, right: 4),
             child: Row(children: [
               Expanded(child: Text(chap.titre, style: theme.textTheme.titleSmall)),
-              IconButton(icon: const Icon(Icons.add, size: 18), tooltip: 'Nouvelle scène', onPressed: () => _nouvelleScene(chap.chemin)),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.add, size: 18),
+                tooltip: 'Nouvelle scène',
+                onSelected: (v) => _ajouterAuChapitre(chap.chemin, v),
+                itemBuilder: (_) => _menuAjout('Nouvelle scène vide'),
+              ),
             ]),
           ),
           for (final sc in chap.scenes)
@@ -264,6 +335,12 @@ class _EcranProjetState extends State<EcranProjet> {
           onTap: () => _choisir(const Selection(Genre.analyse, '')),
         ),
         ListTile(
+          leading: const Icon(Icons.auto_awesome_outlined),
+          title: const Text('Assistant IA'),
+          selected: _selection?.genre == Genre.assistant,
+          onTap: () => _choisir(const Selection(Genre.assistant, '')),
+        ),
+        ListTile(
           leading: const Icon(Icons.ios_share),
           title: const Text('Exporter le livre'),
           onTap: _exporter,
@@ -335,6 +412,11 @@ class _EcranProjetState extends State<EcranProjet> {
           onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
         ),
       Genre.analyse => EcranAnalyse(
+          key: ValueKey(_projet),
+          projet: _projet,
+          onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+        ),
+      Genre.assistant => EcranAssistantIa(
           key: ValueKey(_projet),
           projet: _projet,
           onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),

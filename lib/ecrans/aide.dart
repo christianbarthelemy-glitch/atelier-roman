@@ -118,6 +118,8 @@ class _APropos extends StatelessWidget {
                     const Text('• Correcteur de grammaire : Grammalecte, par Olivier R. (licence GPL v3).'),
                     const Text('• Dictionnaire orthographique français de Grammalecte (licence MPL 2.0).'),
                     const Text('• Police des PDF exportés : PT Serif, par ParaType (licence SIL Open Font License 1.1).'),
+                    const Text("• Moteur d'IA locale : llama.cpp, par Georgi Gerganov et ses contributeurs (licence MIT)."),
+                    const Text('• Modèles conseillés : Gemma 4, par Google (licence Apache 2.0), téléchargés à la demande.'),
                     const Text('• Interface : Flutter et flutter_quill ; cœur : Rust.'),
                     const SizedBox(height: 12),
                     Wrap(

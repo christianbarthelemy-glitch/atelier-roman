@@ -1,0 +1,34 @@
+import 'package:atelier_roman/ia/assistant.dart';
+import 'package:atelier_roman/ia/modeles.dart';
+import 'package:atelier_roman/src/rust/api/ia.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  InfosMateriel ram(double go) =>
+      InfosMateriel(ramTotale: BigInt.from(go * 1e9), ramDisponible: BigInt.from(go * 1e9), coeurs: 8);
+
+  test('compatibilité selon la mémoire', () {
+    final standard = modelesConseilles[1];
+    expect(evaluer(standard, 4096, ram(16), ['gemma4']).compatibilite, Compatibilite.bonne);
+    expect(evaluer(standard, 4096, ram(8), ['gemma4']).compatibilite, Compatibilite.juste);
+    expect(evaluer(modelesConseilles[2], 4096, ram(8), ['gemma4']).compatibilite, Compatibilite.insuffisante);
+    expect(evaluer(standard, 4096, ram(16), ['llama']).compatibilite, Compatibilite.nonPriseEnCharge);
+    // Plus de mémoire de lecture, plus de mémoire nécessaire.
+    expect(memoireNecessaire(standard, 32768), greaterThan(memoireNecessaire(standard, 4096)));
+  });
+
+  test('paramètres estimés depuis la taille du fichier', () {
+    const f = FichierModele(depot: 'x/y', fichier: 'modele-7B-Q4_K_M.gguf', taille: 4000000000);
+    expect(f.milliardsDeParametres, closeTo(7, 0.5));
+    expect(f.url, 'https://huggingface.co/x/y/resolve/main/modele-7B-Q4_K_M.gguf');
+    expect(FichierModele.depuisJson(f.versJson()).cle, f.cle);
+  });
+
+  test('découpage des longs textes', () {
+    final texte = List.generate(400, (i) => 'Phrase numéro $i du chapitre.').join('\n');
+    final morceaux = decouper(texte, 1000);
+    expect(morceaux.length, greaterThan(1));
+    expect(morceaux.join('\n').replaceAll('\n', '').length, texte.replaceAll('\n', '').length);
+    expect(decouper('court', 1000), ['court']);
+  });
+}

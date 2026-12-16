@@ -107,6 +107,39 @@ Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`,
 
 Nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description.
 
+## Assistant IA (local)
+
+Une intelligence artificielle qui tourne **sur votre appareil** : votre texte n'est jamais envoyé sur Internet. Il faut seulement télécharger un modèle une fois.
+
+### Installer un modèle
+
+Réglages → **Assistant IA**. L'écran indique la mémoire de votre appareil et, pour chaque modèle, la mémoire nécessaire (vert : à l'aise ; orange : juste ; rouge : trop lourd).
+
+- **Modèles conseillés** : Gemma 4 de Google (licence libre Apache 2.0), en trois tailles. *Léger* pour 8 Go de mémoire, *Standard* (le bon compromis), *Grand* pour 16 Go et plus. Tous savent lire les images. Touchez **Télécharger** (de 3 à 7,5 Go) ; un téléchargement interrompu reprend où il s'était arrêté.
+- **Chercher sur Hugging Face** : n'importe quel modèle au format GGUF (Mistral, Qwen, Llama…). Choisissez un dépôt, puis un fichier : *Q4* est le bon compromis, *Q8* plus fidèle mais deux fois plus lourd. Les modèles trop lourds ou d'une famille que le moteur ne connaît pas ne peuvent pas être téléchargés.
+- **Importer un modèle (.gguf)** : un fichier déjà présent sur votre appareil, avec éventuellement son fichier de projection d'images (*mmproj*).
+- **Mémoire de lecture** : la quantité de texte que l'IA lit d'un coup. *Prudent* (4 000 jetons) suffit pour reformuler ; *Large* ou *Très large* pour résumer des chapitres entiers, si la mémoire de l'appareil le permet.
+
+### Dans l'éditeur
+
+Sous le texte, **Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection. La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. Le style, le ton, le format de la reformulation et la longueur du développement se règlent dans Réglages → Assistant IA. **Imiter mon style** donne à l'IA des extraits de votre manuscrit comme modèle.
+
+En bas à droite, le nombre de pages estimé de la scène et du livre, au format choisi dans Réglages → Écriture.
+
+### Résumés, moments clés, cohérence
+
+**Assistant IA**, en bas du panneau de gauche :
+
+- **Générer les résumés** : un résumé par chapitre (longueur maximale réglable), enregistré avec le chapitre.
+- **Identifier les moments clés** : les moments forts de chaque chapitre (nombre réglable).
+- **Audit de cohérence** : chaque chapitre est comparé à sa *description* et à ses *objectifs* (les cadres au-dessus du texte), puis le roman entier d'un chapitre à l'autre (chronologie, personnages, intrigues). Le rapport est gardé dans `analyse/audit-coherence.md`.
+
+Les chapitres trop longs pour la mémoire de lecture sont lus en plusieurs fois. Sans carte graphique, comptez de quelques secondes à quelques minutes par chapitre selon le modèle.
+
+### Importer un texte ou une image
+
+Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle scène) propose aussi **Importer un texte** (fichier .txt ou .md) et **Importer depuis une image** : choisissez une ou plusieurs photos de pages, manuscrites ou imprimées ; l'IA les recopie, vous relisez et corrigez, puis **Créer la scène**. Il faut un modèle qui lit les images.
+
 ## Exporter le livre
 
 **Exporter le livre**, en bas du panneau de gauche : tout le manuscrit, chapitre par chapitre, en un seul fichier.
