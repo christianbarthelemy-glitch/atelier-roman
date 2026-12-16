@@ -42,7 +42,6 @@ class EditeurScene extends StatefulWidget {
     this.onTypographie,
     this.concentration = false,
     this.onConcentration,
-    this.onApercu,
   });
 
   final ProjetInfo projet;
@@ -61,8 +60,6 @@ class EditeurScene extends StatefulWidget {
   /// Entre dans le mode concentration ou en sort.
   final VoidCallback? onConcentration;
 
-  /// Ouvre l'aperçu du livre mis en pages.
-  final VoidCallback? onApercu;
 
   @override
   State<EditeurScene> createState() => _EditeurSceneState();
@@ -137,6 +134,7 @@ class _EditeurSceneState extends State<EditeurScene> {
         if (e.source == ChangeSource.local) {
           _planifier();
           _planifierOrthographe();
+          if (_rechercheOuverte) _chercher(garderPosition: true);
         }
       });
       controleur.addListener(() => setState(() {})); // met à jour les boutons de style
@@ -202,7 +200,256 @@ class _EditeurSceneState extends State<EditeurScene> {
     _controleur?.dispose();
     _titre.dispose();
     _focus.dispose();
+    _texteRecherche.dispose();
+    _texteRemplacement.dispose();
+    _focusRecherche.dispose();
     super.dispose();
+  }
+
+  // ---------------------------------------------------------------- rechercher et remplacer
+
+  bool _rechercheOuverte = false;
+  bool _avecRemplacement = false;
+  bool _casse = false;
+  bool _motEntier = false;
+  final _texteRecherche = TextEditingController();
+  final _texteRemplacement = TextEditingController();
+  final _focusRecherche = FocusNode();
+
+  /// Positions (début, longueur) des occurrences, et celle en cours.
+  List<(int, int)> _resultats = [];
+  int _courant = -1;
+
+  void _ouvrirRecherche({bool remplacer = false}) {
+    final c = _controleur;
+    if (c == null) return;
+    // La sélection courte devient le texte cherché.
+    final sel = c.selection;
+    if (sel.isValid && !sel.isCollapsed && sel.end - sel.start <= 80) {
+      final t = c.document.getPlainText(sel.start, sel.end - sel.start);
+      if (!t.contains('\n')) _texteRecherche.text = t;
+    }
+    setState(() {
+      _rechercheOuverte = true;
+      _avecRemplacement = _avecRemplacement || remplacer;
+    });
+    _texteRecherche.selection = TextSelection(baseOffset: 0, extentOffset: _texteRecherche.text.length);
+    _focusRecherche.requestFocus();
+    _chercher();
+  }
+
+  void _fermerRecherche() {
+    setState(() {
+      _rechercheOuverte = false;
+      _resultats = [];
+      _courant = -1;
+    });
+    _appliquerMarquage();
+    _focus.requestFocus();
+  }
+
+  RegExp? get _motif {
+    final t = _texteRecherche.text;
+    if (t.isEmpty) return null;
+    final echappe = RegExp.escape(t);
+    return RegExp(_motEntier ? '(?<![\\p{L}\\p{N}])$echappe(?![\\p{L}\\p{N}])' : echappe,
+        caseSensitive: _casse, unicode: true);
+  }
+
+  /// Recherche toutes les occurrences. Sans [garderPosition], va à la première après le curseur.
+  void _chercher({bool garderPosition = false}) {
+    final c = _controleur;
+    if (c == null) return;
+    final motif = _motif;
+    final texte = c.document.toPlainText();
+    final ancien = _courant >= 0 && _courant < _resultats.length ? _resultats[_courant].$1 : null;
+    final resultats = motif == null ? <(int, int)>[] : [for (final m in motif.allMatches(texte)) if (m.end > m.start) (m.start, m.end - m.start)];
+    var courant = -1;
+    if (resultats.isNotEmpty) {
+      final depart = garderPosition && ancien != null ? ancien : (c.selection.isValid ? c.selection.start : 0);
+      courant = resultats.indexWhere((r) => r.$1 >= depart);
+      if (courant < 0) courant = 0;
+    }
+    setState(() {
+      _resultats = resultats;
+      _courant = courant;
+    });
+    _appliquerMarquage();
+    if (!garderPosition) _montrerCourant();
+  }
+
+  void _suivant(int pas) {
+    if (_resultats.isEmpty) return;
+    setState(() => _courant = (_courant + pas) % _resultats.length);
+    _appliquerMarquage();
+    _montrerCourant();
+  }
+
+  /// Sélectionne l'occurrence en cours pour que l'éditeur la fasse défiler à l'écran.
+  void _montrerCourant() {
+    final c = _controleur;
+    if (c == null || _courant < 0 || _courant >= _resultats.length) return;
+    final (debut, longueur) = _resultats[_courant];
+    c.updateSelection(TextSelection(baseOffset: debut, extentOffset: debut + longueur), ChangeSource.local);
+  }
+
+  /// Attributs de texte (gras, italique…) à l'endroit d'une occurrence, sans les marques du correcteur.
+  Map<String, dynamic>? _attributsA(int debut, int longueur) {
+    final style = _controleur!.document.collectStyle(debut, longueur);
+    final attributs = <String, dynamic>{
+      for (final a in style.attributes.values)
+        if (a.scope == AttributeScope.inline && !(a.key == 'color' && estMarque(a.value))) a.key: a.value,
+    };
+    return attributs.isEmpty ? null : attributs;
+  }
+
+  void _remplacerCourant() {
+    final c = _controleur;
+    if (c == null || _courant < 0 || _courant >= _resultats.length) return;
+    final (debut, longueur) = _resultats[_courant];
+    final par = _texteRemplacement.text;
+    final delta = Delta()
+      ..retain(debut)
+      ..delete(longueur);
+    if (par.isNotEmpty) delta.insert(par, _attributsA(debut, longueur));
+    c.compose(delta, TextSelection.collapsed(offset: debut + par.length), ChangeSource.local);
+    // Le changement local relance la recherche ; on passe à l'occurrence suivante.
+    final suivant = _resultats.indexWhere((r) => r.$1 >= debut + par.length);
+    setState(() => _courant = suivant < 0 ? (_resultats.isEmpty ? -1 : 0) : suivant);
+    _appliquerMarquage();
+    _montrerCourant();
+  }
+
+  void _remplacerTout() {
+    final c = _controleur;
+    if (c == null || _resultats.isEmpty) return;
+    final par = _texteRemplacement.text;
+    final n = _resultats.length;
+    // Un seul changement : une seule annulation (Ctrl+Z) défait tout.
+    final delta = Delta();
+    var position = 0;
+    for (final (debut, longueur) in _resultats) {
+      delta
+        ..retain(debut - position)
+        ..delete(longueur);
+      if (par.isNotEmpty) delta.insert(par, _attributsA(debut, longueur));
+      position = debut + longueur;
+    }
+    c.compose(delta, c.selection, ChangeSource.local);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('$n occurrence${n > 1 ? 's' : ''} remplacée${n > 1 ? 's' : ''}. Ctrl+Z pour annuler.'),
+    ));
+  }
+
+  Widget _barreRecherche(BuildContext context) {
+    final theme = Theme.of(context);
+    final etroit = MediaQuery.sizeOf(context).width < 700;
+    final compte = _texteRecherche.text.isEmpty
+        ? ''
+        : _resultats.isEmpty
+            ? 'Aucun résultat'
+            : '${_courant + 1} sur ${_resultats.length}';
+    Widget option(String libelle, String aide, bool valeur, ValueChanged<bool> changer) => Tooltip(
+          message: aide,
+          child: FilterChip(
+            label: Text(libelle),
+            selected: valeur,
+            visualDensity: VisualDensity.compact,
+            onSelected: (v) {
+              changer(v);
+              _chercher();
+            },
+          ),
+        );
+    final champRecherche = TextField(
+      controller: _texteRecherche,
+      focusNode: _focusRecherche,
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: 'Rechercher',
+        prefixIcon: const Icon(Icons.search, size: 20),
+        suffixText: compte,
+        border: const OutlineInputBorder(),
+      ),
+      onChanged: (_) => _chercher(),
+      onSubmitted: (_) {
+        _suivant(HardwareKeyboard.instance.isShiftPressed ? -1 : 1);
+        _focusRecherche.requestFocus();
+      },
+    );
+    final champRemplacement = TextField(
+      controller: _texteRemplacement,
+      decoration: const InputDecoration(
+        isDense: true,
+        hintText: 'Remplacer par',
+        prefixIcon: Icon(Icons.find_replace, size: 20),
+        border: OutlineInputBorder(),
+      ),
+      onSubmitted: (_) => _remplacerCourant(),
+    );
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): _fermerRecherche},
+      child: Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(children: [
+          Row(children: [
+            IconButton(
+              tooltip: _avecRemplacement ? 'Masquer le remplacement' : 'Remplacer…',
+              icon: Icon(_avecRemplacement ? Icons.expand_less : Icons.expand_more),
+              visualDensity: VisualDensity.compact,
+              onPressed: () => setState(() => _avecRemplacement = !_avecRemplacement),
+            ),
+            Expanded(child: champRecherche),
+            IconButton(
+              tooltip: 'Précédent (Maj + Entrée)',
+              icon: const Icon(Icons.keyboard_arrow_up),
+              onPressed: _resultats.isEmpty ? null : () => _suivant(-1),
+            ),
+            IconButton(
+              tooltip: 'Suivant (Entrée)',
+              icon: const Icon(Icons.keyboard_arrow_down),
+              onPressed: _resultats.isEmpty ? null : () => _suivant(1),
+            ),
+            if (!etroit) ...[
+              option('Aa', 'Respecter les majuscules', _casse, (v) => _casse = v),
+              const SizedBox(width: 4),
+              option('Mot entier', 'Mots entiers seulement', _motEntier, (v) => _motEntier = v),
+            ],
+            IconButton(tooltip: 'Fermer (Échap)', icon: const Icon(Icons.close), onPressed: _fermerRecherche),
+          ]),
+          if (etroit)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                option('Aa', 'Respecter les majuscules', _casse, (v) => _casse = v),
+                const SizedBox(width: 6),
+                option('Mot entier', 'Mots entiers seulement', _motEntier, (v) => _motEntier = v),
+              ]),
+            ),
+          if (_avecRemplacement)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(children: [
+                const SizedBox(width: 48),
+                Expanded(child: champRemplacement),
+                const SizedBox(width: 8),
+                OutlinedButton(onPressed: _resultats.isEmpty ? null : _remplacerCourant, child: const Text('Remplacer')),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _resultats.isEmpty ? null : _remplacerTout,
+                  child: Text(_resultats.length > 1 ? 'Tout remplacer (${_resultats.length})' : 'Tout remplacer'),
+                ),
+                const SizedBox(width: 8),
+              ]),
+            ),
+        ]),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------- orthographe
@@ -246,7 +493,13 @@ class _EditeurSceneState extends State<EditeurScene> {
   void _appliquerMarquage() {
     final c = _controleur;
     if (c == null) return;
-    final ops = calculerMarquage(c.document.toDelta().toJson(), _fautes, [for (final f in _grammaire) (f.debut, f.longueur)]);
+    final ops = calculerMarquage(
+      c.document.toDelta().toJson(),
+      _fautes,
+      [for (final f in _grammaire) (f.debut, f.longueur)],
+      _rechercheOuverte ? _resultats : const [],
+      _rechercheOuverte && _courant >= 0 && _courant < _resultats.length ? _resultats[_courant] : null,
+    );
     if (ops.isEmpty) return;
     final historique = c.document.history;
     historique.ignoreChange = true;
@@ -485,16 +738,23 @@ class _EditeurSceneState extends State<EditeurScene> {
           isSelected: _actif(a),
           onPressed: () => _basculer(a),
         );
-    const trait = SizedBox(height: 24, child: VerticalDivider(width: 16));
+    const trait = SizedBox(height: 24, child: VerticalDivider(width: 10));
     const styles = {null: 'Normal', 'h1': 'Titre 1', 'h2': 'Titre 2', 'h3': 'Titre 3', 'citation': 'Citation'};
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
         borderRadius: BorderRadius.circular(14),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: IconButtonTheme(
-        data: IconButtonThemeData(style: IconButton.styleFrom(visualDensity: VisualDensity.compact)),
+        // Boutons resserrés : toute la barre tient sur une ligne dès 1000 pixels de large.
+        data: IconButtonThemeData(
+          style: IconButton.styleFrom(
+            visualDensity: const VisualDensity(horizontal: -3, vertical: -2),
+            iconSize: 21,
+            padding: const EdgeInsets.all(6),
+          ),
+        ),
         child: _disposerBarre(
           [
             IconButton(icon: const Icon(Icons.undo), tooltip: 'Annuler (Ctrl+Z)', onPressed: c.hasUndo ? c.undo : null),
@@ -568,17 +828,13 @@ class _EditeurSceneState extends State<EditeurScene> {
                 tooltip: 'Format et typographie',
                 onPressed: widget.onTypographie,
               ),
-            QuillToolbarSearchButton(
-              controller: c,
-              options: const QuillToolbarSearchButtonOptions(iconData: Icons.find_in_page_outlined, tooltip: 'Rechercher'),
+            IconButton(
+              icon: const Icon(Icons.find_replace),
+              tooltip: 'Rechercher et remplacer (Ctrl+F, Ctrl+H)',
+              isSelected: _rechercheOuverte,
+              onPressed: () => _rechercheOuverte ? _fermerRecherche() : _ouvrirRecherche(),
             ),
-          ],
-          fin: [
-            if (widget.onApercu != null)
-              IconButton(icon: const Icon(Icons.auto_stories_outlined), tooltip: 'Aperçu du livre', onPressed: widget.onApercu),
-            if (widget.onConcentration != null)
-              IconButton(icon: const Icon(Icons.fullscreen), tooltip: 'Mode concentration', onPressed: widget.onConcentration),
-            ?_boutonMicro(),
+            if (_boutonMicro() case final micro?) ...[trait, micro],
           ],
         ),
       ),
@@ -610,40 +866,20 @@ class _EditeurSceneState extends State<EditeurScene> {
     ]);
   }
 
-  /// Sur grand écran, les boutons tiennent sur une ou deux lignes. Sur téléphone et
-  /// tablette, ils restent sur une seule ligne qu'on fait défiler du doigt, et le
-  /// micro reste toujours visible à droite.
-  Widget _disposerBarre(List<Widget> boutons, {List<Widget> fin = const []}) => LayoutBuilder(builder: (context, contraintes) {
-        // Les boutons de fin (aperçu, concentration, micro) restent toujours visibles à droite.
-        final droite = Row(mainAxisSize: MainAxisSize.min, children: fin);
-        if (contraintes.maxWidth >= 900) {
-          final barre = Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: boutons);
-          return Row(children: [Expanded(child: barre), droite]);
-        }
-        return Row(children: [
-          Expanded(
-            child: ShaderMask(
-              // Léger fondu à droite : on devine qu'il y a d'autres boutons.
-              shaderCallback: (r) => const LinearGradient(
-                colors: [Colors.white, Colors.white, Colors.transparent],
-                stops: [0, 0.92, 1],
-              ).createShader(r),
-              blendMode: BlendMode.dstIn,
-              // Défilement au doigt (téléphone, tablette) mais aussi à la souris
-              // en faisant glisser, pour une fenêtre étroite sur ordinateur.
-              child: ScrollConfiguration(
-                behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(right: 24),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: boutons),
-                ),
-              ),
+  /// Tous les boutons sur une seule ligne, centrée quand elle tient ; sinon elle
+  /// défile horizontalement (au doigt, ou à la souris en faisant glisser).
+  Widget _disposerBarre(List<Widget> boutons) => LayoutBuilder(
+        builder: (context, contraintes) => ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: contraintes.maxWidth),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: boutons),
             ),
           ),
-          Padding(padding: const EdgeInsets.only(left: 4), child: droite),
-        ]);
-      });
+        ),
+      );
 
   // ---------------------------------------------------------------- assistant IA
 
@@ -938,6 +1174,10 @@ class _EditeurSceneState extends State<EditeurScene> {
                       decorationColor: couleurSoulignementGrammaire,
                       decorationThickness: 1.6,
                     )
+                  : attribut.key == 'color' && attribut.value == couleurRechercheCourante
+                  ? TextStyle(color: Colors.black, backgroundColor: const Color(0xFFFF9800))
+                  : attribut.key == 'color' && attribut.value == couleurRecherche
+                  ? TextStyle(color: Colors.black, backgroundColor: const Color(0xFFFFEB3B))
                   : attribut.key == 'color' && attribut.value == couleurFaute
                   ? TextStyle(
                       color: encre,
@@ -973,6 +1213,8 @@ class _EditeurSceneState extends State<EditeurScene> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _enregistrer(force: true),
+        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => _ouvrirRecherche(),
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () => _ouvrirRecherche(remplacer: true),
       },
       child: Container(
         color: r.couleurFond == null ? theme.colorScheme.surfaceContainerLowest : Color(r.couleurFond!),
@@ -990,9 +1232,18 @@ class _EditeurSceneState extends State<EditeurScene> {
                     projet: widget.projet,
                     chapitre: widget.chapitre,
                     numero: widget.numeroChapitre,
+                    debut: widget.onConcentration == null
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.fullscreen),
+                            tooltip: 'Mode concentration (Échap pour sortir)',
+                            visualDensity: VisualDensity.compact,
+                            onPressed: widget.onConcentration,
+                          ),
                   ),
                   const SizedBox(height: 8),
                   _barre(context),
+                  if (_rechercheOuverte) _barreRecherche(context),
                 ],
                 if (_provisoire.isNotEmpty)
                   Container(
@@ -1020,10 +1271,13 @@ class _EditeurSceneState extends State<EditeurScene> {
 /// En-tête du chapitre : titre, et données repliables (description, objectifs du récit),
 /// enregistrées dans l'en-tête du fichier `_chapitre.md`.
 class DonneesChapitre extends StatefulWidget {
-  const DonneesChapitre({super.key, required this.projet, required this.chapitre, required this.numero});
+  const DonneesChapitre({super.key, required this.projet, required this.chapitre, required this.numero, this.debut});
   final ProjetInfo projet;
   final ChapitreInfo chapitre;
   final int numero;
+
+  /// Bouton placé à gauche de la ligne du titre (mode concentration).
+  final Widget? debut;
 
   @override
   State<DonneesChapitre> createState() => _DonneesChapitreState();
@@ -1145,7 +1399,10 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
     final description = _panneau(context, Icons.notes, 'Description du chapitre', "Résumé de ce qu'il se passe…", _description);
     final objectifs = _panneau(context, Icons.flag_outlined, 'Objectifs du récit', "Enjeux, évolution de l'intrigue…", _objectifs);
     return Column(children: [
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Row(children: [
+        // Même largeur des deux côtés : le titre reste centré.
+        SizedBox(width: 48, child: Align(alignment: Alignment.centerLeft, child: widget.debut)),
+        Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Flexible(
           child: Text(
             'Chapitre ${widget.numero}. ${widget.chapitre.titre}',
@@ -1171,6 +1428,8 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
           visualDensity: VisualDensity.compact,
           onPressed: () => r.modifier((r) => r.donneesChapitreVisibles = !visibles),
         ),
+        ])),
+        const SizedBox(width: 48),
       ]),
       AnimatedSize(
         duration: const Duration(milliseconds: 180),

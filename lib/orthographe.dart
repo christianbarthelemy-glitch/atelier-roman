@@ -22,7 +22,12 @@ const String couleurGrammaire = '#0001fe';
 /// Couleur du soulignement ondulé des fautes de grammaire.
 const couleurSoulignementGrammaire = Color(0xFF1E6FD9);
 
-bool estMarque(Object? couleur) => couleur == couleurFaute || couleur == couleurGrammaire;
+/// Valeurs réservées qui surlignent les résultats d'une recherche (tous, et celui en cours).
+const String couleurRecherche = '#fe0002';
+const String couleurRechercheCourante = '#fe0003';
+
+bool estMarque(Object? couleur) =>
+    couleur == couleurFaute || couleur == couleurGrammaire || couleur == couleurRecherche || couleur == couleurRechercheCourante;
 
 class Orthographe {
   Orthographe._();
@@ -104,7 +109,13 @@ class Orthographe {
 /// document [ops] au marquage voulu : [plages] (début, longueur) pour les mots
 /// inconnus, [grammaire] pour les fautes de grammaire (l'orthographe l'emporte
 /// quand les deux se recouvrent). Renvoie une liste vide s'il n'y a rien à changer.
-List<Map<String, dynamic>> calculerMarquage(List<dynamic> ops, List<(int, int)> plages, [List<(int, int)> grammaire = const []]) {
+List<Map<String, dynamic>> calculerMarquage(
+  List<dynamic> ops,
+  List<(int, int)> plages, [
+  List<(int, int)> grammaire = const [],
+  List<(int, int)> recherche = const [],
+  (int, int)? rechercheCourante,
+]) {
   // Marquage actuel, caractère par caractère, et caractères marquables (texte).
   final actuel = <String?>[];
   final texte = <bool>[];
@@ -122,7 +133,13 @@ List<Map<String, dynamic>> calculerMarquage(List<dynamic> ops, List<(int, int)> 
     }
   }
   final voulu = List<String?>.filled(actuel.length, null);
-  for (final (couleur, liste) in [(couleurGrammaire, grammaire), (couleurFaute, plages)]) {
+  // Les derniers posés l'emportent : la recherche passe devant les fautes.
+  for (final (couleur, liste) in [
+    (couleurGrammaire, grammaire),
+    (couleurFaute, plages),
+    (couleurRecherche, recherche),
+    if (rechercheCourante != null) (couleurRechercheCourante, [rechercheCourante]),
+  ]) {
     for (final (debut, longueur) in liste) {
       for (var i = debut; i < debut + longueur && i < voulu.length; i++) {
         if (texte[i]) voulu[i] = couleur;

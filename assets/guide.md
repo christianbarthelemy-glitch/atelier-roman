@@ -23,15 +23,19 @@ Dans un roman, le **panneau de gauche** liste les chapitres et les scènes, puis
 
 ### La barre d'outils
 
-Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (police et taille), recherche, et le micro pour la dictée.
+Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (format et typographie), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée.
 
-À droite de la barre, toujours visibles : **Aperçu du livre** (📖), **Mode concentration** (plein écran) et le **micro**.
+Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** (plein écran) est à gauche du titre du chapitre ; l'**Aperçu du livre** est dans le panneau de gauche.
 
-Sur téléphone et tablette, la barre tient sur une seule ligne : **faites-la défiler du doigt** vers la gauche pour voir les autres boutons. Le micro reste toujours visible à droite.
+### Rechercher et remplacer
+
+Le bouton 🔍 de la barre (ou **Ctrl + F**) ouvre la recherche sous la barre d'outils. Toutes les occurrences sont surlignées en **jaune**, celle en cours en **orange**, avec leur nombre (« 2 sur 7 »). **Entrée** passe à la suivante, **Maj + Entrée** à la précédente. **Aa** respecte les majuscules, **Mot entier** ignore les mots qui ne font que contenir le texte cherché. La flèche ⌄ à gauche (ou **Ctrl + H**) affiche **Remplacer par** : **Remplacer** change l'occurrence en cours, **Tout remplacer** les change toutes d'un coup (un seul **Ctrl + Z** annule tout). **Échap** ferme la recherche.
+
+Si la fenêtre est trop étroite (téléphone, tablette), **faites défiler la barre du doigt** vers la gauche pour voir les autres boutons.
 
 ### Mode concentration
 
-Le bouton plein écran de la barre masque tout sauf la page : plus de panneau, plus de barre d'outils, un texte plus grand. En haut, seuls restent le nombre de mots, le micro et le bouton de sortie. **Échap** (ou ce bouton) ramène l'affichage normal. La taille et l'interligne de ce mode se règlent à part (Réglages → Écriture).
+Le bouton plein écran, à gauche du titre du chapitre, masque tout sauf la page : plus de panneau, plus de barre d'outils, un texte plus grand. En haut, seuls restent le nombre de mots, le micro et le bouton de sortie. **Échap** (ou ce bouton) ramène l'affichage normal. La taille et l'interligne de ce mode se règlent à part (Réglages → Écriture).
 
 ### Aperçu du livre
 
@@ -196,7 +200,9 @@ Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 | Touches | Action |
 | --- | --- |
 | Ctrl + S | Enregistrer |
-| Échap | Quitter le mode concentration ou l'aperçu |
+| Échap | Quitter le mode concentration, l'aperçu ou la recherche |
+| Ctrl + F | Rechercher dans la scène |
+| Ctrl + H | Rechercher et remplacer |
 | Ctrl + Z / Ctrl + Maj + Z | Annuler / rétablir |
 | Ctrl + B, Ctrl + I, Ctrl + U | Gras, italique, souligné |
 | Ctrl + Entrée | Noter une idée (boîte à idées) |
