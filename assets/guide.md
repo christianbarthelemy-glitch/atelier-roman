@@ -1,6 +1,6 @@
 # Guide de Graphiarium
 
-Graphiarium sert à écrire un roman découpé en **chapitres** et en **scènes** (et, si vous le souhaitez, en **livres**), avec des **fiches** (personnages, lieux…), une **chronologie**, une **boîte à idées**, des correcteurs d'orthographe et de grammaire, et la dictée vocale.
+Graphiarium sert à écrire un roman découpé en **chapitres** et en **scènes** (et, si vous le souhaitez, en **livres**), avec des **fiches** (personnages, lieux…), une **chronologie**, une **notes et idées**, des correcteurs d'orthographe et de grammaire, et la dictée vocale.
 
 Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appareil (par défaut `Documents/Romans`). Ils restent lisibles sans le logiciel.
 
@@ -9,11 +9,11 @@ Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appa
 ![L'écran d'accueil](resource:assets/captures/accueil.png)
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes ». Il contient un personnage, un lieu, une image liée et une petite chronologie : idéal pour essayer.
-- **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés.
+- **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés. Le roman reçoit sa **propre copie** des modèles de fiches, des types de relations et du découpage choisis dans les réglages : si vous les modifiez plus tard dans l'application (par exemple en retirant un champ de la fiche Personnage), les romans déjà commencés ne changent pas.
 - **Ouvrir un dossier…** : ouvre un roman rangé ailleurs. Il reste ensuite dans la liste « Mes romans ».
 - **Gérer un roman** : le bouton ⋮ à droite de chaque roman permet de le **renommer** (titre et, au choix, nom du dossier), le **dupliquer**, le **déplacer** dans un autre dossier, **ouvrir son dossier** (sur ordinateur) ou le **mettre à la corbeille**. La **corbeille**, en bas de l'écran d'accueil, permet de restaurer un roman ou de le supprimer définitivement. Elle reste sur l'appareil : avec la synchronisation Nextcloud, un roman mis à la corbeille est aussi retiré de Nextcloud, mais sa copie de la corbeille reste récupérable ici.
 
-Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Boîte à idées, Relations, Chronologie, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
+Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Notes et idées, Relations, Chronologie, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
 
 ![Un roman ouvert : le panneau de gauche et l'éditeur](resource:assets/captures/editeur.png)
 
@@ -107,7 +107,28 @@ Dans Réglages → Écriture, vous pouvez désactiver la grammaire, ou vérifier
 - **Vue Univers** : touchez **UNIVERS** (ou le bouton ▦) pour voir toutes les fiches en **cartes**, avec un filtre par type et une recherche. Touchez une carte pour ouvrir la fiche. Ce qu'affichent les cartes (nom, type, image, rôle, nombre de relations et de scènes) et leur taille se règlent dans Réglages → **Univers**.
 - Les champs d'une fiche viennent de son **modèle**. Pour les changer : Réglages → **Modèles de fiches**. Pour chaque champ : son nom, une explication, et son type (texte court, texte long, nombre, date, case à cocher, liste de choix, image, lien vers une autre fiche). **Nouveau type de fiche** crée par exemple « Objets » ou « Époques ».
 - **Onglets** : dans le même écran, « Ajouter un onglet » (Identité, Apparence, Histoire…) range les champs de la fiche en onglets. Chaque champ choisit son onglet dans la liste « Onglet » ; le menu ⋮ d'un onglet le renomme ou le supprime (ses champs vont alors dans un autre onglet), et la flèche ‹ l'avance d'une place. Sans onglet, les champs se suivent comme avant.
-- **Application** : modèles communs à tous vos romans. **Ce roman** : une version propre à ce roman, qui remplace celle de l'application pour lui seul.
+- **Application** : modèles communs à tous vos romans, copiés dans chaque nouveau roman. **Ce roman** : la version propre à ce roman, qui remplace celle de l'application pour lui seul.
+
+### Générer ou compléter une fiche avec l'IA
+
+En haut d'une fiche, **Générer / compléter** (le cercle « IA »). Décrivez en quelques mots ce que vous voulez (facultatif), puis :
+
+- **S'appuyer sur le manuscrit** : l'IA lit les passages où le nom de la fiche apparaît, et les résumés des chapitres s'il y en a (Assistant IA → Résumés).
+- **Garder ce qui est déjà rempli** : seuls les champs vides sont proposés. Décochez-le pour que l'IA puisse aussi améliorer les champs remplis.
+
+L'IA propose une valeur pour chaque champ ; l'ancienne valeur est affichée barrée. **Cochez ce que vous gardez**, puis **Remplir la fiche**. Les images et les liens vers d'autres fiches ne sont jamais touchés. L'IA utilisée est celle choisie dans Réglages → Assistant IA (sur l'appareil ou en ligne).
+
+### Q&A avec un personnage
+
+Sur une fiche de personnage, **Q&A** ouvre une discussion : le personnage répond à la première personne, d'après sa fiche, vos notes et le manuscrit. **Situation** (facultatif) plante le décor : « le soir, dans son atelier ». Des questions sont proposées pour commencer.
+
+En fermant la fenêtre, choisissez **Enregistrer dans la fiche** ou **Oublier**. Les Q&A gardées apparaissent dans la fiche, sous « Q&A » ; la poubelle en retire une.
+
+### Une fiche par époque
+
+Un personnage change au fil du roman : **Autre époque…** crée une copie de la fiche pour un autre moment, par exemple « Marianne (28 ans) » en 1968 et « Marianne (60 ans) » en 2028. Indiquez l'époque de la fiche actuelle et celle de la nouvelle ; le nom se complète tout seul. Dans la copie, changez l'image et tous les champs librement.
+
+Le champ **Époque** en haut de chaque fiche dit quel moment elle décrit. Les fiches d'un même personnage sont reliées : **Autres époques** permet de passer de l'une à l'autre.
 
 ## Relations entre fiches
 
@@ -127,9 +148,9 @@ Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival d
 
 Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`, `Jour 3`, `An 12`, ou `-52` (avant l'an 1). En haut de la frise, filtrez par personnage ou lieu.
 
-## Boîte à idées
+## Notes et idées
 
-**Boîte à idées**, en bas du panneau de gauche. Tapez une idée dans le cadre du haut puis **Noter** (ou **Ctrl + Entrée**) ; sur Android, le micro permet de la dicter. Un mot précédé de `#` devient une étiquette (`#intrigue`) : touchez une étiquette pour ne voir que ces idées. Touchez une idée pour la compléter, la supprimer, ou **Créer la scène** dans le chapitre choisi.
+**Notes et idées**, en bas du panneau de gauche. Tapez une note ou une idée dans le cadre du haut puis **Noter** (ou **Ctrl + Entrée**) ; sur Android, le micro permet de la dicter. Un mot précédé de `#` devient une étiquette (`#intrigue`) : touchez une étiquette pour ne voir que ces idées. Touchez une idée pour la compléter, la supprimer, ou **Créer la scène** dans le chapitre choisi.
 
 ## Analyse
 
@@ -247,7 +268,7 @@ Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 | Entrée / Maj + Entrée | Occurrence suivante / précédente (dans la recherche) |
 | F11 | Mode concentration |
 | Échap | Quitter le mode concentration, l'aperçu ou la recherche |
-| Ctrl + Entrée | Noter une idée (boîte à idées) |
+| Ctrl + Entrée | Noter une idée (Notes et idées) |
 | Clic droit | Corrections (orthographe et grammaire) |
 
 ## Images

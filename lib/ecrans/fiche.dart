@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ia/fiches_ia.dart';
 import '../modele.dart';
 import '../reglages.dart';
 import '../synchro.dart';
@@ -13,14 +14,26 @@ import '../stockage.dart';
 import '../types_relations.dart';
 import 'chronologie.dart' show AnnuaireFiches;
 import 'editeur.dart' show imageDuProjet;
+import 'fiche_ia.dart';
+import 'icone_ia.dart';
 
 /// Formulaire d'une fiche, généré à partir de son modèle (`modeles/<type>.schema.json`).
 class FormulaireFiche extends StatefulWidget {
-  const FormulaireFiche({super.key, required this.projet, required this.chemin, required this.onModifie, this.onOuvrirFiche});
+  const FormulaireFiche({
+    super.key,
+    required this.projet,
+    required this.chemin,
+    required this.onModifie,
+    this.onOuvrirFiche,
+    this.onFicheCreee,
+  });
   final ProjetInfo projet;
   final String chemin;
   final VoidCallback onModifie;
   final void Function(String chemin)? onOuvrirFiche;
+
+  /// Une fiche vient d'être créée (clone) : recharger le roman et l'ouvrir.
+  final Future<void> Function(String chemin)? onFicheCreee;
 
   @override
   State<FormulaireFiche> createState() => _FormulaireFicheState();
@@ -40,6 +53,9 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
   List<RelationInfo> _toutesRelations = [];
   List<TypeRelation> _types = typesRelationsParDefaut();
 
+  /// Les fiches de la même lignée (clones à d'autres époques), celle-ci comprise.
+  List<({String chemin, String nom, String epoque})> _epoques = [];
+
   TypeFicheInfo? get _type =>
       widget.projet.typesFiches.where((t) => widget.chemin.startsWith('fiches/${t.id}/')).firstOrNull;
   late final Modele? _modele = _type == null ? null : Modele.depuisJson(_type!.modeleJson);
@@ -56,6 +72,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
       _meta = (jsonDecode(d.metaJson) as Map).cast<String, dynamic>();
       _notes.text = d.corps;
       setState(() => _charge = true);
+      await _chargerEpoques();
       final r = await listerRelations(dossier: widget.projet.racine, modelesAppli: await dossierModelesAppli());
       final types = await typesRelations(widget.projet.racine);
       if (mounted) {
@@ -67,6 +84,182 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     } catch (e) {
       setState(() => _erreur = '$e');
     }
+  }
+
+  /// Lit les fiches du même type pour retrouver les autres époques de celle-ci
+  /// (liées par `clone_de`).
+  Future<void> _chargerEpoques() async {
+    final type = _type;
+    if (type == null) return;
+    final parent = <String, String?>{};
+    final infos = <String, ({String nom, String epoque})>{};
+    for (final f in type.fiches) {
+      try {
+        final m = f.chemin == widget.chemin
+            ? _meta
+            : (jsonDecode((await lireDocument(racine: widget.projet.racine, chemin: f.chemin)).metaJson) as Map);
+        parent[f.chemin] = m['clone_de'] as String?;
+        infos[f.chemin] = (nom: f.nom, epoque: '${m['epoque'] ?? ''}');
+      } catch (_) {}
+    }
+    String racine(String c) {
+      final vus = <String>{};
+      while (parent[c] != null && infos.containsKey(parent[c]) && vus.add(c)) {
+        c = parent[c]!;
+      }
+      return c;
+    }
+
+    final ici = racine(widget.chemin);
+    final liste = [
+      for (final c in infos.keys)
+        if (racine(c) == ici) (chemin: c, nom: infos[c]!.nom, epoque: infos[c]!.epoque),
+    ]..sort((a, b) => a.epoque.compareTo(b.epoque));
+    if (mounted) setState(() => _epoques = liste.length > 1 ? liste : []);
+  }
+
+  bool get _estPersonnage =>
+      _type?.id == 'personnages' || (_modele?.titreSingulier.toLowerCase().contains('personnage') ?? false);
+
+  String get _nom => '${_meta['nom'] ?? ''}'.trim().isEmpty
+      ? widget.projet.typesFiches.expand((t) => t.fiches).where((f) => f.chemin == widget.chemin).firstOrNull?.nom ?? ''
+      : '${_meta['nom']}'.trim();
+
+  Future<void> _genererIa() async {
+    final modele = _modele;
+    if (modele == null) return;
+    final r = await DialogueGenererFiche.ouvrir(context, projet: widget.projet, modele: modele, meta: Map.of(_meta), notes: _notes.text);
+    if (r == null || r.isEmpty) return;
+    for (final e in r.entries) {
+      _champsTexte[e.key]?.text = e.value is String ? e.value as String : '${e.value}';
+      _changer(e.key, e.value);
+    }
+    await _enregistrer();
+  }
+
+  List<EchangeQa> get _qa => [
+        for (final j in (_meta['qa'] as List?) ?? const []) ?EchangeQa.depuisJson(j),
+      ];
+
+  Future<void> _ouvrirQa() async {
+    final r = await DialogueQa.ouvrir(context, projet: widget.projet, nom: _nom, meta: Map.of(_meta), notes: _notes.text);
+    if (r == null || r.isEmpty) return;
+    _changer('qa', [for (final e in [..._qa, ...r]) e.versJson()]);
+    await _enregistrer();
+  }
+
+  Future<void> _cloner() async {
+    final type = _type;
+    if (type == null) return;
+    final r = await showDialog<({String nom, String epoque, String epoqueOrigine})>(
+      context: context,
+      builder: (_) => _DialogueClone(nom: _nom, epoqueOrigine: '${_meta['epoque'] ?? ''}'),
+    );
+    if (r == null) return;
+    try {
+      if (r.epoqueOrigine != '${_meta['epoque'] ?? ''}') {
+        _controleurTexte('epoque').text = r.epoqueOrigine;
+        _changer('epoque', r.epoqueOrigine);
+      }
+      await _enregistrer();
+      final copie = Map<String, dynamic>.of(_meta)
+        ..remove('qa')
+        ..['nom'] = r.nom
+        ..['epoque'] = r.epoque
+        ..['clone_de'] = widget.chemin;
+      if (r.epoque.isEmpty) copie.remove('epoque');
+      final c = await creerFiche(racine: widget.projet.racine, typeFiche: type.id, nom: r.nom);
+      await ecrireDocument(racine: widget.projet.racine, chemin: c, metaJson: jsonEncode(copie), corps: _notes.text);
+      if (widget.onFicheCreee != null) {
+        await widget.onFicheCreee!(c);
+      } else {
+        widget.onModifie();
+      }
+    } catch (e) {
+      if (mounted) setState(() => _erreur = '$e');
+    }
+  }
+
+  Widget _barreActions(ThemeData theme) => Wrap(spacing: 8, runSpacing: 8, children: [
+        if (_modele != null)
+          FilledButton.tonalIcon(
+            onPressed: _genererIa,
+            icon: const IconeIa(size: 18),
+            label: const Text('Générer / compléter'),
+          ),
+        if (_estPersonnage)
+          FilledButton.tonalIcon(
+            onPressed: _ouvrirQa,
+            icon: const Icon(Icons.forum_outlined, size: 18),
+            label: const Text('Q&A'),
+          ),
+        OutlinedButton.icon(
+          onPressed: _cloner,
+          icon: const Icon(Icons.history_toggle_off, size: 18),
+          label: const Text('Autre époque…'),
+        ),
+      ]);
+
+  Widget _champEpoque(ThemeData theme) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          controller: _controleurTexte('epoque'),
+          decoration: const InputDecoration(
+            labelText: 'Époque',
+            helperText: 'Facultatif. Le moment du roman que décrit cette fiche : 1968, 2028-05, « à 60 ans »…',
+            border: OutlineInputBorder(),
+            prefixIcon: Icon(Icons.schedule),
+          ),
+          onChanged: (t) => _changer('epoque', t.trim()),
+        ),
+        if (_epoques.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Text('Autres époques', style: theme.textTheme.labelLarge),
+          const SizedBox(height: 4),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final e in _epoques)
+              if (e.chemin == widget.chemin)
+                Chip(label: Text(_libelleEpoque(e.nom, e.epoque)), avatar: const Icon(Icons.check, size: 16))
+              else
+                ActionChip(
+                  label: Text(_libelleEpoque(e.nom, e.epoque)),
+                  onPressed: widget.onOuvrirFiche == null ? null : () => widget.onOuvrirFiche!(e.chemin),
+                ),
+          ]),
+        ],
+      ]);
+
+  /// « Alice (1910) » plutôt que « Alice (1910) · 1910 ».
+  static String _libelleEpoque(String nom, String epoque) =>
+      epoque.isEmpty || nom.contains(epoque) ? nom : '$nom · $epoque';
+
+  Widget _sectionQa(ThemeData theme) {
+    final qa = _qa;
+    return Card.outlined(
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        shape: const Border(),
+        leading: const Icon(Icons.forum_outlined),
+        title: Text('Q&A (${qa.length})'),
+        subtitle: const Text('Questions posées au personnage et ses réponses'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 8, 12),
+        children: [
+          for (final (i, e) in qa.indexed)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(e.question, style: theme.textTheme.labelLarge),
+              subtitle: SelectableText(e.reponse),
+              trailing: IconButton(
+                tooltip: 'Retirer',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () {
+                  final l = qa..removeAt(i);
+                  _changer('qa', l.isEmpty ? null : [for (final e in l) e.versJson()]);
+                },
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   TextEditingController _controleurTexte(String cle) => _champsTexte.putIfAbsent(
@@ -200,6 +393,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     }
     if (champ.estChoix) {
       return DropdownButtonFormField<String>(
+        key: ValueKey('${champ.cle}=$valeur'),
         initialValue: champ.choix.contains(valeur) ? valeur as String : null,
         decoration: InputDecoration(labelText: champ.titre, helperText: aide, border: const OutlineInputBorder()),
         items: [
@@ -215,6 +409,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
           .expand((t) => t.fiches)
           .toList();
       return DropdownButtonFormField<String>(
+        key: ValueKey('${champ.cle}=$valeur'),
         initialValue: fiches.any((f) => f.chemin == valeur) ? valeur as String : null,
         decoration: InputDecoration(labelText: champ.titre, helperText: aide, border: const OutlineInputBorder()),
         items: [
@@ -341,7 +536,12 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
                   label: const Text('Enregistrer'),
                 ),
             ]),
+            const SizedBox(height: 12),
+            _barreActions(theme),
             const SizedBox(height: 16),
+            _champEpoque(theme),
+            const SizedBox(height: 16),
+            if (_estPersonnage && _qa.isNotEmpty) ...[_sectionQa(theme), const SizedBox(height: 16)],
             // Les relations d'abord : elles se voient sans faire défiler la fiche.
             Card.outlined(
               margin: EdgeInsets.zero,
@@ -493,4 +693,80 @@ String simplifierTexte(String s) {
     b.write(c == 'œ' ? 'oe' : c == 'æ' ? 'ae' : i >= 0 ? vers[i] : c);
   }
   return b.toString();
+}
+
+/// Cloner une fiche pour la décrire à une autre époque du roman.
+class _DialogueClone extends StatefulWidget {
+  const _DialogueClone({required this.nom, required this.epoqueOrigine});
+  final String nom;
+  final String epoqueOrigine;
+
+  @override
+  State<_DialogueClone> createState() => _DialogueCloneState();
+}
+
+class _DialogueCloneState extends State<_DialogueClone> {
+  late final _nom = TextEditingController(text: nomSansPrecision(widget.nom));
+  final _epoque = TextEditingController();
+  late final _origine = TextEditingController(text: widget.epoqueOrigine);
+
+  /// Le nom suit l'époque tapée, tant que l'auteur ne l'a pas changé lui-même.
+  bool _nomLibre = false;
+
+  void _epoqueChangee(String e) {
+    if (_nomLibre) return;
+    final base = nomSansPrecision(widget.nom);
+    _nom.text = e.trim().isEmpty ? base : '$base (${e.trim()})';
+  }
+
+  @override
+  void dispose() {
+    _nom.dispose();
+    _epoque.dispose();
+    _origine.dispose();
+    super.dispose();
+  }
+
+  void _valider() {
+    if (_nom.text.trim().isEmpty) return;
+    Navigator.of(context).pop((nom: _nom.text.trim(), epoque: _epoque.text.trim(), epoqueOrigine: _origine.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Décrire à une autre époque'),
+        content: SizedBox(
+          width: 480,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              "Une copie de la fiche est créée : vous pourrez y changer l'image et tous les champs. "
+              'Les deux fiches restent liées (« Autres époques »).',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _origine,
+              decoration: InputDecoration(labelText: 'Époque de « ${widget.nom} »', hintText: 'Ex. : 1968, à 28 ans'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _epoque,
+              autofocus: true,
+              onChanged: _epoqueChangee,
+              decoration: const InputDecoration(labelText: 'Époque de la nouvelle fiche', hintText: 'Ex. : 2028, à 60 ans'),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nom,
+              decoration: const InputDecoration(labelText: 'Nom de la nouvelle fiche', helperText: 'Ex. : Marianne (60 ans)'),
+              onChanged: (_) => _nomLibre = true,
+              onSubmitted: (_) => _valider(),
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annuler')),
+          FilledButton(onPressed: _valider, child: const Text('Créer la fiche')),
+        ],
+      );
 }

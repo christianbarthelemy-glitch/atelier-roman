@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'reglages.dart';
+import 'types_relations.dart';
 import 'src/rust/api/projet.dart';
 
 const _prefixeExemple = 'exemples/le-port-des-brumes/';
@@ -81,11 +82,35 @@ Future<ProjetInfo> ouvrirRoman(String racine) async =>
     ouvrirProjet(dossier: racine, modelesAppli: await dossierModelesAppli());
 
 Future<ProjetInfo> creerRoman(String racine, String titre) async {
-  final p = await creerProjet(dossier: racine, titre: titre, modelesAppli: await dossierModelesAppli());
-  if (Reglages.instance.decoupage != 'livres') return p;
-  // Découpage « Livre > Chapitre > Scène » par défaut : le premier chapitre va dans « Livre I ».
-  await definirDecoupage(racine: racine, effectif: 'livres');
+  final modeles = await dossierModelesAppli();
+  await creerProjet(dossier: racine, titre: titre, modelesAppli: modeles);
+  // Le roman garde sa propre copie des réglages par défaut (modèles de fiches,
+  // types de relations, découpage) : les changer plus tard dans l'application
+  // n'affecte pas les romans déjà commencés.
+  await copierModelesDansRoman(modeles, racine);
+  final decoupage = Reglages.instance.decoupage;
+  await definirDecoupage(racine: racine, decoupage: decoupage, effectif: decoupage);
   return ouvrirRoman(racine);
+}
+
+/// Copie les modèles de fiches (`*.schema.json`) et les types de relations de
+/// l'application dans le dossier `modeles/` du roman (sans rien écraser).
+Future<void> copierModelesDansRoman(String modelesAppli, String racine) async {
+  final source = Directory(modelesAppli);
+  if (!await source.exists()) return;
+  final cible = Directory('$racine${Platform.pathSeparator}modeles');
+  await cible.create(recursive: true);
+  await for (final e in source.list()) {
+    if (e is! File) continue;
+    final nom = e.uri.pathSegments.last;
+    if (!nom.endsWith('.schema.json') && nom != 'relations.json') continue;
+    final f = File('${cible.path}${Platform.pathSeparator}$nom');
+    if (!await f.exists()) await e.copy(f.path);
+  }
+  // Types de relations : ceux de l'application, ou ceux par défaut s'ils n'ont jamais été modifiés.
+  if (await lireTypesRelations(cible.path) == null) {
+    await ecrireTypesRelations(cible.path, await lireTypesRelations(modelesAppli) ?? typesRelationsParDefaut());
+  }
 }
 
 /// Modèles (identifiant → JSON) d'un dossier.

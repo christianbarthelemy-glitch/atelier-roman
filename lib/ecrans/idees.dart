@@ -1,4 +1,4 @@
-// Boîte à idées d'un roman : notes rapides (dossier idees/ du roman),
+// Notes et idées d'un roman : notes rapides (dossier idees/ du roman),
 // avec étiquettes, recherche, et transformation d'une idée en scène.
 import 'dart:convert';
 import 'dart:io';
@@ -125,10 +125,10 @@ class _EcranIdeesState extends State<EcranIdees> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1000),
         child: ListView(padding: const EdgeInsets.all(24), children: [
-          Text('Boîte à idées', style: theme.textTheme.headlineSmall),
+          Text('Notes et idées', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
           Text(
-            'Notez une idée en vrac. Un mot précédé de # devient une étiquette (#intrigue, #alice). '
+            'Notez une idée ou une note en vrac. Un mot précédé de # devient une étiquette (#intrigue, #alice). '
             'Touchez une idée pour la compléter ou en faire une scène.',
             style: theme.textTheme.bodySmall,
           ),
@@ -143,7 +143,7 @@ class _EcranIdeesState extends State<EcranIdees> {
               maxLines: 6,
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
-                hintText: 'Une idée ? Tapez-la ici…',
+                hintText: 'Une note, une idée ? Tapez-la ici…',
                 border: const OutlineInputBorder(),
                 suffixIcon: Dictee.disponibleSurCettePlateforme
                     ? IconButton(
@@ -192,7 +192,7 @@ class _EcranIdeesState extends State<EcranIdees> {
           if (visibles.isEmpty)
             Padding(
               padding: const EdgeInsets.all(32),
-              child: Text(idees.isEmpty ? 'Aucune idée pour l\'instant.' : 'Aucune idée ne correspond.', textAlign: TextAlign.center),
+              child: Text(idees.isEmpty ? 'Aucune note pour l\'instant.' : 'Aucune idée ne correspond.', textAlign: TextAlign.center),
             ),
           LayoutBuilder(builder: (context, c) {
             final colonnes = (c.maxWidth / 300).floor().clamp(1, 3);
