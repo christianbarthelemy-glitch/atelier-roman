@@ -1,17 +1,54 @@
 name: Construction
 
-# À chaque envoi : tests et construction pour Linux, Windows et Android.
-# Sur la branche main : publication automatique de la version indiquée dans
-# pubspec.yaml (« version: 0.2.0+2 » → v0.2.0), si elle n'est pas encore publiée.
+# Pour économiser les minutes GitHub Actions :
+# - à chaque PR et à chaque envoi sur main : tests et construction Linux seulement ;
+# - Android n'est construit que pour publier une version, c'est-à-dire
+#   quand la version de pubspec.yaml (« version: 0.2.0+2 » → v0.2.0) arrive sur main
+#   sans être encore publiée. La publication est alors automatique.
+# - Windows n'est construit que sur demande : onglet Actions → Construction →
+#   Run workflow (le .zip est alors dans les artefacts du lancement).
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: construction-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   FLUTTER_VERSION: "3.50.3"
 
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      publier: ${{ steps.v.outputs.publier }}
+      complet: ${{ steps.v.outputs.complet }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')"
+          echo "tag=$V" >> "$GITHUB_OUTPUT"
+          PUBLIER=non
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = "refs/heads/main" ] && ! gh release view "$V" >/dev/null 2>&1; then
+            PUBLIER=oui
+          fi
+          echo "publier=$PUBLIER" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLIER" = oui ] || [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            echo "complet=oui" >> "$GITHUB_OUTPUT"
+          else
+            echo "complet=non" >> "$GITHUB_OUTPUT"
+          fi
+          echo "Version $V : publier=$PUBLIER"
+
   tests:
     runs-on: ubuntu-latest
     steps:
@@ -58,6 +95,7 @@ jobs:
 
   windows:
     needs: tests
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -87,7 +125,8 @@ jobs:
           path: build/atelier-roman-windows-x64.zip
 
   android:
-    needs: tests
+    needs: [version, tests]
+    if: needs.version.outputs.complet == 'oui'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -131,35 +170,21 @@ jobs:
           path: build/atelier-roman-android.apk
 
   publication:
-    if: github.ref == 'refs/heads/main'
-    needs: [linux, windows, android]
+    needs: [version, linux, android]
+    if: needs.version.outputs.publier == 'oui'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
-      - name: Version à publier
-        id: version
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          V="v$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')"
-          echo "tag=$V" >> "$GITHUB_OUTPUT"
-          if gh release view "$V" >/dev/null 2>&1; then
-            echo "existe=oui" >> "$GITHUB_OUTPUT"
-            echo "La version $V est déjà publiée : rien à faire."
-          fi
       - uses: actions/download-artifact@v4
-        if: steps.version.outputs.existe != 'oui'
         with:
           path: fichiers
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
-        if: steps.version.outputs.existe != 'oui'
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
+          tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Atelier Roman ${{ steps.version.outputs.tag }}
+          name: Atelier Roman ${{ needs.version.outputs.tag }}
           prerelease: true
           files: fichiers/*
           body: |
@@ -168,6 +193,5 @@ jobs:
             - **Android** (Pixel, Galaxy Tab…) : `atelier-roman-android.apk`
             - **Ubuntu, Debian, Mint** : `atelier-roman_…_amd64.deb`
             - **Autres Linux** : `atelier-roman-…-linux-x64.tar.gz`
-            - **Windows** : `atelier-roman-windows-x64.zip`
 
             Le guide d'installation pas à pas est dans le README du dépôt.
