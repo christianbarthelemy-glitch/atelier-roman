@@ -211,6 +211,30 @@ List<MessageIa> consigneReformuler(String texte, {String? extraits}) {
   ];
 }
 
+List<MessageIa> consigneSynonymes(String expression, String phrase) => [
+      _sys(_systeme),
+      _user('Propose 10 synonymes ou expressions équivalentes de « $expression », qui conviennent dans cette phrase '
+          'et qui sont accordés comme dans la phrase (genre, nombre, temps). Du plus courant au plus littéraire. '
+          'Réponds avec un synonyme par ligne, sans numéro, sans tiret, sans explication.\n\n'
+          'Phrase :\n<<<\n$phrase\n>>>'),
+    ];
+
+/// Lignes d'une réponse de synonymes, nettoyées (puces, numéros, guillemets, doublons).
+List<String> lireSynonymes(String reponse, String expression) {
+  final vus = <String>{expression.toLowerCase()};
+  final sortie = <String>[];
+  for (var l in reponse.split(RegExp(r'[\n;]'))) {
+    l = l
+        .replaceFirst(RegExp(r'^\s*(?:[-*•–—]|\d+[.)])\s*'), '')
+        .replaceAll(RegExp(r'^[«"“\s]+|[»"”.\s]+$'), '')
+        .replaceFirst(RegExp(r'\s*[(:—–].*$'), '')
+        .trim();
+    if (l.isEmpty || l.length > 60 || l.startsWith('<<<') || l.startsWith('>>>')) continue;
+    if (vus.add(l.toLowerCase())) sortie.add(l);
+  }
+  return sortie;
+}
+
 List<MessageIa> consigneCorriger(String texte) => [
       _sys(_systeme),
       _user("Corrige l'orthographe, la grammaire, la conjugaison et la ponctuation de ce passage. "

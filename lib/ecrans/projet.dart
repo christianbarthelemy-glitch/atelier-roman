@@ -383,16 +383,44 @@ class _EcranProjetState extends State<EcranProjet> {
   /// Ferme l'éditeur (ce qui l'enregistre), synchronise, puis relit le roman.
   Future<void> _synchroniser() async {
     final avant = _selection;
-    setState(() => _selection = null);
+    setState(() {
+      _selection = null;
+      _synchroEnCours = true;
+    });
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    await synchroniserAvecMessage(context);
-    await _recharger();
-    if (mounted && avant != null) setState(() => _selection = avant);
+    try {
+      final messager = ScaffoldMessenger.of(context);
+      if (await synchroniserAvecMessage(context)) {
+        messager.showSnackBar(SnackBar(content: Text('Synchronisation terminée : ${Synchro.instance.resume}')));
+      }
+      await _recharger();
+    } finally {
+      if (mounted) {
+        setState(() {
+          _synchroEnCours = false;
+          if (avant != null) _selection = avant;
+        });
+      }
+    }
   }
+
+  /// Pendant la synchronisation, l'éditeur est fermé (pour enregistrer et relire la scène ensuite).
+  bool _synchroEnCours = false;
 
   Widget _contenu() {
     final s = _selection;
+    if (_synchroEnCours) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text('Synchronisation en cours…', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          const Text('La scène ouverte revient dès que la synchronisation est finie.'),
+        ]),
+      );
+    }
     if (s == null) return const Center(child: Text('Choisissez une scène ou une fiche.'));
     final chapitres = _projet.chapitres;
     final iChapitre = chapitres.indexWhere((c) => c.scenes.any((sc) => sc.chemin == s.chemin));

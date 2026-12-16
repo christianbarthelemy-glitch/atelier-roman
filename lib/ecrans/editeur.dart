@@ -19,6 +19,7 @@ import '../reglages.dart';
 import '../synchro.dart';
 import 'chronologie.dart';
 import 'dialogue_ia.dart';
+import 'dialogue_synonymes.dart';
 import '../src/rust/api/projet.dart';
 
 const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']);
@@ -749,6 +750,74 @@ class _EditeurSceneState extends State<EditeurScene> {
     _focus.requestFocus();
   }
 
+  /// Synonymes du mot ou de l'expression sélectionné (ou du mot sous le curseur).
+  Future<void> _synonymes() async {
+    final c = _controleur;
+    if (c == null) return;
+    final texte = c.document.toPlainText();
+    final sel = c.selection;
+    var debut = sel.isValid ? sel.start.clamp(0, texte.length) : 0;
+    var fin = sel.isValid ? sel.end.clamp(0, texte.length) : 0;
+    final lettre = RegExp(r"[\p{L}\p{N}'’-]", unicode: true);
+    if (debut == fin) {
+      while (debut > 0 && lettre.hasMatch(texte[debut - 1])) {
+        debut--;
+      }
+      while (fin < texte.length && lettre.hasMatch(texte[fin])) {
+        fin++;
+      }
+    }
+    // Sans les espaces et la ponctuation des bords.
+    while (debut < fin && !lettre.hasMatch(texte[debut])) {
+      debut++;
+    }
+    while (fin > debut && !lettre.hasMatch(texte[fin - 1])) {
+      fin--;
+    }
+    final expression = texte.substring(debut, fin);
+    if (expression.isEmpty || expression.length > 80 || expression.contains('\n')) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Sélectionnez un mot ou une courte expression (ou placez le curseur dans un mot).'),
+      ));
+      return;
+    }
+    // La phrase qui l'entoure, pour des synonymes adaptés au contexte.
+    final finPhrase = RegExp(r'[.!?…\n]');
+    var d = debut;
+    while (d > 0 && !finPhrase.hasMatch(texte[d - 1])) {
+      d--;
+    }
+    var f = fin;
+    while (f < texte.length && !finPhrase.hasMatch(texte[f])) {
+      f++;
+    }
+    if (f < texte.length && texte[f] != '\n') f++;
+    final phrase = texte.substring(d, f).trim();
+    var choix = await DialogueSynonymes.ouvrir(context, expression: expression, phrase: phrase);
+    if (choix == null || !mounted) return;
+    // Majuscule gardée en début de phrase.
+    final initiale = expression[0];
+    if (initiale != initiale.toLowerCase() && choix[0] == choix[0].toLowerCase()) {
+      choix = choix[0].toUpperCase() + choix.substring(1);
+    }
+    final actuel = c.document.toPlainText();
+    var position = debut;
+    if (position + expression.length > actuel.length || actuel.substring(position, position + expression.length) != expression) {
+      position = actuel.indexOf(expression);
+      if (position < 0) {
+        await Clipboard.setData(ClipboardData(text: choix));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Le texte a changé entre-temps : le synonyme est copié, collez-le où vous voulez.'),
+          ));
+        }
+        return;
+      }
+    }
+    c.replaceText(position, expression.length, choix, TextSelection(baseOffset: position, extentOffset: position + choix.length));
+    _focus.requestFocus();
+  }
+
   Widget _boutonsIa(BuildContext context) {
     final etroit = MediaQuery.sizeOf(context).width < 600;
     String nom(ActionIa a) => switch (a) { ActionIa.reformuler => 'Reformuler', ActionIa.corriger => 'Corriger', ActionIa.developper => 'Développer' };
@@ -756,6 +825,10 @@ class _EditeurSceneState extends State<EditeurScene> {
         ? IconButton(icon: Icon(icone, size: 20), tooltip: nom(a), onPressed: () => _actionIa(a))
         : TextButton.icon(icon: Icon(icone, size: 18), label: Text(nom(a)), onPressed: () => _actionIa(a));
     return Row(mainAxisSize: MainAxisSize.min, children: [
+      if (etroit)
+        IconButton(icon: const Icon(Icons.swap_horiz, size: 20), tooltip: 'Synonymes', onPressed: _synonymes)
+      else
+        TextButton.icon(icon: const Icon(Icons.swap_horiz, size: 18), label: const Text('Synonymes'), onPressed: _synonymes),
       bouton(ActionIa.reformuler, Icons.autorenew),
       bouton(ActionIa.corriger, Icons.spellcheck),
       bouton(ActionIa.developper, Icons.unfold_more),
