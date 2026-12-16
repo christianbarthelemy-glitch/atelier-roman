@@ -130,6 +130,10 @@ Un personnage change au fil du roman : **Autre époque…** crée une copie de l
 
 Le champ **Époque** en haut de chaque fiche dit quel moment elle décrit. Les fiches d'un même personnage sont reliées : **Autres époques** permet de passer de l'une à l'autre.
 
+Le bouton **⋮** en haut de la fiche permet de **renommer cette époque** (l'époque et le nom de la fiche changent ensemble) ou de **supprimer cette époque** : la fiche quitte le roman (une copie est gardée dans `elements-supprimes`), les autres époques restent reliées.
+
+**Dans la chronologie** : une époque qui commence par une date (1968, 2028-05, -52…) apparaît sur la frise (« Époque : Marianne (60 ans) »), parmi les dates des fiches. Une époque écrite autrement (« à 60 ans ») n'y apparaît pas. Les dates recopiées d'une époque à l'autre (la naissance, par exemple) ne s'affichent qu'une fois, sur la fiche d'origine ; une date changée dans la copie s'affiche aussi.
+
 ## Relations entre fiches
 
 Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival de »…

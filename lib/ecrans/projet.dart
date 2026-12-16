@@ -732,6 +732,10 @@ class _EcranProjetState extends State<EcranProjet> {
           await _recharger();
           _choisir(Selection(Genre.fiche, c));
         },
+        onSupprimer: (c) => _modifierStructure(() async {
+          await mettreDeCote(_projet.racine, c);
+          return const [];
+        }),
       ),
     };
   }

@@ -16,7 +16,7 @@ import 'stockage.dart';
 const _fichierProjet = 'projet.json';
 final _sep = Platform.pathSeparator;
 
-String nomDe(String chemin) => chemin.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).last;
+String nomDe(String chemin) => chemin.split(RegExp(r'[\\/]')).where((p) => p.isNotEmpty).lastOrNull ?? '';
 String parentDe(String chemin) => Directory(chemin).parent.path;
 
 /// Dossier privé de l'application (réglages, comptes, corbeille).
