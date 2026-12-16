@@ -369,7 +369,7 @@ Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>so
 
 Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 
-Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. Le correcteur de grammaire est [Grammalecte](https://grammalecte.net) 2.3.0 (Olivier R., **licence GPL v3**, fichiers dans `rust/grammalecte/`), exécuté par [rquickjs](https://crates.io/crates/rquickjs). Comme il est intégré à l'application, une diffusion publique d'Atelier Roman devra se faire sous une licence compatible avec la GPL v3. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
+Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. Le correcteur de grammaire est [Grammalecte](https://grammalecte.net) 2.3.0 (Olivier R., **licence GPL v3**, fichiers dans `rust/grammalecte/`), exécuté par [rquickjs](https://crates.io/crates/rquickjs). Comme il est intégré à l'application, Atelier Roman est diffusé sous la même licence, la GPL v3. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
 
 **À venir :** synchronisation Google Drive, dictée hors ligne Whisper, export DOCX/EPUB/PDF.
 
@@ -392,3 +392,7 @@ Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0,
 | Nextcloud : erreur de connexion ou d'adresse | Vérifiez l'adresse dans le navigateur ; elle doit commencer par `https://`. Sans réseau, la synchronisation échoue sans rien changer : relancez-la plus tard. |
 | Une scène « (conflit …) » est apparue | Le même texte a été modifié sur deux appareils : les deux versions sont gardées. Voir « Bon à savoir » dans [Synchroniser avec Nextcloud](#synchroniser-avec-nextcloud). |
 | Une police choisie dans les réglages ne change rien | Elle n'est pas installée sur cet appareil : choisissez-en une autre (sous Ubuntu, `fc-list : family \| sort -u` liste les polices installées). |
+
+## Licence
+
+Atelier Roman est un logiciel libre, distribué sous la licence publique générale GNU version 3 (GPL v3) : voir le fichier [LICENSE](LICENSE). Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, à condition de redistribuer aussi le code source sous la même licence. Le dictionnaire français (MPL 2.0) et la police PT Serif (SIL Open Font License) gardent leurs propres licences.
