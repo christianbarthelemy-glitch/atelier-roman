@@ -52,11 +52,18 @@ class EcranReglages extends StatelessWidget {
         ),
         body: ListenableBuilder(
           listenable: Reglages.instance,
+          // Pas de « const » ici : un widget const n'est jamais reconstruit,
+          // et les interrupteurs ne suivraient pas les réglages modifiés.
+          // ignore: prefer_const_constructors
           builder: (context, _) => TabBarView(children: [
-            const _Apparence(),
-            const _Ecriture(),
-            const _Univers(),
-            const _Sauvegarde(),
+            // ignore: prefer_const_constructors
+            _Apparence(),
+            // ignore: prefer_const_constructors
+            _Ecriture(),
+            // ignore: prefer_const_constructors
+            _Univers(),
+            // ignore: prefer_const_constructors
+            _Sauvegarde(),
             EditeurModeles(projet: projet),
             EditeurTypesRelations(projet: projet),
           ]),
@@ -287,7 +294,8 @@ class _EcritureState extends State<_Ecriture> {
               : null,
         ),
       ]),
-      const _SectionDictee(),
+      // ignore: prefer_const_constructors
+      _SectionDictee(), // reconstruit à chaque changement de réglage
       _section(context, 'Aperçu', [
         Container(
           padding: const EdgeInsets.all(20),

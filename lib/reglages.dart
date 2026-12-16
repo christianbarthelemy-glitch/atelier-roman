@@ -94,6 +94,12 @@ class Reglages extends ChangeNotifier {
   /// Format du livre visé (voir formatsLivre).
   String formatCible = 'poche';
 
+  /// Nom d'auteur repris dans les exports (page de titre, métadonnées).
+  String auteur = '';
+
+  /// Dernier format d'export choisi.
+  String formatExport = 'pdf';
+
   /// Agrandissement de l'interface (menus, boutons) : 1 = normal.
   double tailleInterface = 1;
 
@@ -169,6 +175,8 @@ class Reglages extends ChangeNotifier {
       alignementImprime = (j['alignementImprime'] as String?) ?? alignementImprime;
       alinea = (j['alinea'] as num?)?.toDouble() ?? alinea;
       formatCible = (j['formatCible'] as String?) ?? formatCible;
+      auteur = (j['auteur'] as String?) ?? auteur;
+      formatExport = (j['formatExport'] as String?) ?? formatExport;
       carteNom = (j['carteNom'] as bool?) ?? carteNom;
       carteType = (j['carteType'] as bool?) ?? carteType;
       carteImage = (j['carteImage'] as bool?) ?? carteImage;
@@ -208,6 +216,8 @@ class Reglages extends ChangeNotifier {
         'alignementImprime': alignementImprime,
         'alinea': alinea,
         'formatCible': formatCible,
+        'auteur': auteur,
+        'formatExport': formatExport,
         'carteNom': carteNom,
         'carteType': carteType,
         'carteImage': carteImage,

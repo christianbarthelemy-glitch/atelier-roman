@@ -1,0 +1,324 @@
+// Fenêtre « Exporter le livre » : PDF, Word, LibreOffice, ePub ou Markdown.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../export/formats.dart';
+import '../export/livre.dart';
+import '../reglages.dart';
+import '../src/rust/api/projet.dart';
+
+class FormatExport {
+  const FormatExport(this.extension, this.nom, this.description, this.icone);
+  final String extension;
+  final String nom;
+  final String description;
+  final IconData icone;
+}
+
+const formatsExport = <String, FormatExport>{
+  'pdf': FormatExport('pdf', 'PDF', 'Mis en pages au format du livre, prêt à imprimer ou à envoyer.', Icons.picture_as_pdf_outlined),
+  'docx': FormatExport('docx', 'Word (DOCX)', 'Pour Microsoft Word, Google Docs, ou un éditeur qui demande un .docx.', Icons.description_outlined),
+  'odt': FormatExport('odt', 'LibreOffice (ODT)', 'Le format libre de LibreOffice Writer.', Icons.article_outlined),
+  'epub': FormatExport('epub', 'ePub', 'Livre numérique pour liseuse (Kobo, Calibre, Apple Livres…).', Icons.menu_book_outlined),
+  'md': FormatExport('md', 'Markdown', 'Texte brut avec mise en forme légère, les images dans un dossier à côté.', Icons.code),
+};
+
+/// Rassemble le livre entier à partir des fichiers du roman.
+Future<Livre> chargerLivre(ProjetInfo projet, {String auteur = ''}) async {
+  final chapitres = <ChapitreLivre>[];
+  for (final (i, chap) in projet.chapitres.indexed) {
+    final scenes = <String>[];
+    for (final sc in chap.scenes) {
+      try {
+        scenes.add((await lireDocument(racine: projet.racine, chemin: sc.chemin)).corps);
+      } catch (_) {}
+    }
+    chapitres.add(chapitreDepuisScenes(i + 1, chap.titre, scenes));
+  }
+  return Livre(titre: projet.titre, auteur: auteur, chapitres: chapitres, racine: projet.racine);
+}
+
+MiseEnPage miseEnPageDesReglages() {
+  final r = Reglages.instance;
+  final f = formatsLivre[r.formatCible] ?? formatsLivre.values.first;
+  return MiseEnPage(
+    largeurCm: f.largeur,
+    hauteurCm: f.hauteur,
+    margeCm: f.marge,
+    taillePt: r.tailleApercu,
+    interligne: r.interligneApercu,
+    alignement: r.alignementImprime,
+    alineaCm: r.alinea,
+    police: switch (r.policeTexte) { 'serif' => 'Liberation Serif', 'sans-serif' => 'Liberation Sans', 'monospace' => 'Liberation Mono', _ => r.policeTexte },
+  );
+}
+
+/// Polices pour le PDF : sous Linux, celle des réglages si elle est installée
+/// en TrueType ; sinon PT Serif, livrée avec l'application.
+Future<PolicesPdf> chargerPolicesPdf(String police) async {
+  if (Platform.isLinux) {
+    try {
+      // fc-match propose toujours une police : on vérifie qu'elle a bien le style demandé
+      // (une police sans italique installé renverrait la version droite).
+      Future<ByteData?> trouver(String motif, {bool italique = false, bool gras = false}) async {
+        final r = await Process.run('fc-match', ['-f', '%{file}', motif]);
+        final fichier = '${r.stdout}'.trim();
+        if (r.exitCode != 0 || !fichier.toLowerCase().endsWith('.ttf')) return null;
+        // Style réel du fichier (fc-match annonce le style demandé, même simulé).
+        final q = await Process.run('fc-query', ['-f', '%{slant}|%{weight}\n', fichier]);
+        final parties = '${q.stdout}'.trim().split('\n').first.split('|');
+        if (parties.length < 2) return null;
+        final pente = int.tryParse(parties[0].split(' ').first) ?? 0;
+        final poids = int.tryParse(parties[1].split(' ').first) ?? 80;
+        if (italique != (pente > 0) || gras != (poids >= 180)) return null;
+        return ByteData.sublistView(await File(fichier).readAsBytes());
+      }
+
+      final p = police;
+      final normal = await trouver(p);
+      final italique = await trouver('$p:italic', italique: true);
+      final gras = await trouver('$p:bold', gras: true);
+      final grasItalique = await trouver('$p:bold:italic', italique: true, gras: true);
+      if (normal != null && italique != null && gras != null && grasItalique != null) {
+        return PolicesPdf(normal: normal, italique: italique, gras: gras, grasItalique: grasItalique);
+      }
+    } catch (_) {}
+  }
+  return policesPdfIntegrees();
+}
+
+Future<PolicesPdf> policesPdfIntegrees() async => PolicesPdf(
+      normal: await rootBundle.load('assets/polices/PT_Serif-Web-Regular.ttf'),
+      italique: await rootBundle.load('assets/polices/PT_Serif-Web-Italic.ttf'),
+      gras: await rootBundle.load('assets/polices/PT_Serif-Web-Bold.ttf'),
+      grasItalique: await rootBundle.load('assets/polices/PT_Serif-Web-BoldItalic.ttf'),
+    );
+
+/// Fabrique le fichier (dans un fil séparé : un long roman ne bloque pas l'écran).
+Future<Uint8List> fabriquerExport(String format, Livre livre, MiseEnPage mp, PolicesPdf? polices) async {
+  switch (format) {
+    case 'pdf':
+      try {
+        return await Isolate.run(() => exporterPdf(livre, mp, polices!));
+      } catch (_) {
+        // Police du système illisible par le générateur PDF : on reprend avec la police intégrée.
+        final integrees = await policesPdfIntegrees();
+        return Isolate.run(() => exporterPdf(livre, mp, integrees));
+      }
+    case 'docx':
+      return Isolate.run(() => exporterDocx(livre, mp));
+    case 'odt':
+      return Isolate.run(() => exporterOdt(livre, mp));
+    case 'epub':
+      return Isolate.run(() => exporterEpub(livre, mp));
+    default:
+      return Uint8List.fromList(utf8.encode(exporterMarkdown(livre)));
+  }
+}
+
+class DialogueExport extends StatefulWidget {
+  const DialogueExport({super.key, required this.projet, required this.onReglages});
+  final ProjetInfo projet;
+
+  /// Ouvre Réglages → Écriture (mise en pages du livre).
+  final VoidCallback onReglages;
+
+  static Future<void> ouvrir(BuildContext context, ProjetInfo projet, {required VoidCallback onReglages}) =>
+      showDialog(context: context, builder: (_) => DialogueExport(projet: projet, onReglages: onReglages));
+
+  @override
+  State<DialogueExport> createState() => _DialogueExportState();
+}
+
+class _DialogueExportState extends State<DialogueExport> {
+  late String _format = formatsExport.containsKey(Reglages.instance.formatExport) ? Reglages.instance.formatExport : 'pdf';
+  late final _auteur = TextEditingController(text: Reglages.instance.auteur);
+  bool _enCours = false;
+  String? _erreur;
+  String? _resultat;
+
+  @override
+  void dispose() {
+    _auteur.dispose();
+    super.dispose();
+  }
+
+  bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+  Future<void> _exporter() async {
+    final f = formatsExport[_format]!;
+    final nom = '${nomDeFichier(widget.projet.titre)}.${f.extension}';
+    setState(() {
+      _enCours = true;
+      _erreur = null;
+      _resultat = null;
+    });
+    try {
+      await Reglages.instance.modifier((r) {
+        r.auteur = _auteur.text.trim();
+        r.formatExport = _format;
+      });
+      String chemin;
+      if (_mobile) {
+        // Pas de fenêtre « Enregistrer sous » : le fichier va dans le dossier exports du roman
+        // (synchronisé avec le cloud s'il est configuré).
+        final dossier = Directory('${widget.projet.racine}/exports');
+        await dossier.create(recursive: true);
+        chemin = '${dossier.path}/$nom';
+      } else {
+        final ou = await getSaveLocation(
+          suggestedName: nom,
+          acceptedTypeGroups: [XTypeGroup(label: f.nom, extensions: [f.extension])],
+        );
+        if (ou == null) {
+          setState(() => _enCours = false);
+          return;
+        }
+        chemin = ou.path.toLowerCase().endsWith('.${f.extension}') ? ou.path : '${ou.path}.${f.extension}';
+      }
+      final livre = await chargerLivre(widget.projet, auteur: _auteur.text.trim());
+      final mp = miseEnPageDesReglages();
+      final polices = _format == 'pdf' ? await chargerPolicesPdf(Reglages.instance.policeTexte) : null;
+      final octets = await fabriquerExport(_format, livre, mp, polices);
+      await File(chemin).writeAsBytes(octets, flush: true);
+      if (_format == 'md') {
+        // Les images à côté du fichier Markdown.
+        final images = imagesDuLivre(livre);
+        if (images.isNotEmpty) {
+          final dossier = Directory('${File(chemin).parent.path}/images');
+          await dossier.create(recursive: true);
+          for (final img in images) {
+            final source = File('${widget.projet.racine}/$img');
+            if (await source.exists()) await source.copy('${dossier.path}/${img.split('/').last}');
+          }
+        }
+      }
+      if (mounted) setState(() => _resultat = chemin);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = "L'export a échoué : $e");
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = Reglages.instance;
+    final format = formatsLivre[r.formatCible] ?? formatsLivre.values.first;
+    return AlertDialog(
+      title: const Text('Exporter le livre'),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Tout le manuscrit, chapitre par chapitre, en un seul fichier.', style: theme.textTheme.bodySmall),
+            const SizedBox(height: 12),
+            RadioGroup<String>(
+              groupValue: _format,
+              onChanged: (v) {
+                if (v != null && !_enCours) setState(() => _format = v);
+              },
+              child: Column(children: [
+                for (final e in formatsExport.entries)
+                  RadioListTile<String>(
+                    value: e.key,
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    secondary: Icon(e.value.icone),
+                    title: Text(e.value.nom),
+                    subtitle: Text(e.value.description),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _auteur,
+              enabled: !_enCours,
+              decoration: const InputDecoration(
+                labelText: "Nom d'auteur (page de titre)",
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                child: Text(
+                  'Mise en pages : ${format.nom}, ${r.tailleApercu.toStringAsFixed(1).replaceAll('.', ',')} pt, '
+                  '${alignementsImprime[r.alignementImprime] ?? ''}, ${alineas[r.alinea] ?? ''}.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+              TextButton(
+                onPressed: _enCours
+                    ? null
+                    : () {
+                        Navigator.of(context).pop();
+                        widget.onReglages();
+                      },
+                child: const Text('Modifier'),
+              ),
+            ]),
+            if (_enCours) ...[
+              const SizedBox(height: 12),
+              const LinearProgressIndicator(),
+              const SizedBox(height: 4),
+              Text('Fabrication du fichier…', style: theme.textTheme.bodySmall),
+            ],
+            if (_erreur != null) ...[
+              const SizedBox(height: 12),
+              Text(_erreur!, style: TextStyle(color: theme.colorScheme.error)),
+            ],
+            if (_resultat != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(Icons.check_circle_outline, color: theme.colorScheme.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(child: Text('Livre exporté')),
+                  ]),
+                  const SizedBox(height: 4),
+                  SelectableText(_resultat!, style: theme.textTheme.bodySmall),
+                  if (!_mobile)
+                    Wrap(spacing: 8, children: [
+                      TextButton.icon(
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Ouvrir'),
+                        onPressed: () => launchUrl(Uri.file(_resultat!)),
+                      ),
+                      TextButton.icon(
+                        icon: const Icon(Icons.folder_open_outlined),
+                        label: const Text('Ouvrir le dossier'),
+                        onPressed: () => launchUrl(Uri.directory(File(_resultat!).parent.path)),
+                      ),
+                    ]),
+                ]),
+              ),
+            ],
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: _enCours ? null : () => Navigator.of(context).pop(), child: Text(_resultat == null ? 'Annuler' : 'Fermer')),
+        FilledButton.icon(
+          onPressed: _enCours ? null : _exporter,
+          icon: const Icon(Icons.ios_share),
+          label: Text(_mobile ? 'Exporter dans le dossier du roman' : 'Exporter…'),
+        ),
+      ],
+    );
+  }
+}
