@@ -8,6 +8,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:material_ui/material_ui.dart';
 
+import '../analyse_style.dart' show plagesStyle;
+import '../analyses.dart';
 import '../dictee.dart';
 import '../ia/assistant.dart';
 import '../markdown.dart';
@@ -83,6 +85,10 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   /// Fautes de grammaire du dernier passage.
   List<FauteGrammaire> _grammaire = [];
+
+  /// Analyse du style active : répétitions proches et tics personnels à surligner.
+  List<(int, int)> _repetitions = [];
+  List<(int, int)> _tics = [];
   Timer? _minuterieOrtho;
 
   late final Dictee _dictee = Dictee(
@@ -101,7 +107,28 @@ class _EditeurSceneState extends State<EditeurScene> {
   void initState() {
     super.initState();
     Reglages.instance.addListener(_reglagesChanges);
+    AnalyseActive.instance.addListener(_analyseChangee);
     _charger();
+  }
+
+  void _analyseChangee() {
+    if (!mounted) return;
+    setState(() {});
+    _calculerStyle();
+    _appliquerMarquage();
+  }
+
+  /// Répétitions et tics à surligner, si l'analyse du style est active.
+  void _calculerStyle() {
+    final c = _controleur;
+    if (c == null || !AnalyseActive.instance.active) {
+      _repetitions = [];
+      _tics = [];
+      return;
+    }
+    final p = plagesStyle(c.document.toPlainText(), parametresStyle());
+    _repetitions = p.repetitions;
+    _tics = p.tics;
   }
 
   String _correcteurAvant = _etatCorrecteurs();
@@ -117,6 +144,10 @@ class _EditeurSceneState extends State<EditeurScene> {
     if (_correcteurAvant != _etatCorrecteurs()) {
       _correcteurAvant = _etatCorrecteurs();
       _verifierOrthographe();
+    } else if (AnalyseActive.instance.active) {
+      // Distance des répétitions ou liste de tics changée.
+      _calculerStyle();
+      _appliquerMarquage();
     }
   }
 
@@ -142,6 +173,14 @@ class _EditeurSceneState extends State<EditeurScene> {
         _controleur = controleur;
         _mots = compterMots(doc.corps);
       });
+      // Passage demandé depuis une analyse : il est cherché et sélectionné.
+      final passage = PassageDemande.instance.prendre(widget.chemin);
+      if (passage != null && passage.trim().isNotEmpty) {
+        _texteRecherche.text = passage.trim();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _ouvrirRecherche();
+        });
+      }
       await Orthographe.instance.preparer(widget.projet);
       _verifierOrthographe();
     } catch (e) {
@@ -194,6 +233,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     if (_etat == _Etat.modifie) suivreEnregistrement(_enregistrer());
     if (_dictee.active) _dictee.arreter();
     Reglages.instance.removeListener(_reglagesChanges);
+    AnalyseActive.instance.removeListener(_analyseChangee);
     _minuterie?.cancel();
     _minuterieOrtho?.cancel();
     _abonnement?.cancel();
@@ -486,6 +526,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     if (!mounted || _controleur != c || c.document.toPlainText() != texte) return;
     _fautes = plages;
     _grammaire = grammaire;
+    _calculerStyle();
     _appliquerMarquage();
   }
 
@@ -499,6 +540,8 @@ class _EditeurSceneState extends State<EditeurScene> {
       [for (final f in _grammaire) (f.debut, f.longueur)],
       _rechercheOuverte ? _resultats : const [],
       _rechercheOuverte && _courant >= 0 && _courant < _resultats.length ? _resultats[_courant] : null,
+      _repetitions,
+      _tics,
     );
     if (ops.isEmpty) return;
     final historique = c.document.history;
@@ -1124,6 +1167,20 @@ class _EditeurSceneState extends State<EditeurScene> {
     final format = (formatsLivre[r.formatCible] ?? formatsLivre.values.first).nom.split(' (').first;
     return Row(children: [
       _boutonsIa(context),
+      if (AnalyseActive.instance.active)
+        Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: Tooltip(
+            message: 'Répétitions proches surlignées en violet, tics de votre liste soulignés en orange',
+            child: InputChip(
+              avatar: const Icon(Icons.manage_search, size: 16),
+              label: const Text('Analyse du style'),
+              visualDensity: VisualDensity.compact,
+              deleteButtonTooltipMessage: 'Arrêter le surlignage',
+              onDeleted: () => AnalyseActive.instance.active = false,
+            ),
+          ),
+        ),
       const Spacer(),
       Flexible(
         child: Text(
@@ -1205,7 +1262,17 @@ class _EditeurSceneState extends State<EditeurScene> {
               placeholder: 'Il était une fois…',
               textCapitalization: TextCapitalization.sentences,
               contextMenuBuilder: _menuContextuel,
-              customStyleBuilder: (attribut) => attribut.key == 'color' && attribut.value == couleurGrammaire
+              customStyleBuilder: (attribut) => attribut.key == 'color' && attribut.value == couleurRepetition
+                  ? TextStyle(color: encre, backgroundColor: const Color(0x55B388FF))
+                  : attribut.key == 'color' && attribut.value == couleurTic
+                  ? TextStyle(
+                      color: encre,
+                      decoration: TextDecoration.underline,
+                      decorationStyle: TextDecorationStyle.dotted,
+                      decorationColor: const Color(0xFFF57C00),
+                      decorationThickness: 2,
+                    )
+                  : attribut.key == 'color' && attribut.value == couleurGrammaire
                   ? TextStyle(
                       color: encre,
                       decoration: TextDecoration.underline,

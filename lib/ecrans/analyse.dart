@@ -1,11 +1,70 @@
-// Écran « Analyse du manuscrit » : volumes par chapitre ou par scène, moyenne,
-// et répartition estimée dialogues / action / narration / description.
+// Écran « Analyse du manuscrit », en quatre onglets : Volumes (par chapitre ou
+// par scène, répartition dialogues / action / narration / description), Style
+// (sans IA), Relecture par l'IA, et Historique des analyses conservées.
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../analyse.dart';
 import '../src/rust/api/projet.dart';
+import 'onglet_historique.dart';
+import 'onglet_relecture.dart';
+import 'onglet_style.dart';
+
+class EcranAnalyse extends StatefulWidget {
+  const EcranAnalyse({super.key, required this.projet, required this.onOuvrirScene});
+  final ProjetInfo projet;
+  final void Function(String chemin) onOuvrirScene;
+
+  @override
+  State<EcranAnalyse> createState() => _EcranAnalyseState();
+}
+
+/// Onglet ouvert, retenu pendant la session (on revient au même après être allé à un passage).
+var _ongletAnalyse = 0;
+
+class _EcranAnalyseState extends State<EcranAnalyse> with SingleTickerProviderStateMixin {
+  late final TabController _onglets = TabController(length: 4, vsync: this, initialIndex: _ongletAnalyse)
+    ..addListener(() => setState(() => _ongletAnalyse = _onglets.index));
+  final _historique = GlobalKey<OngletHistoriqueState>();
+
+  @override
+  void dispose() {
+    _onglets.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    void conservee() => _historique.currentState?.recharger();
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+        child: Text('Analyse', style: theme.textTheme.headlineSmall),
+      ),
+      TabBar(
+        controller: _onglets,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        tabs: const [
+          Tab(text: 'Volumes'),
+          Tab(text: 'Style'),
+          Tab(text: 'Relecture par l’IA'),
+          Tab(text: 'Historique'),
+        ],
+      ),
+      Expanded(
+        child: IndexedStack(index: _onglets.index, children: [
+          OngletVolumes(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene),
+          OngletStyle(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene, onConservee: conservee),
+          OngletRelecture(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene, onConservee: conservee),
+          OngletHistorique(key: _historique, projet: widget.projet, onOuvrirScene: widget.onOuvrirScene),
+        ]),
+      ),
+    ]);
+  }
+}
 
 const couleursCategories = {
   Categorie.dialogues: Color(0xFF3F7F8C),
@@ -22,16 +81,16 @@ class _Element {
   final Repartition repartition;
 }
 
-class EcranAnalyse extends StatefulWidget {
-  const EcranAnalyse({super.key, required this.projet, required this.onOuvrirScene});
+class OngletVolumes extends StatefulWidget {
+  const OngletVolumes({super.key, required this.projet, required this.onOuvrirScene});
   final ProjetInfo projet;
   final void Function(String chemin) onOuvrirScene;
 
   @override
-  State<EcranAnalyse> createState() => _EcranAnalyseState();
+  State<OngletVolumes> createState() => _OngletVolumesState();
 }
 
-class _EcranAnalyseState extends State<EcranAnalyse> {
+class _OngletVolumesState extends State<OngletVolumes> {
   List<_Element>? _chapitres;
   List<_Element>? _scenes;
   String? _erreur;
@@ -169,7 +228,6 @@ class _EcranAnalyseState extends State<EcranAnalyse> {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
       children: [
         Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('Analyse', style: theme.textTheme.headlineSmall),
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: false, label: Text('Chapitres'), icon: Icon(Icons.menu_book_outlined)),

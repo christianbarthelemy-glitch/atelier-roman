@@ -26,8 +26,17 @@ const couleurSoulignementGrammaire = Color(0xFF1E6FD9);
 const String couleurRecherche = '#fe0002';
 const String couleurRechercheCourante = '#fe0003';
 
+/// Valeurs réservées de l'analyse du style active : répétitions proches et tics personnels.
+const String couleurRepetition = '#fe0004';
+const String couleurTic = '#fe0005';
+
 bool estMarque(Object? couleur) =>
-    couleur == couleurFaute || couleur == couleurGrammaire || couleur == couleurRecherche || couleur == couleurRechercheCourante;
+    couleur == couleurFaute ||
+    couleur == couleurGrammaire ||
+    couleur == couleurRecherche ||
+    couleur == couleurRechercheCourante ||
+    couleur == couleurRepetition ||
+    couleur == couleurTic;
 
 class Orthographe {
   Orthographe._();
@@ -115,6 +124,8 @@ List<Map<String, dynamic>> calculerMarquage(
   List<(int, int)> grammaire = const [],
   List<(int, int)> recherche = const [],
   (int, int)? rechercheCourante,
+  List<(int, int)> repetitions = const [],
+  List<(int, int)> tics = const [],
 ]) {
   // Marquage actuel, caractère par caractère, et caractères marquables (texte).
   final actuel = <String?>[];
@@ -135,6 +146,8 @@ List<Map<String, dynamic>> calculerMarquage(
   final voulu = List<String?>.filled(actuel.length, null);
   // Les derniers posés l'emportent : la recherche passe devant les fautes.
   for (final (couleur, liste) in [
+    (couleurRepetition, repetitions),
+    (couleurTic, tics),
     (couleurGrammaire, grammaire),
     (couleurFaute, plages),
     (couleurRecherche, recherche),
