@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1776913932;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -375059317;
 
 // Section: executor
 
@@ -1040,6 +1040,39 @@ fn wire__crate__api__idees__lister_relations_impl(
                 transform_result_sse::<_, String>((move || {
                     let output_ok =
                         crate::api::idees::lister_relations(api_dossier, api_modeles_appli)?;
+                    std::result::Result::Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__projet__medias_inutilises_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "medias_inutilises",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_racine = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok = crate::api::projet::medias_inutilises(api_racine)?;
                     std::result::Result::Ok(output_ok)
                 })())
             }
@@ -2047,28 +2080,29 @@ fn pde_ffi_dispatcher_primary_impl(
         26 => wire__crate__api__idees__lister_idees_impl(port, ptr, rust_vec_len, data_len),
         27 => wire__crate__api__projet__lister_projets_impl(port, ptr, rust_vec_len, data_len),
         28 => wire__crate__api__idees__lister_relations_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__orthographe__mot_connu_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__orthographe__mots_inconnus_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
-        32 => {
+        29 => wire__crate__api__projet__medias_inutilises_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__orthographe__mot_connu_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__orthographe__mots_inconnus_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
+        33 => {
             wire__crate__api__grammaire__preparer_grammaire_impl(port, ptr, rust_vec_len, data_len)
         }
-        33 => wire__crate__api__orthographe__preparer_orthographe_impl(
+        34 => wire__crate__api__orthographe__preparer_orthographe_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        34 => wire__crate__api__orthographe__suggestions_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__synchro__synchroniser_nextcloud_impl(
+        35 => wire__crate__api__orthographe__suggestions_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__synchro__synchroniser_nextcloud_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__ia__telecharger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__synchro__tester_nextcloud_impl(port, ptr, rust_vec_len, data_len),
-        38 => {
+        37 => wire__crate__api__ia__telecharger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__synchro__tester_nextcloud_impl(port, ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__grammaire__verifier_grammaire_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),

@@ -1,11 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../conflits.dart';
 import '../modele.dart';
 import '../src/rust/api/projet.dart';
 import 'analyse.dart';
 import 'apercu.dart';
 import 'chronologie.dart';
+import 'conflits.dart';
 import 'idees.dart';
 import 'aide.dart';
 import 'relations.dart';
@@ -56,11 +60,58 @@ class _EcranProjetState extends State<EcranProjet> {
     HardwareKeyboard.instance.addHandler(_touche);
     final premiere = _projet.chapitres.expand((c) => c.scenes).firstOrNull;
     if (premiere != null) _selection = Selection(Genre.scene, premiere.chemin);
+    _chargerConflits();
+    Synchro.instance.addListener(_apresSynchro);
+  }
+
+  /// Copies créées par des conflits de synchronisation (tous romans confondus).
+  List<Conflit> _conflits = const [];
+
+  Future<void> _chargerConflits() async {
+    try {
+      final l = await listerConflits(await _dossierConflits());
+      if (mounted) setState(() => _conflits = l);
+    } catch (_) {}
+  }
+
+  /// Le dossier des romans (synchronisé), ou le roman seul s'il est rangé ailleurs.
+  Future<String> _dossierConflits() async {
+    final romans = (await dossierRomans()).path;
+    return _projet.racine.startsWith(romans) ? romans : _projet.racine;
+  }
+
+  void _apresSynchro() {
+    if (Synchro.instance.etat != EtatSynchro.enCours) _chargerConflits();
+  }
+
+  /// Ouvre l'écran des conflits (l'éditeur est fermé avant, pour enregistrer), puis relit le roman.
+  Future<void> _ouvrirConflits({String? premier}) async {
+    if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+    final avant = _selection;
+    setState(() => _selection = null);
+    final dossier = await _dossierConflits();
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await EcranConflits.ouvrir(context, dossier: dossier, premier: premier);
+    await _recharger();
+    await _chargerConflits();
+    if (!mounted) return;
+    // La scène ouverte a pu disparaître (copie de conflit écartée ou renommée) : on revient à son original.
+    final existe = avant != null && await File('${_projet.racine}${Platform.pathSeparator}${avant.chemin}').exists();
+    if (!mounted) return;
+    setState(() {
+      if (existe) {
+        _selection = avant;
+      } else if (avant != null && estCopieConflit(avant.chemin)) {
+        _selection = Selection(avant.genre, originalDe(avant.chemin));
+      }
+    });
   }
 
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_touche);
+    Synchro.instance.removeListener(_apresSynchro);
     super.dispose();
   }
 
@@ -76,6 +127,7 @@ class _EcranProjetState extends State<EcranProjet> {
     try {
       final p = await ouvrirRoman(_projet.racine);
       if (mounted) setState(() => _projet = p);
+      _chargerConflits();
     } catch (e) {
       _erreur(e);
     }
@@ -162,13 +214,23 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   List<PopupMenuEntry<String>> _menuAjout(String vide) => [
-        PopupMenuItem(value: 'vide', child: ListTile(leading: const Icon(Icons.add), title: Text(vide), dense: true)),
-        const PopupMenuItem(value: 'texte', child: ListTile(leading: Icon(Icons.description_outlined), title: Text('Importer un texte'), dense: true)),
-        const PopupMenuItem(
-          value: 'image',
-          child: ListTile(leading: Icon(Icons.document_scanner_outlined), title: Text('Importer depuis une image'), dense: true),
-        ),
-      ];
+    PopupMenuItem(
+      value: 'vide',
+      child: ListTile(leading: const Icon(Icons.add), title: Text(vide), dense: true),
+    ),
+    const PopupMenuItem(
+      value: 'texte',
+      child: ListTile(leading: Icon(Icons.description_outlined), title: Text('Importer un texte'), dense: true),
+    ),
+    const PopupMenuItem(
+      value: 'image',
+      child: ListTile(
+        leading: Icon(Icons.document_scanner_outlined),
+        title: Text('Importer depuis une image'),
+        dense: true,
+      ),
+    ),
+  ];
 
   Future<void> _nouvelleScene(String chapitre) async {
     final t = await demanderTexte(context, titre: 'Nouvelle scène', libelle: 'Titre', valeur: 'Nouvelle scène');
@@ -206,28 +268,32 @@ class _EcranProjetState extends State<EcranProjet> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 4, 0),
-          child: Row(children: [
-            Expanded(child: Text('MANUSCRIT', style: theme.textTheme.labelSmall)),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.add, size: 18),
-              tooltip: 'Nouveau chapitre',
-              onSelected: _ajouterChapitre,
-              itemBuilder: (_) => _menuAjout('Nouveau chapitre vide'),
-            ),
-          ]),
+          child: Row(
+            children: [
+              Expanded(child: Text('MANUSCRIT', style: theme.textTheme.labelSmall)),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.add, size: 18),
+                tooltip: 'Nouveau chapitre',
+                onSelected: _ajouterChapitre,
+                itemBuilder: (_) => _menuAjout('Nouveau chapitre vide'),
+              ),
+            ],
+          ),
         ),
         for (final chap in _projet.chapitres) ...[
           Padding(
             padding: const EdgeInsets.only(left: 16, right: 4),
-            child: Row(children: [
-              Expanded(child: Text(chap.titre, style: theme.textTheme.titleSmall)),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.add, size: 18),
-                tooltip: 'Nouvelle scène',
-                onSelected: (v) => _ajouterAuChapitre(chap.chemin, v),
-                itemBuilder: (_) => _menuAjout('Nouvelle scène vide'),
-              ),
-            ]),
+            child: Row(
+              children: [
+                Expanded(child: Text(chap.titre, style: theme.textTheme.titleSmall)),
+                PopupMenuButton<String>(
+                  icon: const Icon(Icons.add, size: 18),
+                  tooltip: 'Nouvelle scène',
+                  onSelected: (v) => _ajouterAuChapitre(chap.chemin, v),
+                  itemBuilder: (_) => _menuAjout('Nouvelle scène vide'),
+                ),
+              ],
+            ),
           ),
           for (final sc in chap.scenes)
             ListTile(
@@ -242,29 +308,34 @@ class _EcranProjetState extends State<EcranProjet> {
         // Univers : les fiches, rangées par type, chaque type fermé par défaut.
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
-          child: Row(children: [
-            IconButton(
-              icon: Icon(_universOuvert ? Icons.expand_more : Icons.chevron_right, size: 20),
-              tooltip: _universOuvert ? 'Replier' : 'Déplier',
-              onPressed: () => setState(() => _universOuvert = !_universOuvert),
-            ),
-            Expanded(
-              child: InkWell(
-                onTap: () => _choisir(const Selection(Genre.univers, '')),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text('UNIVERS',
+          child: Row(
+            children: [
+              IconButton(
+                icon: Icon(_universOuvert ? Icons.expand_more : Icons.chevron_right, size: 20),
+                tooltip: _universOuvert ? 'Replier' : 'Déplier',
+                onPressed: () => setState(() => _universOuvert = !_universOuvert),
+              ),
+              Expanded(
+                child: InkWell(
+                  onTap: () => _choisir(const Selection(Genre.univers, '')),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'UNIVERS',
                       style: theme.textTheme.labelSmall?.copyWith(
-                          color: _selection?.genre == Genre.univers ? theme.colorScheme.primary : null)),
+                        color: _selection?.genre == Genre.univers ? theme.colorScheme.primary : null,
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.grid_view, size: 18),
-              tooltip: 'Toutes les fiches en cartes',
-              onPressed: () => _choisir(const Selection(Genre.univers, '')),
-            ),
-          ]),
+              IconButton(
+                icon: const Icon(Icons.grid_view, size: 18),
+                tooltip: 'Toutes les fiches en cartes',
+                onPressed: () => _choisir(const Selection(Genre.univers, '')),
+              ),
+            ],
+          ),
         ),
         if (_universOuvert)
           for (final type in _projet.typesFiches) ...[
@@ -274,11 +345,20 @@ class _EcranProjetState extends State<EcranProjet> {
               leading: Icon(_typesOuverts.contains(type.id) ? Icons.expand_more : Icons.chevron_right, size: 20),
               minLeadingWidth: 20,
               title: Text(Modele.depuisJson(type.modeleJson).titre, style: theme.textTheme.titleSmall),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text('${type.fiches.length}', style: theme.textTheme.bodySmall),
-                IconButton(icon: const Icon(Icons.add, size: 18), tooltip: 'Nouvelle fiche', onPressed: () => _nouvelleFiche(type)),
-              ]),
-              onTap: () => setState(() => _typesOuverts.contains(type.id) ? _typesOuverts.remove(type.id) : _typesOuverts.add(type.id)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${type.fiches.length}', style: theme.textTheme.bodySmall),
+                  IconButton(
+                    icon: const Icon(Icons.add, size: 18),
+                    tooltip: 'Nouvelle fiche',
+                    onPressed: () => _nouvelleFiche(type),
+                  ),
+                ],
+              ),
+              onTap: () => setState(
+                () => _typesOuverts.contains(type.id) ? _typesOuverts.remove(type.id) : _typesOuverts.add(type.id),
+              ),
             ),
             if (_typesOuverts.contains(type.id))
               for (final f in type.fiches)
@@ -308,8 +388,10 @@ class _EcranProjetState extends State<EcranProjet> {
 
   /// Bouton engrenage, en bas du panneau de gauche.
   Widget _piedPanneau(BuildContext context) => ListTileTheme(
-      data: const ListTileThemeData(dense: true, visualDensity: VisualDensity(vertical: -2)),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+    data: const ListTileThemeData(dense: true, visualDensity: VisualDensity(vertical: -2)),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
         ListTile(
           leading: const Icon(Icons.lightbulb_outline),
           title: const Text('Boîte à idées'),
@@ -349,11 +431,14 @@ class _EcranProjetState extends State<EcranProjet> {
             EcranApercu.ouvrir(context, _projet, sceneDepart: sel?.genre == Genre.scene ? sel!.chemin : null);
           },
         ),
-        ListTile(
-          leading: const Icon(Icons.ios_share),
-          title: const Text('Exporter le livre'),
-          onTap: _exporter,
-        ),
+        ListTile(leading: const Icon(Icons.ios_share), title: const Text('Exporter le livre'), onTap: _exporter),
+        if (_conflits.isNotEmpty)
+          ListTile(
+            leading: Icon(Icons.call_split, color: Theme.of(context).colorScheme.error),
+            title: Text('Conflits à régler (${_conflits.length})'),
+            subtitle: const Text('Comparer les versions et choisir', maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: _ouvrirConflits,
+          ),
         ListenableBuilder(
           listenable: Synchro.instance,
           builder: (context, _) {
@@ -369,25 +454,29 @@ class _EcranProjetState extends State<EcranProjet> {
             );
           },
         ),
-        Row(children: [
-          Expanded(
-            child: ListTile(
-              leading: const Icon(Icons.settings_outlined),
-              title: const Text('Réglages'),
-              onTap: _reglages,
+        Row(
+          children: [
+            Expanded(
+              child: ListTile(
+                leading: const Icon(Icons.settings_outlined),
+                title: const Text('Réglages'),
+                onTap: _reglages,
+              ),
             ),
-          ),
-          IconButton(
-            tooltip: 'Aide : guide utilisateur et version',
-            icon: const Icon(Icons.help_outline),
-            onPressed: () {
-              if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
-              EcranAide.ouvrir(context);
-            },
-          ),
-          const SizedBox(width: 8),
-        ]),
-      ]));
+            IconButton(
+              tooltip: 'Aide : guide utilisateur et version',
+              icon: const Icon(Icons.help_outline),
+              onPressed: () {
+                if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+                EcranAide.ouvrir(context);
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+        ),
+      ],
+    ),
+  );
 
   /// Ferme l'éditeur (ce qui l'enregistre), synchronise, puis relit le roman.
   Future<void> _synchroniser() async {
@@ -400,7 +489,7 @@ class _EcranProjetState extends State<EcranProjet> {
     if (!mounted) return;
     try {
       final messager = ScaffoldMessenger.of(context);
-      if (await synchroniserAvecMessage(context)) {
+      if (await synchroniserAvecMessage(context, onRegler: _ouvrirConflits)) {
         messager.showSnackBar(SnackBar(content: Text('Synchronisation terminée : ${Synchro.instance.resume}')));
       }
       await _recharger();
@@ -421,72 +510,112 @@ class _EcranProjetState extends State<EcranProjet> {
     final s = _selection;
     if (_synchroEnCours) {
       return Center(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const CircularProgressIndicator(),
-          const SizedBox(height: 16),
-          Text('Synchronisation en cours…', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 4),
-          const Text('La scène ouverte revient dès que la synchronisation est finie.'),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text('Synchronisation en cours…', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            const Text('La scène ouverte revient dès que la synchronisation est finie.'),
+          ],
+        ),
       );
     }
     if (s == null) return const Center(child: Text('Choisissez une scène ou une fiche.'));
+    final vue = _vue(s);
+    if (!estCopieConflit(s.chemin)) return vue;
+    // Copie créée par un conflit de synchronisation : on le signale au-dessus.
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: theme.colorScheme.errorContainer,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+            child: Row(
+              children: [
+                Icon(Icons.call_split, color: theme.colorScheme.onErrorContainer),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Copie mise de côté lors d\'une synchronisation (conflit du ${dateDuConflit(s.chemin)}). '
+                    'Comparez-la avec l\'original pour choisir la version à garder.',
+                    style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.tonal(
+                  onPressed: () => _ouvrirConflits(premier: '${_projet.racine}${Platform.pathSeparator}${s.chemin}'),
+                  child: const Text('Comparer et choisir'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Expanded(child: vue),
+      ],
+    );
+  }
+
+  Widget _vue(Selection s) {
     final chapitres = _projet.chapitres;
     final iChapitre = chapitres.indexWhere((c) => c.scenes.any((sc) => sc.chemin == s.chemin));
     return switch (s.genre) {
       Genre.scene when iChapitre < 0 => const Center(child: Text('Scène introuvable.')),
       Genre.scene => EditeurScene(
-          key: ValueKey(s.chemin),
-          projet: _projet,
-          chapitre: chapitres[iChapitre],
-          numeroChapitre: iChapitre + 1,
-          onTypographie: () => _reglages(OngletReglages.ecriture),
-          concentration: _concentration,
-          onConcentration: () => setState(() => _concentration = !_concentration),
-          chemin: s.chemin,
-          onModifie: _recharger,
-          onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
-        ),
+        key: ValueKey(s.chemin),
+        projet: _projet,
+        chapitre: chapitres[iChapitre],
+        numeroChapitre: iChapitre + 1,
+        onTypographie: () => _reglages(OngletReglages.ecriture),
+        concentration: _concentration,
+        onConcentration: () => setState(() => _concentration = !_concentration),
+        chemin: s.chemin,
+        onModifie: _recharger,
+        onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+      ),
       Genre.analyse => EcranAnalyse(
-          key: ValueKey(_projet),
-          projet: _projet,
-          onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
-        ),
+        key: ValueKey(_projet),
+        projet: _projet,
+        onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+      ),
       Genre.assistant => EcranAssistantIa(
-          key: ValueKey(_projet),
-          projet: _projet,
-          onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
-        ),
+        key: ValueKey(_projet),
+        projet: _projet,
+        onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+      ),
       Genre.idees => EcranIdees(
-          key: ValueKey(_projet.racine),
-          projet: _projet,
-          onModifie: _recharger,
-          onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
-        ),
+        key: ValueKey(_projet.racine),
+        projet: _projet,
+        onModifie: _recharger,
+        onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+      ),
       Genre.relations => EcranRelations(
-          key: ValueKey(_projet),
-          projet: _projet,
-          onModifie: _recharger,
-          onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
-        ),
+        key: ValueKey(_projet),
+        projet: _projet,
+        onModifie: _recharger,
+        onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+      ),
       Genre.univers => EcranUnivers(
-          key: ValueKey(_projet),
-          projet: _projet,
-          onNouvelleFiche: _nouvelleFiche,
-          onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
-        ),
+        key: ValueKey(_projet),
+        projet: _projet,
+        onNouvelleFiche: _nouvelleFiche,
+        onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+      ),
       Genre.chronologie => EcranChronologie(
-          key: ValueKey(_projet),
-          projet: _projet,
-          onOuvrir: (genre, c) => _choisir(Selection(genre == 'scene' ? Genre.scene : Genre.fiche, c)),
-        ),
+        key: ValueKey(_projet),
+        projet: _projet,
+        onOuvrir: (genre, c) => _choisir(Selection(genre == 'scene' ? Genre.scene : Genre.fiche, c)),
+      ),
       Genre.fiche => FormulaireFiche(
-          key: ValueKey(s.chemin),
-          projet: _projet,
-          chemin: s.chemin,
-          onModifie: _recharger,
-          onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
-        ),
+        key: ValueKey(s.chemin),
+        projet: _projet,
+        chemin: s.chemin,
+        onModifie: _recharger,
+        onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+      ),
     };
   }
 
@@ -501,40 +630,46 @@ class _EcranProjetState extends State<EcranProjet> {
           ? null
           : Drawer(
               child: SafeArea(
-                child: Column(children: [
-                  Expanded(child: _arborescence(context)),
-                  const Divider(height: 1),
-                  _piedPanneau(context),
-                ]),
+                child: Column(
+                  children: [
+                    Expanded(child: _arborescence(context)),
+                    const Divider(height: 1),
+                    _piedPanneau(context),
+                  ],
+                ),
               ),
             ),
       body: SafeArea(
         child: large
-            ? Row(children: [
-                if (!concentration) ...[
-                SizedBox(
-                  width: 280,
-                  child: Material(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    child: Column(children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: IconButton(
-                          icon: const Icon(Icons.arrow_back),
-                          tooltip: 'Mes romans',
-                          onPressed: () => Navigator.of(context).maybePop(),
+            ? Row(
+                children: [
+                  if (!concentration) ...[
+                    SizedBox(
+                      width: 280,
+                      child: Material(
+                        color: Theme.of(context).colorScheme.surfaceContainerLow,
+                        child: Column(
+                          children: [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: IconButton(
+                                icon: const Icon(Icons.arrow_back),
+                                tooltip: 'Mes romans',
+                                onPressed: () => Navigator.of(context).maybePop(),
+                              ),
+                            ),
+                            Expanded(child: _arborescence(context)),
+                            const Divider(height: 1),
+                            _piedPanneau(context),
+                          ],
                         ),
                       ),
-                      Expanded(child: _arborescence(context)),
-                      const Divider(height: 1),
-                      _piedPanneau(context),
-                    ]),
-                  ),
-                ),
-                const VerticalDivider(width: 1),
+                    ),
+                    const VerticalDivider(width: 1),
+                  ],
+                  Expanded(key: const ValueKey('contenu'), child: _contenu()),
                 ],
-                Expanded(key: const ValueKey('contenu'), child: _contenu()),
-              ])
+              )
             : _contenu(),
       ),
     );

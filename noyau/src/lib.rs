@@ -555,9 +555,22 @@ pub fn creer_fiche(racine: &Path, type_fiche: &str, nom: &str) -> Resultat<Strin
 }
 
 /// Copie une image dans `medias/` et renvoie son chemin relatif.
+/// Copie une image dans `medias/` et renvoie son chemin relatif. Si la même image
+/// (même contenu) y est déjà, elle est réutilisée au lieu d'être copiée à nouveau.
 pub fn importer_media(racine: &Path, source: &Path) -> Resultat<String> {
     let dossier = racine.join(DOSSIER_MEDIAS);
     fs::create_dir_all(&dossier)?;
+    let donnees = fs::read(source)?;
+    let mut presents: Vec<PathBuf> = fs::read_dir(&dossier)?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.is_file())
+        .collect();
+    presents.sort();
+    for p in presents {
+        if fs::metadata(&p).map(|m| m.len()).ok() == Some(donnees.len() as u64) && fs::read(&p)? == donnees {
+            return Ok(relatif(racine, &p));
+        }
+    }
     let ext = source.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let base = slug(&source.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
     let mut cible = dossier.join(format!("{base}.{ext}"));
@@ -566,8 +579,47 @@ pub fn importer_media(racine: &Path, source: &Path) -> Resultat<String> {
         cible = dossier.join(format!("{base}-{n}.{ext}"));
         n += 1;
     }
-    fs::copy(source, &cible)?;
+    ecrire_atomique(&cible, &donnees)?;
     Ok(relatif(racine, &cible))
+}
+
+/// Images de `medias/` qu'aucun fichier du projet (scènes, fiches, chronologie, idées,
+/// réglages…) ne mentionne. Chemins relatifs, triés.
+pub fn medias_inutilises(racine: &Path) -> Resultat<Vec<String>> {
+    let dossier = racine.join(DOSSIER_MEDIAS);
+    if !dossier.is_dir() {
+        return Ok(vec![]);
+    }
+    fn textes(d: &Path, sortie: &mut String) -> Resultat<()> {
+        for e in fs::read_dir(d)? {
+            let p = e?.path();
+            let nom = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            if p.is_dir() {
+                if !nom.starts_with('.') && nom != DOSSIER_MEDIAS {
+                    textes(&p, sortie)?;
+                }
+            } else if matches!(p.extension().and_then(|e| e.to_str()), Some("md" | "json" | "yaml" | "yml" | "txt")) {
+                sortie.push_str(&fs::read_to_string(&p).unwrap_or_default());
+                sortie.push('\n');
+            }
+        }
+        Ok(())
+    }
+    let mut tout = String::new();
+    textes(racine, &mut tout)?;
+    let mut inutiles = vec![];
+    for e in fs::read_dir(&dossier)? {
+        let p = e?.path();
+        if !p.is_file() {
+            continue;
+        }
+        let rel = relatif(racine, &p);
+        if !tout.contains(&rel) {
+            inutiles.push(rel);
+        }
+    }
+    inutiles.sort();
+    Ok(inutiles)
 }
 
 pub fn type_mime(chemin: &str) -> &'static str {
@@ -699,8 +751,31 @@ mod tests {
         let src = tmp.path().join("Portrait d'Alice.JPG");
         fs::write(&src, b"img").unwrap();
         assert_eq!(importer_media(&racine, &src).unwrap(), "medias/portrait-dalice.jpg");
+        // La même image n'est pas copiée deux fois, même sous un autre nom.
+        assert_eq!(importer_media(&racine, &src).unwrap(), "medias/portrait-dalice.jpg");
+        let copie = tmp.path().join("autre nom.jpg");
+        fs::write(&copie, b"img").unwrap();
+        assert_eq!(importer_media(&racine, &copie).unwrap(), "medias/portrait-dalice.jpg");
+        // Une autre image du même nom en reçoit un nouveau.
+        fs::write(&src, b"img2").unwrap();
         assert_eq!(importer_media(&racine, &src).unwrap(), "medias/portrait-dalice-2.jpg");
         assert_eq!(type_mime("medias/portrait-dalice.jpg"), "image/jpeg");
+    }
+
+    #[test]
+    fn images_inutilisees() {
+        let tmp = tempfile::tempdir().unwrap();
+        let racine = tmp.path().join("R");
+        creer_projet(&racine, "R").unwrap();
+        fs::create_dir_all(racine.join("medias")).unwrap();
+        for n in ["a.png", "b.png", "c.png"] {
+            fs::write(racine.join("medias").join(n), n).unwrap();
+        }
+        fs::create_dir_all(racine.join("fiches/personnages")).unwrap();
+        fs::write(racine.join("fiches/personnages/x.md"), "---\nportrait: medias/a.png\n---\n").unwrap();
+        fs::create_dir_all(racine.join("manuscrit/01")).unwrap();
+        fs::write(racine.join("manuscrit/01/001.md"), "![x](medias/b.png){fiche=fiches/personnages/x.md}\n").unwrap();
+        assert_eq!(medias_inutilises(&racine).unwrap(), ["medias/c.png"]);
     }
 
     fn walk(d: &Path) -> Vec<PathBuf> {

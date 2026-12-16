@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'ecrans/conflits.dart';
 import 'src/rust/api/synchro.dart' as rust;
 import 'stockage.dart';
 
@@ -21,15 +22,19 @@ class CompteNextcloud {
 
   bool get complet => adresse.trim().isNotEmpty && utilisateur.trim().isNotEmpty && motDePasse.isNotEmpty;
 
-  Map<String, dynamic> versJson() =>
-      {'adresse': adresse, 'utilisateur': utilisateur, 'motDePasse': motDePasse, 'dossier': dossier};
+  Map<String, dynamic> versJson() => {
+    'adresse': adresse,
+    'utilisateur': utilisateur,
+    'motDePasse': motDePasse,
+    'dossier': dossier,
+  };
 
   static CompteNextcloud depuisJson(Map<String, dynamic> j) => CompteNextcloud(
-        adresse: (j['adresse'] as String?) ?? '',
-        utilisateur: (j['utilisateur'] as String?) ?? '',
-        motDePasse: (j['motDePasse'] as String?) ?? '',
-        dossier: (j['dossier'] as String?) ?? 'Atelier Roman',
-      );
+    adresse: (j['adresse'] as String?) ?? '',
+    utilisateur: (j['utilisateur'] as String?) ?? '',
+    motDePasse: (j['motDePasse'] as String?) ?? '',
+    dossier: (j['dossier'] as String?) ?? 'Atelier Roman',
+  );
 }
 
 enum EtatSynchro { inactive, enCours, reussie, erreur }
@@ -97,7 +102,12 @@ class Synchro extends ChangeNotifier {
       '${t.hour.toString().padLeft(2, '0')}h${t.minute.toString().padLeft(2, '0')}';
 
   Future<int> tester(CompteNextcloud c) => rust
-      .testerNextcloud(adresse: c.adresse, utilisateur: c.utilisateur, motDePasse: c.motDePasse, dossierDistant: c.dossier)
+      .testerNextcloud(
+        adresse: c.adresse,
+        utilisateur: c.utilisateur,
+        motDePasse: c.motDePasse,
+        dossierDistant: c.dossier,
+      )
       .then((n) => n);
 
   /// Lance une synchronisation (ou attend celle en cours). Renvoie null si elle n'est pas configurée.
@@ -156,21 +166,34 @@ class Synchro extends ChangeNotifier {
 }
 
 /// Lance la synchronisation et affiche le résultat (conflits, erreurs) en bas de l'écran.
-Future<bool> synchroniserAvecMessage(BuildContext context) async {
+/// `onRegler` ouvre l'écran des conflits (par défaut, il est simplement ouvert par-dessus).
+Future<bool> synchroniserAvecMessage(BuildContext context, {VoidCallback? onRegler}) async {
   final messager = ScaffoldMessenger.of(context);
+  final navigateur = Navigator.of(context);
   try {
     final r = await Synchro.instance.lancer();
     if (r == null) return false;
     if (r.conflits.isNotEmpty) {
-      messager.showSnackBar(SnackBar(
-        duration: const Duration(seconds: 12),
-        content: Text('Modifié sur deux appareils : les deux versions sont gardées. Copies créées :\n'
-            '${r.conflits.map((c) => '• $c').join('\n')}'),
-      ));
+      messager.showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 12),
+          content: Text(
+            'Modifié sur deux appareils : les deux versions sont gardées. Copies créées :\n'
+            '${r.conflits.map((c) => '• $c').join('\n')}',
+          ),
+          action: SnackBarAction(
+            label: 'Régler',
+            onPressed:
+                onRegler ?? () => navigateur.push(MaterialPageRoute<void>(builder: (_) => const EcranConflits())),
+          ),
+        ),
+      );
     }
     return true;
   } catch (e) {
-    messager.showSnackBar(SnackBar(duration: const Duration(seconds: 8), content: Text('Synchronisation impossible : $e')));
+    messager.showSnackBar(
+      SnackBar(duration: const Duration(seconds: 8), content: Text('Synchronisation impossible : $e')),
+    );
     return false;
   }
 }

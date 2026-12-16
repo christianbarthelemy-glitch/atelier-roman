@@ -187,3 +187,30 @@ Future<String> restaurerRoman(RomanSupprime r) async {
 }
 
 Future<void> effacerDefinitivement(RomanSupprime r) => Directory(r.dossier).delete(recursive: true);
+
+/// Retire du roman des images inutilisées : elles sont rangées dans le dossier de
+/// l'application (`images-retirees/date/roman/`), hors synchronisation, au cas où.
+/// Renvoie le dossier où elles sont rangées.
+Future<String> retirerMedias(String racine, List<String> chemins) async {
+  final t = DateTime.now();
+  final date = '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+  final cible = Directory('${await dossierApplication()}${_sep}images-retirees$_sep$date$_sep${nomDe(racine)}');
+  await cible.create(recursive: true);
+  for (final c in chemins) {
+    final source = File('$racine$_sep${c.replaceAll('/', _sep)}');
+    if (!await source.exists()) continue;
+    var dest = '${cible.path}$_sep${nomDe(c)}';
+    var n = 2;
+    while (await File(dest).exists()) {
+      dest = '${cible.path}$_sep$n-${nomDe(c)}';
+      n++;
+    }
+    try {
+      await source.rename(dest);
+    } on FileSystemException {
+      await source.copy(dest);
+      await source.delete();
+    }
+  }
+  return cible.path;
+}

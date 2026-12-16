@@ -5,9 +5,10 @@
 //! l'étiquette distante (ETag) de chaque fichier lors de la dernière synchronisation.
 //! En comparant avec l'état actuel des deux côtés, on sait qui a changé quoi :
 //!  - modifié d'un seul côté → on recopie vers l'autre ;
-//!  - modifié des deux côtés → on garde la version locale ET on enregistre la
-//!    version distante à côté, sous le nom « … (conflit AAAA-MM-JJ HHhMM) … » :
-//!    rien n'est jamais écrasé ;
+//!  - modifié des deux côtés → la version la plus récente garde le nom du fichier
+//!    (celle du cloud si cet appareil n'avait jamais synchronisé ce fichier)
+//!    et l'autre est enregistrée à côté, sous le nom « … (conflit AAAA-MM-JJ HHhMM) … »,
+//!    des deux côtés : rien n'est jamais écrasé ;
 //!  - supprimé d'un côté et inchangé de l'autre → on supprime ;
 //!  - supprimé d'un côté mais modifié de l'autre → on garde la version modifiée.
 
@@ -24,6 +25,8 @@ pub const DOSSIER_ETAT: &str = ".synchro";
 #[derive(Debug, Clone, PartialEq)]
 pub struct EntreeDistante {
     pub etag: String,
+    /// Date de dernière modification (secondes Unix), si le serveur la donne.
+    pub modifie: Option<i64>,
 }
 
 /// Stockage distant (WebDAV, Google Drive…). Chemins relatifs, séparateur `/`.
@@ -223,19 +226,38 @@ pub fn synchroniser(racine: &Path, distant: &dyn Distant, horodatage: &str) -> R
                         rapport.recus.push(chemin.clone());
                         nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag: d.etag.clone() });
                     } else {
-                        // Conflit : la version distante est gardée à côté, la locale reste en place
-                        // et part sur le serveur ; la copie y partira aussi.
+                        // Conflit : une version garde le nom, l'autre est gardée à côté, ici et sur
+                        // le serveur. Fichier jamais synchronisé depuis cet appareil (nouvel appareil,
+                        // modèles ou roman d'exemple recréés) : la version du cloud garde le nom.
+                        // Sinon, la plus récente ; sans date distante, la locale.
+                        let date_locale = fs::metadata(&cible)
+                            .and_then(|m| m.modified())
+                            .ok()
+                            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                            .map(|d| d.as_secs() as i64);
+                        let distant_gagne =
+                            base.is_none() || matches!((d.modifie, date_locale), (Some(r), Some(l)) if r > l);
                         let copie = nom_conflit(chemin, horodatage, |c| existants.contains(c));
                         existants.insert(copie.clone());
-                        ecrire_atomique(&racine.join(&copie), &recu)?;
-                        distant.ecrire(&copie, &recu)?;
-                        envoyes.insert(copie.clone());
-                        nouvelle_base.insert(copie.clone(), Base { empreinte: h_recu, etag: String::new() });
-                        distant.ecrire(chemin, &donnees)?;
-                        envoyes.insert(chemin.clone());
-                        rapport.envoyes.push(chemin.clone());
+                        if distant_gagne {
+                            ecrire_atomique(&racine.join(&copie), &donnees)?;
+                            distant.ecrire(&copie, &donnees)?;
+                            envoyes.insert(copie.clone());
+                            nouvelle_base.insert(copie.clone(), Base { empreinte: h, etag: String::new() });
+                            ecrire_atomique(&cible, &recu)?;
+                            rapport.recus.push(chemin.clone());
+                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag: d.etag.clone() });
+                        } else {
+                            ecrire_atomique(&racine.join(&copie), &recu)?;
+                            distant.ecrire(&copie, &recu)?;
+                            envoyes.insert(copie.clone());
+                            nouvelle_base.insert(copie.clone(), Base { empreinte: h_recu, etag: String::new() });
+                            distant.ecrire(chemin, &donnees)?;
+                            envoyes.insert(chemin.clone());
+                            rapport.envoyes.push(chemin.clone());
+                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h, etag: String::new() });
+                        }
                         rapport.conflits.push(copie);
-                        nouvelle_base.insert(chemin.clone(), Base { empreinte: h, etag: String::new() });
                     }
                 }
             }
@@ -266,6 +288,8 @@ pub mod tests {
     #[derive(Default)]
     pub struct Memoire {
         pub fichiers: RefCell<BTreeMap<String, (Vec<u8>, u32)>>,
+        /// Dates de modification imposées (sinon : aucune date).
+        pub dates: RefCell<BTreeMap<String, i64>>,
         compteur: RefCell<u32>,
     }
 
@@ -282,7 +306,7 @@ pub mod tests {
 
     impl Distant for Memoire {
         fn lister(&self) -> Resultat<BTreeMap<String, EntreeDistante>> {
-            Ok(self.fichiers.borrow().iter().map(|(c, (_, n))| (c.clone(), EntreeDistante { etag: format!("e{n}") })).collect())
+            Ok(self.fichiers.borrow().iter().map(|(c, (_, n))| (c.clone(), EntreeDistante { etag: format!("e{n}"), modifie: self.dates.borrow().get(c).copied() })).collect())
         }
         fn lire(&self, c: &str) -> Resultat<Vec<u8>> {
             Ok(self.fichiers.borrow()[c].0.clone())
@@ -385,7 +409,54 @@ pub mod tests {
         fs::write(tmp.path().join("b.md"), "local").unwrap();
         let r = synchroniser(tmp.path(), &serveur, "t").unwrap();
         assert_eq!(r.conflits, ["b (conflit t).md"]);
-        assert!(r.recus.is_empty());
-        assert_eq!(serveur.contenu("b.md").unwrap(), "local");
+        // Nouvel appareil : la version du cloud garde le nom, la locale est mise à côté.
+        assert_eq!(lire(tmp.path(), "b.md").unwrap(), "serveur");
+        assert_eq!(lire(tmp.path(), "b (conflit t).md").unwrap(), "local");
+        assert_eq!(serveur.contenu("b.md").unwrap(), "serveur");
+        assert_eq!(serveur.contenu("b (conflit t).md").unwrap(), "local");
+    }
+
+    #[test]
+    fn en_cas_de_conflit_la_version_la_plus_recente_garde_le_nom() {
+        let tmp = tempfile::tempdir().unwrap();
+        let serveur = Memoire::default();
+        fs::write(tmp.path().join("scene.md"), "v1").unwrap();
+        fs::write(tmp.path().join("fiche.md"), "v1").unwrap();
+        synchroniser(tmp.path(), &serveur, "t0").unwrap();
+        // Modifiés des deux côtés. Serveur : scène datée de 2100 (plus récente),
+        // fiche datée de 1971 (plus ancienne que le fichier local).
+        serveur.poser("scene.md", b"texte retravaille");
+        serveur.dates.borrow_mut().insert("scene.md".into(), 4_102_444_800);
+        serveur.poser("fiche.md", b"ancienne fiche");
+        serveur.dates.borrow_mut().insert("fiche.md".into(), 31_536_000);
+        fs::write(tmp.path().join("scene.md"), "vieux texte").unwrap();
+        fs::write(tmp.path().join("fiche.md"), "fiche a jour").unwrap();
+        let r = synchroniser(tmp.path(), &serveur, "t").unwrap();
+        assert_eq!(r.conflits, ["fiche (conflit t).md", "scene (conflit t).md"]);
+        assert_eq!(lire(tmp.path(), "scene.md").unwrap(), "texte retravaille");
+        assert_eq!(lire(tmp.path(), "scene (conflit t).md").unwrap(), "vieux texte");
+        assert_eq!(serveur.contenu("scene.md").unwrap(), "texte retravaille");
+        assert_eq!(serveur.contenu("scene (conflit t).md").unwrap(), "vieux texte");
+        assert_eq!(lire(tmp.path(), "fiche.md").unwrap(), "fiche a jour");
+        assert_eq!(serveur.contenu("fiche.md").unwrap(), "fiche a jour");
+        assert_eq!(serveur.contenu("fiche (conflit t).md").unwrap(), "ancienne fiche");
+        // La synchronisation suivante ne voit plus rien à faire.
+        let r = synchroniser(tmp.path(), &serveur, "t2").unwrap();
+        assert!(r.conflits.is_empty() && r.envoyes.is_empty() && r.recus.is_empty(), "{r:?}");
+    }
+
+    #[test]
+    fn un_nouvel_appareil_ne_remplace_pas_le_travail_du_cloud() {
+        // Cas réel : roman d'exemple et modèles recréés sur une tablette, puis
+        // première synchronisation avec un cloud où ils ont été retravaillés.
+        let tmp = tempfile::tempdir().unwrap();
+        let serveur = Memoire::default();
+        serveur.poser("Roman/manuscrit/001-le-quai.md", b"texte retravaille");
+        fs::create_dir_all(tmp.path().join("Roman/manuscrit")).unwrap();
+        fs::write(tmp.path().join("Roman/manuscrit/001-le-quai.md"), "texte d'exemple").unwrap();
+        let r = synchroniser(tmp.path(), &serveur, "t").unwrap();
+        assert_eq!(r.conflits, ["Roman/manuscrit/001-le-quai (conflit t).md"]);
+        assert_eq!(lire(tmp.path(), "Roman/manuscrit/001-le-quai.md").unwrap(), "texte retravaille");
+        assert_eq!(serveur.contenu("Roman/manuscrit/001-le-quai.md").unwrap(), "texte retravaille");
     }
 }

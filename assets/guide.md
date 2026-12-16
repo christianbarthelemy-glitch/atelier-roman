@@ -127,7 +127,7 @@ Réglages → **Assistant IA**. L'écran indique la mémoire de votre appareil e
 - **Modèles conseillés** : Gemma 4 de Google (licence libre Apache 2.0), en trois tailles. *Léger* pour 8 Go de mémoire, *Standard* (le bon compromis), *Grand* pour 16 Go et plus. Tous savent lire les images. Touchez **Télécharger** (de 3 à 7,5 Go). L'avancement (pourcentage, vitesse, temps restant) s'affiche en haut de l'onglet, sur l'écran d'accueil et dans l'Assistant IA ; vous pouvez continuer à écrire pendant ce temps. Un téléchargement interrompu reprend où il s'était arrêté.
 - **Chercher sur Hugging Face** : n'importe quel modèle au format GGUF (Mistral, Qwen, Llama…). Choisissez un dépôt, puis un fichier : *Q4* est le bon compromis, *Q8* plus fidèle mais deux fois plus lourd. Les modèles trop lourds ou d'une famille que le moteur ne connaît pas ne peuvent pas être téléchargés.
 - **Importer un modèle (.gguf)** : un fichier déjà présent sur votre appareil, avec éventuellement son fichier de projection d'images (*mmproj*).
-- **Modèles sur le disque** : tous les fichiers de modèles présents sur l'appareil, avec leur taille, y compris les téléchargements interrompus. La corbeille 🗑 supprime un fichier pour libérer de la place ; **Ouvrir le dossier** (sur ordinateur) montre où ils sont rangés.
+- **Modèles sur le disque** : tous les fichiers de modèles présents sur l'appareil, avec leur taille, y compris les téléchargements interrompus. La corbeille 🗑 supprime un fichier pour libérer de la place ; **Ouvrir le dossier** (sur ordinateur) montre où ils sont rangés : dans les données de l'application, jamais avec les romans, donc jamais synchronisés. Sous Linux : `~/.local/share/com.atelierroman.atelier_roman/modeles-ia/` (et `dictee/` pour Whisper).
 - **Mémoire de lecture** : la quantité de texte que l'IA lit d'un coup. *Prudent* (4 000 jetons) suffit pour reformuler ; *Large* ou *Très large* pour résumer des chapitres entiers, si la mémoire de l'appareil le permet.
 
 ### IA en ligne
@@ -182,7 +182,9 @@ Elle copie vos romans dans un dossier de votre Nextcloud et récupère ce que vo
 2. Dans Atelier Roman : Réglages → **Sauvegarde** → **Nextcloud** : activez la synchronisation, puis remplissez l'adresse du serveur (`https://…`), l'identifiant, le mot de passe d'application et le dossier. Touchez **Tester la connexion**.
 3. Faites la même chose sur chaque appareil, avec le même dossier.
 
-La synchronisation se fait à l'ouverture, au retour à la liste des romans, en fermant les réglages, et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un texte a été modifié sur deux appareils, l'autre version devient une copie « (conflit …) » visible dans le panneau ; comparez, gardez le bon texte, puis supprimez la copie.
+La synchronisation se fait à l'ouverture, au retour à la liste des romans, en fermant les réglages, et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un fichier a été modifié sur deux appareils, les deux versions sont gardées. La plus récente garde son nom, l'autre devient une copie « (conflit …) ». Sur un appareil qui se synchronise pour la première fois (nouvelle tablette, par exemple), c'est toujours la version du cloud qui garde le nom.
+
+Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de gauche (ou sur **Comparer et choisir**, dans le bandeau rouge d'une copie ouverte). Les deux versions s'affichent côte à côte, avec les passages qui diffèrent surlignés : cliquez sur **Garder cette version** sous celle que vous voulez. L'autre n'est pas effacée : elle est rangée dans le dossier de l'application (`versions-ecartees`), hors synchronisation.
 
 ## Réglages
 
@@ -207,3 +209,9 @@ Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 | Ctrl + B, Ctrl + I, Ctrl + U | Gras, italique, souligné |
 | Ctrl + Entrée | Noter une idée (boîte à idées) |
 | Clic droit | Corrections (orthographe et grammaire) |
+
+## Images
+
+Quand vous choisissez une image (portrait d'une fiche, image dans le texte), elle est copiée dans le dossier `medias` du roman. Si la même image y est déjà, elle est réutilisée au lieu d'être copiée une nouvelle fois.
+
+Pour faire le ménage : dans la liste des romans, menu **⋮** du roman → **Retirer les images inutilisées…**. L'application montre les images qu'aucune scène ni aucune fiche n'utilise ; **Retirer** les range dans le dossier de l'application (`images-retirees`), d'où vous pouvez encore les récupérer.

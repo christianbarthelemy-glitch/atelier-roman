@@ -38,8 +38,11 @@ Future<Directory> dossierRomansParDefaut() async {
 }
 
 /// Copie « Le Port des Brumes », livré avec l'application, dans le dossier des romans.
+/// S'il y est déjà (peut-être retravaillé, ou reçu par la synchronisation), il est
+/// rendu tel quel : jamais écrasé par la version d'origine.
 Future<String> installerExemple() async {
   final cible = Directory('${(await dossierRomans()).path}${Platform.pathSeparator}Le Port des Brumes');
+  if (await File('${cible.path}${Platform.pathSeparator}projet.json').exists()) return cible.path;
   final manifeste = await AssetManifest.loadFromAssetBundle(rootBundle);
   for (final asset in manifeste.listAssets().where((a) => a.startsWith(_prefixeExemple))) {
     final relatif = asset.substring(_prefixeExemple.length);
@@ -90,8 +93,8 @@ Future<Map<String, Map<String, dynamic>>> lireModeles(String dossier) async {
   for (final f in fichiers) {
     final nom = f.uri.pathSegments.last;
     try {
-      sortie[nom.substring(0, nom.length - '.schema.json'.length)] =
-          (jsonDecode(await f.readAsString()) as Map).cast<String, dynamic>();
+      sortie[nom.substring(0, nom.length - '.schema.json'.length)] = (jsonDecode(await f.readAsString()) as Map)
+          .cast<String, dynamic>();
     } catch (_) {
       // Un modèle illisible est ignoré ici ; l'ouverture du roman le signalera.
     }
@@ -114,8 +117,26 @@ Future<void> supprimerModele(String dossier, String id) async {
 
 /// Identifiant de fichier sûr (minuscules, sans accents) à partir d'un nom.
 String identifiant(String nom) {
-  const accents = {'à': 'a', 'â': 'a', 'ä': 'a', 'ç': 'c', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i',
-    'ô': 'o', 'ö': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ÿ': 'y', 'œ': 'oe', 'æ': 'ae'};
+  const accents = {
+    'à': 'a',
+    'â': 'a',
+    'ä': 'a',
+    'ç': 'c',
+    'é': 'e',
+    'è': 'e',
+    'ê': 'e',
+    'ë': 'e',
+    'î': 'i',
+    'ï': 'i',
+    'ô': 'o',
+    'ö': 'o',
+    'ù': 'u',
+    'û': 'u',
+    'ü': 'u',
+    'ÿ': 'y',
+    'œ': 'oe',
+    'æ': 'ae',
+  };
   final b = StringBuffer();
   for (final c in nom.toLowerCase().split('')) {
     final r = accents[c] ?? c;

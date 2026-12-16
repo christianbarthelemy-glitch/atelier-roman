@@ -152,6 +152,11 @@ pub fn importer_media(racine: String, source: String) -> Result<String, String> 
     noyau::importer_media(Path::new(&racine), Path::new(&source)).map_err(texte_erreur)
 }
 
+/// Images de `medias/` qui ne sont utilisées nulle part dans le roman.
+pub fn medias_inutilises(racine: String) -> Result<Vec<String>, String> {
+    noyau::medias_inutilises(Path::new(&racine)).map_err(texte_erreur)
+}
+
 /// Octets d'une image du projet (chemin vérifié : il ne peut pas sortir du projet).
 pub fn lire_media(racine: String, chemin: String) -> Result<Vec<u8>, String> {
     let complet = noyau::resoudre(Path::new(&racine), &chemin).map_err(texte_erreur)?;
