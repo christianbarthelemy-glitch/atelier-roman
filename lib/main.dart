@@ -13,7 +13,14 @@ import 'src/rust/frb_generated.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await RustLib.init();
+  try {
+    await RustLib.init();
+  } catch (e) {
+    // Sans le cœur, rien ne fonctionne : on montre l'erreur au lieu de rester
+    // bloqué sur l'écran de lancement.
+    runApp(_ErreurDemarrage('$e'));
+    return;
+  }
   await Reglages.instance.charger();
   await Synchro.instance.charger();
   preparerOrthographe(); // charge le dictionnaire en arrière-plan
@@ -59,4 +66,31 @@ class AtelierRoman extends StatelessWidget {
       home: const EcranAccueil(),
     ));
   }
+}
+
+/// Écran affiché si le cœur de l'application ne se charge pas.
+class _ErreurDemarrage extends StatelessWidget {
+  const _ErreurDemarrage(this.message);
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: SingleChildScrollView(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('Graphiarium ne peut pas démarrer', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 12),
+                  const Text("Le cœur de l'application ne s'est pas chargé. Envoyez ce message au développeur :"),
+                  const SizedBox(height: 12),
+                  SelectableText(message, style: const TextStyle(fontFamily: 'monospace')),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
 }
