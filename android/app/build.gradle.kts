@@ -53,6 +53,33 @@ android {
     }
 }
 
+// Le cœur Rust contient llama.cpp (C++) et dépend de libc++_shared.so, que Gradle
+// n'ajoute pas tout seul : sans elle, le cœur ne se charge pas et l'appli reste
+// bloquée sur l'écran de lancement. On la copie depuis le NDK pour chaque processeur.
+val bibliothequesCpp = layout.buildDirectory.dir("bibliotheques-cpp")
+val copierLibcxx = tasks.register("copierLibcxx") {
+    val ndk = android.ndkDirectory
+    val sortie = bibliothequesCpp
+    doLast {
+        val processeurs = mapOf(
+            "arm64-v8a" to "aarch64-linux-android",
+            "armeabi-v7a" to "arm-linux-androideabi",
+            "x86_64" to "x86_64-linux-android",
+        )
+        val prebuilt = ndk.resolve("toolchains/llvm/prebuilt").listFiles()?.firstOrNull()
+            ?: throw GradleException("NDK introuvable : ${ndk}")
+        for ((abi, triplet) in processeurs) {
+            val source = prebuilt.resolve("sysroot/usr/lib/$triplet/libc++_shared.so")
+            if (!source.exists()) throw GradleException("libc++_shared.so absente : $source")
+            val dossier = sortie.get().asFile.resolve(abi)
+            dossier.mkdirs()
+            source.copyTo(dossier.resolve("libc++_shared.so"), overwrite = true)
+        }
+    }
+}
+android.sourceSets.getByName("main").jniLibs.srcDir(bibliothequesCpp)
+tasks.named("preBuild") { dependsOn(copierLibcxx) }
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
