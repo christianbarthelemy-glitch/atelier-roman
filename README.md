@@ -95,10 +95,12 @@ Autres distributions : téléchargez `graphiarium-…-linux-x64.tar.gz`, décomp
 
 ## 3. Installer la version de test sur Windows
 
-1. Connecté à GitHub, ouvrez l'onglet **Actions**, choisissez **Construction** puis **Run workflow** (la version Windows n'est plus construite automatiquement, pour économiser les minutes GitHub). À la fin (environ 40 minutes), téléchargez **`windows`** dans la section **Artifacts** du lancement : c'est un .zip qui contient `graphiarium-windows-x64.zip`.
-2. Clic droit sur le fichier → **Extraire tout…** → **Extraire**.
+1. Ouvrez la page des [versions publiées](https://github.com/christianbarthelemy-glitch/atelier-roman/releases), et dans la plus récente, section **Assets**, téléchargez **`graphiarium-windows-x64.zip`**.
+2. Clic droit sur le fichier téléchargé (dossier **Téléchargements**) → **Extraire tout…** → **Extraire**. Vous pouvez ensuite déplacer le dossier extrait où vous voulez (par exemple dans `Documents`).
 3. Dans le dossier extrait, double-cliquez sur **`graphiarium.exe`**.
-4. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
+4. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires** → **Exécuter quand même** (le logiciel n'est pas signé par un éditeur payant ; ce message n'apparaît qu'une fois).
+5. Pour le retrouver facilement : clic droit sur **`graphiarium.exe`** → **Afficher d'autres options** → **Envoyer vers** → **Bureau (créer un raccourci)**.
+6. Mise à jour : téléchargez le nouveau .zip, extrayez-le à la place de l'ancien dossier. Vos romans ne sont pas dans ce dossier : ils ne bougent pas.
 
 Vos romans sont rangés dans **Documents\Romans**.
 
@@ -316,7 +318,7 @@ flutter analyze                               # vérification du code
 
 ### Publier une nouvelle version de test
 
-Les versions sont construites et publiées automatiquement par GitHub (Linux et Android) à chaque envoi sur la branche `main`, si le numéro de version a changé. Les autres envois ne construisent que Linux, et Windows n'est construit que sur demande (Actions → Construction → Run workflow), pour économiser les minutes GitHub Actions. Pour publier, augmentez la version dans `pubspec.yaml`, par exemple `version: 0.2.0+2` → `version: 0.2.1+3` (le nombre après `+` doit toujours augmenter, Android en a besoin), puis envoyez le changement sur `main`.
+Les versions sont construites et publiées automatiquement par GitHub (Linux, Android et Windows) à chaque envoi sur la branche `main`, si le numéro de version a changé. Les autres envois ne construisent que Linux ; Actions → Construction → Run workflow construit aussi Android et Windows à la demande. Pour publier, augmentez la version dans `pubspec.yaml`, par exemple `version: 0.2.0+2` → `version: 0.2.1+3` (le nombre après `+` doit toujours augmenter, Android en a besoin), puis envoyez le changement sur `main`.
 
 Une vingtaine de minutes plus tard, la nouvelle version apparaît dans **Releases**.
 
