@@ -120,12 +120,48 @@ class _EcranProjetState extends State<EcranProjet> {
     super.dispose();
   }
 
-  /// Échap quitte le mode concentration, où que soit le curseur.
+  /// Raccourcis valables partout dans le roman : Échap quitte le mode
+  /// concentration ; Ctrl + N nouvelle scène ; Ctrl + P aperçu du livre ;
+  /// Ctrl + plus / moins / 0 taille du texte.
   bool _touche(KeyEvent e) {
-    if (!_concentration || e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return false;
-    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
-    setState(() => _concentration = false);
-    return true;
+    if (e is! KeyDownEvent || !mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
+    final k = e.logicalKey;
+    if (_concentration && k == LogicalKeyboardKey.escape) {
+      setState(() => _concentration = false);
+      return true;
+    }
+    final clavier = HardwareKeyboard.instance;
+    if (!clavier.isControlPressed || clavier.isAltPressed || clavier.isMetaPressed) return false;
+    if (k == LogicalKeyboardKey.keyN && !clavier.isShiftPressed) {
+      final sel = _selection;
+      final chapitres = _projet.chapitres;
+      if (chapitres.isEmpty) return false;
+      final chap = sel?.genre == Genre.scene
+          ? chapitres.firstWhere((c) => c.scenes.any((sc) => sc.chemin == sel!.chemin), orElse: () => chapitres.last)
+          : chapitres.last;
+      _nouvelleScene(chap.chemin);
+      return true;
+    }
+    if (k == LogicalKeyboardKey.keyP && !clavier.isShiftPressed) {
+      final sel = _selection;
+      EcranApercu.ouvrir(context, _projet, sceneDepart: sel?.genre == Genre.scene ? sel!.chemin : null);
+      return true;
+    }
+    final plus = k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd;
+    final moins = k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract;
+    final zero = k == LogicalKeyboardKey.digit0 || k == LogicalKeyboardKey.numpad0 || k == const LogicalKeyboardKey(0xe0);
+    if (plus || moins || zero) {
+      Reglages.instance.modifier((r) {
+        double regler(double t) => zero ? 18 : (t + (plus ? 1 : -1)).clamp(12, 40).toDouble();
+        if (_concentration) {
+          r.tailleConcentration = zero ? 20 : regler(r.tailleConcentration);
+        } else {
+          r.tailleTexte = regler(r.tailleTexte);
+        }
+      });
+      return true;
+    }
+    return false;
   }
 
   Future<void> _recharger() async {
