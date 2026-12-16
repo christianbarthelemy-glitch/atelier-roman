@@ -1,6 +1,6 @@
-// Structures du manuscrit : l'auteur choisit les niveaux au-dessus de
-// « Chapitre > Scène » (Livre, Tome > Partie, Acte…), pour l'application et
-// pour chaque roman.
+// Structures du manuscrit : l'auteur choisit les niveaux au-dessus du chapitre
+// (Livre, Tome > Partie, Acte…) et si les chapitres se divisent en scènes, pour
+// l'application et pour chaque roman.
 import 'package:material_ui/material_ui.dart';
 
 import '../reglages.dart';
@@ -20,7 +20,8 @@ class _DialogueStructure extends StatefulWidget {
 }
 
 class _DialogueStructureState extends State<_DialogueStructure> {
-  late final _texte = TextEditingController(text: (widget.initiale ?? const []).join(' > '));
+  late final _texte = TextEditingController(text: regroupements(widget.initiale ?? const []).join(' > '));
+  late bool _scenes = !sansScenes(widget.initiale ?? const []);
 
   @override
   void dispose() {
@@ -31,7 +32,7 @@ class _DialogueStructureState extends State<_DialogueStructure> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final niveaux = lireNiveaux(_texte.text);
+    final niveaux = structureDe(lireNiveaux(_texte.text), scenes: _scenes);
     return AlertDialog(
       title: Text(widget.initiale == null ? 'Nouvelle structure' : 'Modifier la structure'),
       content: SizedBox(
@@ -39,21 +40,31 @@ class _DialogueStructureState extends State<_DialogueStructure> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(
             'Tapez les niveaux qui regroupent les chapitres, du plus grand au plus petit, séparés par « > ». '
-            'Chapitre et Scène sont toujours là, en dessous.',
+            'Le chapitre est toujours là, en dessous ; il peut se diviser en scènes ou non.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
           TextField(
             controller: _texte,
             autofocus: true,
-            onChanged: (_) => setState(() {}),
+            onChanged: (t) => setState(() {
+              if (texteSansScenes(t)) _scenes = false;
+            }),
             onSubmitted: (_) => Navigator.of(context).pop(niveaux),
             decoration: const InputDecoration(
               labelText: 'Niveaux au-dessus du chapitre',
               hintText: 'Ex. : Tome > Partie',
-              helperText: 'Laissez vide pour « Chapitre > Scène ».',
+              helperText: 'Laissez vide pour commencer au chapitre.',
               border: OutlineInputBorder(),
             ),
+          ),
+          const SizedBox(height: 8),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _scenes,
+            onChanged: (v) => setState(() => _scenes = v ?? true),
+            title: const Text('Les chapitres se divisent en scènes'),
+            subtitle: const Text('Décochez pour écrire directement dans chaque chapitre.'),
           ),
           const SizedBox(height: 16),
           Text('Résultat', style: theme.textTheme.labelMedium),

@@ -67,7 +67,14 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
 
   bool get _mobile => Platform.isAndroid || Platform.isIOS;
 
-  Niveaux get _niveaux => widget.projet.niveaux ?? Reglages.instance.niveaux;
+  /// Structure complète du roman (avec la marque « sans scènes »).
+  Niveaux get _structure => widget.projet.niveaux ?? Reglages.instance.niveaux;
+
+  /// Regroupements au-dessus du chapitre.
+  Niveaux get _niveaux => regroupements(_structure);
+
+  /// Structure sans scènes : un chapitre montre directement son texte.
+  bool get _sansScenes => sansScenes(_structure);
 
   /// Nom du niveau d'un regroupement selon sa profondeur (« Livre », « Partie »…).
   String _nomNiveau(int profondeur) =>
@@ -272,9 +279,37 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
             _blocChapitre(widget.projet.chapitres.firstWhere((c) => c.chemin == chemin)),
       ];
 
+  /// Chapitre d'une structure sans scènes : une seule ligne, qui ouvre son texte.
+  Widget _chapitreSimple(ChapitreInfo chap, double retrait) {
+    final theme = Theme.of(context);
+    final parent = chap.livre ?? '';
+    final texte = chap.scenes.firstOrNull;
+    final ligne = _cible(
+      accepte: (g) => g.chemin != chap.chemin && g.genre != GenreElement.scene && _peutAllerDans(g, parent),
+      depose: (g) => _deposer(g, parent, avant: chap.chemin),
+      child: GestureDetector(
+        onSecondaryTapDown: (d) => _menuElement(d.globalPosition, GenreElement.chapitre, chap.chemin, chap.titre),
+        child: ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.only(left: 16 + retrait, right: 4),
+          selected: texte != null && widget.selection == texte.chemin,
+          title: Text(chap.titre, style: theme.textTheme.titleSmall?.copyWith(color: texte != null && widget.selection == texte.chemin ? theme.colorScheme.primary : null)),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
+            _boutonMenu(GenreElement.chapitre, chap.chemin, chap.titre),
+          ]),
+          onTap: () => texte != null ? widget.onChoisirScene(texte.chemin) : widget.onAjouterAuChapitre(chap.chemin, 'auto'),
+        ),
+      ),
+    );
+    return _glissable(Glisse(GenreElement.chapitre, chap.chemin), chap.titre, ligne);
+  }
+
   Widget _blocChapitre(ChapitreInfo chap) {
     final theme = Theme.of(context);
     final retrait = chap.livre == null ? 0.0 : 20.0 * ((_livre(chap.livre!)?.niveau ?? 0) + 1);
+    // Sans scènes, un chapitre qui en a déjà plusieurs (roman d'avant le changement) les garde.
+    if (_sansScenes && chap.scenes.length <= 1) return _chapitreSimple(chap, retrait);
     final ouvert = _chapitresOuverts.contains(chap.chemin);
     final parent = chap.livre ?? '';
     final ligne = _cible(
@@ -343,6 +378,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
     final p = widget.projet;
     final propres = p.niveaux;
     final niveaux = _niveaux;
+    final structure = _structure;
     // Un nouveau chapitre créé depuis l'en-tête va dans le dernier regroupement du niveau le plus bas.
     final dernier = p.livres.where((l) => l.niveau == niveaux.length - 1).lastOrNull?.chemin ??
         p.livres.lastOrNull?.chemin ??
@@ -380,7 +416,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
               onSelected: (i) async {
                 if (i == -1) return widget.onStructure(null);
                 if (i == -2) {
-                  final n = await demanderStructure(context, initiale: niveaux);
+                  final n = await demanderStructure(context, initiale: structure);
                   if (n == null) return;
                   retenirStructure(n);
                   return widget.onStructure(n);
@@ -410,7 +446,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
       if (!_mobile && p.chapitres.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Text('Glissez une scène, un chapitre ou un regroupement pour le déplacer.',
+          child: Text(_sansScenes ? 'Glissez un chapitre ou un regroupement pour le déplacer.' : 'Glissez une scène, un chapitre ou un regroupement pour le déplacer.',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
         ),
     ]);

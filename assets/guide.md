@@ -1,6 +1,6 @@
 # Guide de Graphiarium
 
-Graphiarium sert à écrire un roman découpé en **chapitres** et en **scènes** (et, si vous le souhaitez, en **livres**), avec des **fiches** (personnages, lieux…), une **chronologie**, une **notes et idées**, des correcteurs d'orthographe et de grammaire, et la dictée vocale.
+Graphiarium sert à écrire un roman découpé en **chapitres** et en **scènes** (et, si vous le souhaitez, en **livres**), avec des **fiches** (personnages, lieux…), une **chronologie**, des **notes et idées**, des correcteurs d'orthographe et de grammaire, et la dictée vocale.
 
 Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appareil (par défaut `Documents/Romans`). Ils restent lisibles sans le logiciel.
 
@@ -34,7 +34,8 @@ Le manuscrit est découpé par défaut en **chapitres**, eux-mêmes découpés e
 
 #### Structure du manuscrit
 
-- **Créer vos structures** : Réglages → Écriture → **Structure du manuscrit** → **Nouvelle structure…**. Tapez les niveaux au-dessus du chapitre, du plus grand au plus petit, séparés par « > » : par exemple `Tome > Partie`. Chapitre et Scène sont toujours ajoutés en dessous. Le crayon modifie une structure, la corbeille la retire de la liste (les romans qui l'utilisent la gardent).
+- **Créer vos structures** : Réglages → Écriture → **Structure du manuscrit** → **Nouvelle structure…**. Tapez les niveaux au-dessus du chapitre, du plus grand au plus petit, séparés par « > » : par exemple `Tome > Partie` (ou rien, pour commencer au chapitre). Le chapitre est toujours ajouté en dessous ; la case **Les chapitres se divisent en scènes** dit s'il contient des scènes. Le crayon modifie une structure, la corbeille la retire de la liste (les romans qui l'utilisent la gardent).
+- **Chapitre seul** : décochez cette case (ou choisissez la structure « Chapitre »). Chaque chapitre est alors une seule ligne du panneau : touchez-la pour écrire directement dedans. **Ctrl + N** crée alors un nouveau chapitre. Si des chapitres avaient déjà plusieurs scènes, ils les gardent et les affichent ; rien n'est fusionné ni perdu.
 - **Pour tous les romans** : choisissez la **Structure par défaut** dans la même section. Elle est copiée dans chaque nouveau roman ; les romans déjà commencés ne changent pas.
 - **Pour un roman en particulier** : bouton **⋮** à droite de « Manuscrit » → choisissez une structure de la liste, **Comme les réglages**, ou **Nouvelle structure…**.
 
@@ -110,6 +111,8 @@ Dans Réglages → Écriture, vous pouvez désactiver la grammaire, ou vérifier
 - **Onglets** : dans le même écran, « Ajouter un onglet » (Identité, Apparence, Histoire…) range les champs de la fiche en onglets. Chaque champ choisit son onglet dans la liste « Onglet » ; le menu ⋮ d'un onglet le renomme ou le supprime (ses champs vont alors dans un autre onglet), et la flèche ‹ l'avance d'une place. Sans onglet, les champs se suivent comme avant.
 - **Application** : modèles communs à tous vos romans, copiés dans chaque nouveau roman. **Ce roman** : la version propre à ce roman, qui remplace celle de l'application pour lui seul.
 
+![Une fiche de personnage](resource:assets/captures/fiche.png)
+
 ### Générer ou compléter une fiche avec l'IA
 
 En haut d'une fiche, **Générer / compléter** (le cercle « IA »). Décrivez en quelques mots ce que vous voulez (facultatif), puis :
@@ -153,13 +156,19 @@ Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival d
 
 Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`, `Jour 3`, `An 12`, ou `-52` (avant l'an 1). En haut de la frise, filtrez par personnage ou lieu.
 
+![La chronologie du roman d'exemple](resource:assets/captures/chronologie.png)
+
 ## Notes et idées
 
 **Notes et idées**, en bas du panneau de gauche. Tapez une note ou une idée dans le cadre du haut puis **Noter** (ou **Ctrl + Entrée**) ; sur Android, le micro permet de la dicter. Un mot précédé de `#` devient une étiquette (`#intrigue`) : touchez une étiquette pour ne voir que ces idées. Touchez une idée pour la compléter, la supprimer, ou **Créer la scène** dans le chapitre choisi.
 
+![Notes et idées, avec leurs étiquettes](resource:assets/captures/notes.png)
+
 ## Analyse
 
 Bouton **Analyse** en bas du panneau de gauche. L'écran a quatre onglets.
+
+![Analyse → Style](resource:assets/captures/analyse.png)
 
 ### Volumes
 
@@ -294,31 +303,62 @@ Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 
 ## Raccourcis clavier
 
+Sur Windows et Linux, **Ctrl** est la touche Contrôle et **Maj** la touche Majuscule (⇧).
+
+### Édition (les raccourcis habituels)
+
 | Touches | Action |
 | --- | --- |
-| Ctrl + S | Enregistrer |
 | Ctrl + Z | Annuler |
-| Ctrl + Y ou Ctrl + Maj + Z | Rétablir |
-| Ctrl + C, Ctrl + X, Ctrl + V | Copier, couper, coller |
+| Ctrl + Y, ou Ctrl + Maj + Z | Rétablir |
+| Ctrl + X | Couper |
+| Ctrl + C | Copier |
+| Ctrl + V | Coller |
 | Ctrl + A | Tout sélectionner |
+| Ctrl + S | Enregistrer (la sauvegarde automatique le fait aussi) |
+| Ctrl + ← / Ctrl + → | Mot précédent / mot suivant |
+| Origine / Fin | Début / fin de la ligne |
+| Ctrl + Origine / Ctrl + Fin | Début / fin de la scène |
+| Maj + flèches (ou Maj + Origine, Fin…) | Étendre la sélection |
+| Ctrl + Maj + ← / → | Sélectionner mot par mot |
+| Ctrl + Retour arrière / Ctrl + Suppr | Effacer le mot précédent / suivant |
+
+### Mise en forme
+
+| Touches | Action |
+| --- | --- |
 | Ctrl + B | Gras |
 | Ctrl + I | Italique |
 | Ctrl + U | Souligné |
 | Ctrl + Maj + X | Barré |
-| Ctrl + L, Ctrl + E, Ctrl + R, Ctrl + J | Aligner à gauche, centrer, aligner à droite, justifier |
-| Ctrl + Alt + 1, 2 ou 3 | Titre 1, 2 ou 3 (sur clavier AZERTY, les touches & é " suffisent) |
-| Ctrl + Alt + 0 | Paragraphe normal |
+| Ctrl + L / Ctrl + E / Ctrl + R / Ctrl + J | Aligner à gauche / centrer / aligner à droite / justifier |
+| Ctrl + Alt + 1, 2 ou 3 | Titre 1, 2 ou 3 (clavier AZERTY : Ctrl + Alt + & é ") |
+| Ctrl + Alt + 0 | Paragraphe normal (AZERTY : Ctrl + Alt + à) |
 | Ctrl + Maj + Q | Citation |
-| Ctrl + Maj + 7 | Liste numérotée |
-| Ctrl + Maj + 8 | Liste à puces |
+| Ctrl + Maj + 7 / Ctrl + Maj + 8 | Liste numérotée / liste à puces |
 | Ctrl + Espace | Effacer la mise en forme |
+
+### Rechercher
+
+| Touches | Action |
+| --- | --- |
 | Ctrl + F | Rechercher dans la scène |
 | Ctrl + H | Rechercher et remplacer |
-| Entrée / Maj + Entrée | Occurrence suivante / précédente (dans la recherche) |
-| F11 | Mode concentration |
-| Échap | Quitter le mode concentration, l'aperçu ou la recherche |
-| Ctrl + Entrée | Noter une idée (Notes et idées) |
-| Clic droit | Corrections (orthographe et grammaire) |
+| Entrée / Maj + Entrée | Occurrence suivante / précédente |
+| Échap | Fermer la recherche |
+
+### Roman et affichage
+
+| Touches | Action |
+| --- | --- |
+| Ctrl + N | Nouvelle scène dans le chapitre en cours (nouveau chapitre si le roman n'a pas de scènes) |
+| Ctrl + P | Aperçu du livre (mis en pages) |
+| Ctrl + plus / Ctrl + moins | Agrandir / réduire le texte de l'éditeur |
+| Ctrl + 0 | Taille du texte par défaut (AZERTY : Ctrl + à) |
+| F11 | Mode concentration ; Échap pour en sortir |
+| Échap | Quitter l'aperçu |
+| Ctrl + Entrée | Noter une idée (dans Notes et idées) |
+| Clic droit sur un mot souligné | Corrections proposées (orthographe et grammaire) |
 
 ## Images
 

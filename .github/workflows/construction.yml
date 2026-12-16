@@ -5,8 +5,9 @@ name: Construction
 # - Android n'est construit que pour publier une version, c'est-à-dire
 #   quand la version de pubspec.yaml (« version: 0.2.0+2 » → v0.2.0) arrive sur main
 #   sans être encore publiée. La publication est alors automatique.
-# - Windows n'est construit que sur demande : onglet Actions → Construction →
-#   Run workflow (le .zip est alors dans les artefacts du lancement).
+# - Windows est construit avec Android pour chaque publication (le .zip est joint
+#   à la version), ou sur demande : onglet Actions → Construction → Run workflow
+#   (le .zip est alors dans les artefacts du lancement).
 on:
   push:
     branches: [main]
@@ -94,8 +95,8 @@ jobs:
             build/*.tar.gz
 
   windows:
-    needs: tests
-    if: github.event_name == 'workflow_dispatch'
+    needs: [version, tests]
+    if: needs.version.outputs.complet == 'oui'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -170,8 +171,11 @@ jobs:
           path: build/graphiarium-android.apk
 
   publication:
-    needs: [version, linux, android]
-    if: needs.version.outputs.publier == 'oui'
+    needs: [version, linux, android, windows]
+    # Windows est joint s'il a réussi ; son échec ne bloque pas la publication.
+    if: >-
+      !cancelled() && needs.version.outputs.publier == 'oui' &&
+      needs.linux.result == 'success' && needs.android.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -193,5 +197,6 @@ jobs:
             - **Android** (Pixel, Galaxy Tab…) : `graphiarium-android.apk`
             - **Ubuntu, Debian, Mint** : `graphiarium_…_amd64.deb`
             - **Autres Linux** : `graphiarium-…-linux-x64.tar.gz`
+            - **Windows 10 et 11** : `graphiarium-windows-x64.zip` (à décompresser, puis lancer `graphiarium.exe`)
 
             Le guide d'installation pas à pas est dans le README du dépôt.

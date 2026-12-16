@@ -89,7 +89,7 @@ Future<ProjetInfo> creerRoman(String racine, String titre) async {
   // n'affecte pas les romans déjà commencés.
   await copierModelesDansRoman(modeles, racine);
   final niveaux = Reglages.instance.niveaux;
-  await definirNiveaux(racine: racine, propres: niveaux, avant: const [], apres: niveaux);
+  await definirNiveaux(racine: racine, propres: niveaux, avant: const [], apres: regroupements(niveaux));
   return ouvrirRoman(racine);
 }
 
