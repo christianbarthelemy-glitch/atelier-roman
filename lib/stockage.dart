@@ -80,8 +80,13 @@ String dossierModelesRoman(String racine) => '$racine${Platform.pathSeparator}mo
 Future<ProjetInfo> ouvrirRoman(String racine) async =>
     ouvrirProjet(dossier: racine, modelesAppli: await dossierModelesAppli());
 
-Future<ProjetInfo> creerRoman(String racine, String titre) async =>
-    creerProjet(dossier: racine, titre: titre, modelesAppli: await dossierModelesAppli());
+Future<ProjetInfo> creerRoman(String racine, String titre) async {
+  final p = await creerProjet(dossier: racine, titre: titre, modelesAppli: await dossierModelesAppli());
+  if (Reglages.instance.decoupage != 'livres') return p;
+  // Découpage « Livre > Chapitre > Scène » par défaut : le premier chapitre va dans « Livre I ».
+  await definirDecoupage(racine: racine, effectif: 'livres');
+  return ouvrirRoman(racine);
+}
 
 /// Modèles (identifiant → JSON) d'un dossier.
 Future<Map<String, Map<String, dynamic>>> lireModeles(String dossier) async {

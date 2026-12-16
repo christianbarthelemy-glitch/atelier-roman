@@ -37,7 +37,7 @@ class AtelierRoman extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = Reglages.instance;
     return ListenableBuilder(listenable: r, builder: (context, _) => MaterialApp(
-      title: 'Atelier Roman',
+      title: 'Graphiarium',
       debugShowCheckedModeBanner: false,
       theme: _theme(Brightness.light),
       darkTheme: _theme(Brightness.dark),

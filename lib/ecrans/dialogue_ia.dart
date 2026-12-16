@@ -5,9 +5,11 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+
 import '../ia/assistant.dart';
 import '../src/rust/api/ia.dart';
 import 'reglages.dart';
+import 'icone_ia.dart';
 
 enum ActionIa { reformuler, corriger, developper }
 
@@ -130,7 +132,7 @@ class _DialogueIaState extends State<DialogueIa> {
     final aucunModele = _erreur != null && (AssistantIa.instance.enLigne || AssistantIa.instance.choisi == null);
     return AlertDialog(
       title: Row(children: [
-        Icon(Icons.auto_awesome_outlined, color: theme.colorScheme.primary),
+        IconeIa(color: theme.colorScheme.primary),
         const SizedBox(width: 8),
         Text(widget.action.titre),
       ]),

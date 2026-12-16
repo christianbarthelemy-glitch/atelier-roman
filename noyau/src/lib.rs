@@ -20,6 +20,7 @@
 pub mod chronologie;
 pub mod idees;
 pub mod relations;
+pub mod structure;
 pub mod synchro;
 pub mod telechargement;
 pub mod webdav;
@@ -31,12 +32,12 @@ use std::io;
 use std::path::{Component, Path, PathBuf};
 
 pub const VERSION_FORMAT: u32 = 1;
-const FICHIER_PROJET: &str = "projet.json";
-const DOSSIER_MANUSCRIT: &str = "manuscrit";
+pub(crate) const FICHIER_PROJET: &str = "projet.json";
+pub(crate) const DOSSIER_MANUSCRIT: &str = "manuscrit";
 const DOSSIER_FICHES: &str = "fiches";
 const DOSSIER_MODELES: &str = "modeles";
-const DOSSIER_MEDIAS: &str = "medias";
-const FICHIER_CHAPITRE: &str = "_chapitre.md";
+pub(crate) const DOSSIER_MEDIAS: &str = "medias";
+pub(crate) const FICHIER_CHAPITRE: &str = "_chapitre.md";
 
 #[derive(Debug, thiserror::Error)]
 pub enum Erreur {
@@ -71,6 +72,9 @@ pub struct InfosProjet {
     pub langue: String,
     #[serde(default)]
     pub format: u32,
+    /// Découpage du manuscrit propre à ce roman (`chapitres` ou `livres`) ; absent : celui de l'application.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub decoupage: Option<String>,
 }
 
 fn langue_par_defaut() -> String {
@@ -90,7 +94,15 @@ pub struct Scene {
 pub struct Chapitre {
     pub chemin: String,
     pub titre: String,
+    /// Chemin du livre qui contient ce chapitre (aucun : chapitre hors livre).
+    pub livre: Option<String>,
     pub scenes: Vec<Scene>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct Livre {
+    pub chemin: String,
+    pub titre: String,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -115,6 +127,9 @@ pub struct TypeFiche {
 pub struct Projet {
     pub racine: String,
     pub infos: InfosProjet,
+    /// Livres, dans l'ordre (vide si le roman n'est pas découpé en livres).
+    pub livres: Vec<Livre>,
+    /// Tous les chapitres dans l'ordre de lecture, livres compris.
     pub chapitres: Vec<Chapitre>,
     pub types_fiches: Vec<TypeFiche>,
 }
@@ -205,7 +220,7 @@ pub(crate) fn ecrire_atomique(chemin: &Path, contenu: &[u8]) -> Resultat<()> {
 }
 
 /// Premier nom libre de la forme `NNN-slug` dans un dossier.
-fn prochain_nom(dossier: &Path, titre: &str, extension: &str, largeur: usize) -> Resultat<PathBuf> {
+pub(crate) fn prochain_nom(dossier: &Path, titre: &str, extension: &str, largeur: usize) -> Resultat<PathBuf> {
     let mut max = 0u32;
     if dossier.exists() {
         for e in fs::read_dir(dossier)? {
@@ -348,7 +363,7 @@ pub fn creer_projet(racine: &Path, titre: &str) -> Resultat<Projet> {
         return Err(Erreur::DossierNonVide);
     }
     fs::create_dir_all(racine)?;
-    let infos = InfosProjet { titre: titre.into(), langue: "fr".into(), format: VERSION_FORMAT };
+    let infos = InfosProjet { titre: titre.into(), langue: "fr".into(), format: VERSION_FORMAT, decoupage: None };
     ecrire_atomique(&racine.join(FICHIER_PROJET), serde_json::to_string_pretty(&infos)?.as_bytes())?;
     for d in [DOSSIER_MANUSCRIT, DOSSIER_FICHES, DOSSIER_MODELES, DOSSIER_MEDIAS] {
         fs::create_dir_all(racine.join(d))?;
@@ -419,10 +434,12 @@ pub fn ouvrir_projet_avec_modeles(racine: &Path, modeles_appli: Option<&Path>) -
         return Err(Erreur::PasUnProjet);
     }
     let infos: InfosProjet = serde_json::from_str(&fs::read_to_string(fichier)?)?;
+    let (livres, chapitres) = lister_manuscrit(racine)?;
     Ok(Projet {
         racine: racine.to_string_lossy().into_owned(),
         infos,
-        chapitres: lister_chapitres(racine)?,
+        livres,
+        chapitres,
         types_fiches: lister_types_fiches(racine, modeles_appli)?,
     })
 }
@@ -442,40 +459,61 @@ pub(crate) fn entrees_triees(dossier: &Path) -> Resultat<Vec<PathBuf>> {
     Ok(v)
 }
 
-fn lister_chapitres(racine: &Path) -> Resultat<Vec<Chapitre>> {
+fn titre_de_dossier(racine: &Path, dossier: &Path, fichier_meta: &str) -> Resultat<String> {
+    let nom = dossier.file_name().unwrap().to_string_lossy().into_owned();
+    let mut titre = titre_depuis_nom(&nom);
+    let f = dossier.join(fichier_meta);
+    if f.exists() {
+        let doc = lire_document(racine, &relatif(racine, &f))?;
+        if let Some(t) = texte_meta(&doc.meta, "titre") {
+            titre = t;
+        }
+    }
+    Ok(titre)
+}
+
+fn lire_chapitre(racine: &Path, dossier: &Path, livre: Option<String>) -> Resultat<Chapitre> {
+    let chemin = relatif(racine, dossier);
+    let titre = titre_de_dossier(racine, dossier, FICHIER_CHAPITRE)?;
+    let mut scenes = vec![];
+    for f in entrees_triees(dossier)? {
+        let nom_f = f.file_name().unwrap().to_string_lossy().into_owned();
+        if !f.is_file() || !nom_f.ends_with(".md") || nom_f.starts_with('_') {
+            continue;
+        }
+        let chemin_s = relatif(racine, &f);
+        let doc = lire_document(racine, &chemin_s)?;
+        scenes.push(Scene {
+            titre: avec_marque_conflit(texte_meta(&doc.meta, "titre").unwrap_or_else(|| titre_depuis_nom(&nom_f)), &nom_f),
+            statut: texte_meta(&doc.meta, "statut"),
+            mots: compter_mots(&doc.corps),
+            chemin: chemin_s,
+        });
+    }
+    Ok(Chapitre { chemin, titre, livre, scenes })
+}
+
+/// Livres et chapitres (dans l'ordre de lecture) du manuscrit.
+fn lister_manuscrit(racine: &Path) -> Resultat<(Vec<Livre>, Vec<Chapitre>)> {
+    let mut livres = vec![];
     let mut chapitres = vec![];
     for dossier in entrees_triees(&racine.join(DOSSIER_MANUSCRIT))? {
         if !dossier.is_dir() {
             continue;
         }
-        let chemin = relatif(racine, &dossier);
-        let nom = dossier.file_name().unwrap().to_string_lossy().into_owned();
-        let mut titre = titre_depuis_nom(&nom);
-        let fichier_chapitre = dossier.join(FICHIER_CHAPITRE);
-        if fichier_chapitre.exists() {
-            let doc = lire_document(racine, &relatif(racine, &fichier_chapitre))?;
-            if let Some(t) = texte_meta(&doc.meta, "titre") {
-                titre = t;
+        if structure::est_livre(&dossier) {
+            let chemin = relatif(racine, &dossier);
+            livres.push(Livre { chemin: chemin.clone(), titre: titre_de_dossier(racine, &dossier, structure::FICHIER_LIVRE)? });
+            for d in entrees_triees(&dossier)? {
+                if d.is_dir() {
+                    chapitres.push(lire_chapitre(racine, &d, Some(chemin.clone()))?);
+                }
             }
+        } else {
+            chapitres.push(lire_chapitre(racine, &dossier, None)?);
         }
-        let mut scenes = vec![];
-        for f in entrees_triees(&dossier)? {
-            let nom_f = f.file_name().unwrap().to_string_lossy().into_owned();
-            if !f.is_file() || !nom_f.ends_with(".md") || nom_f == FICHIER_CHAPITRE {
-                continue;
-            }
-            let chemin_s = relatif(racine, &f);
-            let doc = lire_document(racine, &chemin_s)?;
-            scenes.push(Scene {
-                titre: avec_marque_conflit(texte_meta(&doc.meta, "titre").unwrap_or_else(|| titre_depuis_nom(&nom_f)), &nom_f),
-                statut: texte_meta(&doc.meta, "statut"),
-                mots: compter_mots(&doc.corps),
-                chemin: chemin_s,
-            });
-        }
-        chapitres.push(Chapitre { chemin, titre, scenes });
     }
-    Ok(chapitres)
+    Ok((livres, chapitres))
 }
 
 fn lire_modeles(dossier: &Path, source: &str, sortie: &mut std::collections::BTreeMap<String, (String, Value)>) -> Resultat<()> {

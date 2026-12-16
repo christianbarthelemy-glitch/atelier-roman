@@ -33,7 +33,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "Atelier Roman");
+  gtk_window_set_title(window, "Graphiarium");
 
   // Icône de la fenêtre : assets/icone.png, livrée avec l'application.
   g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);

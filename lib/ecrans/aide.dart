@@ -57,6 +57,7 @@ class _Guide extends StatelessWidget {
               selectable: true,
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 48),
               onTapLink: (_, href, _) => _ouvrirLien(href),
+              imageBuilder: (uri, _, alt) => _Capture(chemin: uri.path, legende: _sansEntites(alt)),
               styleSheet: MarkdownStyleSheet(
                 a: TextStyle(color: theme.colorScheme.primary, decoration: TextDecoration.underline),
                 code: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
@@ -73,6 +74,52 @@ class _Guide extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Le texte alternatif d'une image arrive avec les entités HTML (&#x27;…).
+String? _sansEntites(String? t) => t
+    ?.replaceAll('&#x27;', "'")
+    .replaceAll('&#39;', "'")
+    .replaceAll('&quot;', '"')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&amp;', '&');
+
+/// Capture d'écran du guide : encadrée et légendée, pour ne pas la confondre
+/// avec l'interface.
+class _Capture extends StatelessWidget {
+  final String chemin;
+  final String? legende;
+  const _Capture({required this.chemin, this.legende});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: theme.colorScheme.outlineVariant),
+              borderRadius: BorderRadius.circular(8),
+              boxShadow: [BoxShadow(color: theme.shadowColor.withValues(alpha: 0.12), blurRadius: 8, offset: const Offset(0, 2))],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(chemin, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            ),
+          ),
+          if (legende != null && legende!.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(legende!, textAlign: TextAlign.center, style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic)),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -98,7 +145,7 @@ class _APropos extends StatelessWidget {
                     child: Image.asset('assets/icone.png', width: 96, height: 96),
                   ),
                   const SizedBox(height: 12),
-                  Text('Atelier Roman', style: theme.textTheme.headlineSmall),
+                  Text('Graphiarium', style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 4),
                   SelectableText('Version $version', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
@@ -133,7 +180,7 @@ class _APropos extends StatelessWidget {
                         ),
                         OutlinedButton.icon(
                           onPressed: () =>
-                              showLicensePage(context: context, applicationName: 'Atelier Roman', applicationVersion: version),
+                              showLicensePage(context: context, applicationName: 'Graphiarium', applicationVersion: version),
                           icon: const Icon(Icons.gavel_outlined, size: 18),
                           label: const Text('Licences des composants'),
                         ),

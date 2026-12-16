@@ -33,6 +33,7 @@ const formatsExport = <String, FormatExport>{
 /// Rassemble le livre entier à partir des fichiers du roman.
 Future<Livre> chargerLivre(ProjetInfo projet, {String auteur = ''}) async {
   final chapitres = <ChapitreLivre>[];
+  String? livrePrecedent;
   for (final (i, chap) in projet.chapitres.indexed) {
     final scenes = <String>[];
     for (final sc in chap.scenes) {
@@ -40,7 +41,12 @@ Future<Livre> chargerLivre(ProjetInfo projet, {String auteur = ''}) async {
         scenes.add((await lireDocument(racine: projet.racine, chemin: sc.chemin)).corps);
       } catch (_) {}
     }
-    chapitres.add(chapitreDepuisScenes(i + 1, chap.titre, scenes));
+    // Premier chapitre d'un livre : le titre du livre (Livre I…) le précède.
+    final partie = chap.livre != null && chap.livre != livrePrecedent
+        ? projet.livres.where((l) => l.chemin == chap.livre).firstOrNull?.titre
+        : null;
+    livrePrecedent = chap.livre;
+    chapitres.add(chapitreDepuisScenes(i + 1, chap.titre, scenes, partie: partie));
   }
   return Livre(titre: projet.titre, auteur: auteur, chapitres: chapitres, racine: projet.racine);
 }

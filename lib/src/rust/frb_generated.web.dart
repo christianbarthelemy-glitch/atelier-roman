@@ -61,6 +61,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChapitreInfo dco_decode_chapitre_info(dynamic raw);
 
   @protected
+  Deplacement dco_decode_deplacement(dynamic raw);
+
+  @protected
   DocumentInfo dco_decode_document_info(dynamic raw);
 
   @protected
@@ -109,6 +112,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<IdeeInfo> dco_decode_list_idee_info(dynamic raw);
 
   @protected
+  List<LivreInfo> dco_decode_list_livre_info(dynamic raw);
+
+  @protected
   List<MessageIa> dco_decode_list_message_ia(dynamic raw);
 
   @protected
@@ -128,6 +134,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TypeFicheInfo> dco_decode_list_type_fiche_info(dynamic raw);
+
+  @protected
+  LivreInfo dco_decode_livre_info(dynamic raw);
 
   @protected
   MessageIa dco_decode_message_ia(dynamic raw);
@@ -205,6 +214,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   ChapitreInfo sse_decode_chapitre_info(SseDeserializer deserializer);
 
   @protected
+  Deplacement sse_decode_deplacement(SseDeserializer deserializer);
+
+  @protected
   DocumentInfo sse_decode_document_info(SseDeserializer deserializer);
 
   @protected
@@ -259,6 +271,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<IdeeInfo> sse_decode_list_idee_info(SseDeserializer deserializer);
 
   @protected
+  List<LivreInfo> sse_decode_list_livre_info(SseDeserializer deserializer);
+
+  @protected
   List<MessageIa> sse_decode_list_message_ia(SseDeserializer deserializer);
 
   @protected
@@ -284,6 +299,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TypeFicheInfo> sse_decode_list_type_fiche_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  LivreInfo sse_decode_livre_info(SseDeserializer deserializer);
 
   @protected
   MessageIa sse_decode_message_ia(SseDeserializer deserializer);
@@ -370,6 +388,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_chapitre_info(ChapitreInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_deplacement(Deplacement self, SseSerializer serializer);
+
+  @protected
   void sse_encode_document_info(DocumentInfo self, SseSerializer serializer);
 
   @protected
@@ -433,6 +454,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_idee_info(List<IdeeInfo> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_livre_info(
+    List<LivreInfo> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_message_ia(
     List<MessageIa> self,
     SseSerializer serializer,
@@ -473,6 +500,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<TypeFicheInfo> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_livre_info(LivreInfo self, SseSerializer serializer);
 
   @protected
   void sse_encode_message_ia(MessageIa self, SseSerializer serializer);

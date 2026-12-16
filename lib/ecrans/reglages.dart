@@ -4,7 +4,9 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
+
 import '../dictee_whisper.dart';
+import 'donnees_appli.dart';
 import '../orthographe.dart';
 import '../reglages.dart';
 import '../src/rust/api/grammaire.dart' show definirTypographie;
@@ -14,6 +16,7 @@ import '../synchro.dart';
 import 'modeles.dart';
 import 'reglages_ia.dart';
 import 'types_relations.dart';
+import 'icone_ia.dart';
 
 const _fonds = <int?>[null, 0xFFF3EDE4, 0xFFE9E3D8, 0xFFDDE6DA, 0xFFDCE3EC, 0xFFEDE0E6, 0xFF2B2724, 0xFF1E2228];
 const _pages = <int?>[null, 0xFFFFFFFF, 0xFFFFFDF7, 0xFFFAF3E3, 0xFFF1F4F0, 0xFFF4F1EA, 0xFF2A2A2A, 0xFF1F1B16];
@@ -45,7 +48,7 @@ class EcranReglages extends StatelessWidget {
               Tab(icon: Icon(Icons.palette_outlined), text: 'Apparence'),
               Tab(icon: Icon(Icons.text_fields), text: 'Écriture'),
               Tab(icon: Icon(Icons.public), text: 'Univers'),
-              Tab(icon: Icon(Icons.auto_awesome_outlined), text: 'Assistant IA'),
+              Tab(icon: IconeIa(), text: 'Assistant IA'),
               Tab(icon: Icon(Icons.save_outlined), text: 'Sauvegarde'),
               Tab(icon: Icon(Icons.badge_outlined), text: 'Modèles de fiches'),
               Tab(icon: Icon(Icons.hub_outlined), text: 'Types de relations'),
@@ -254,6 +257,11 @@ class _EcritureState extends State<_Ecriture> {
         _Curseur('Aperçu', r.interligneApercu, 1, 2, 20,
             (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
       ]),
+      _section(context, 'Découpage du manuscrit',
+          aide: "Pour les nouveaux romans et ceux qui n'en ont pas choisi un autre. Pour un roman en particulier : "
+              "menu ⋮ à droite de « Manuscrit », dans le panneau de gauche du roman.", [
+        _Choix<String>('Découpage par défaut', r.decoupage, decoupages, (v) => r.modifier((r) => r.decoupage = v)),
+      ]),
       _section(context, 'Mise en pages du livre', aide: "Utilisée par l'aperçu (et plus tard par l'export).", [
         _Choix<String>('Alignement du texte imprimé', r.alignementImprime, alignementsImprime,
             (v) => r.modifier((r) => r.alignementImprime = v)),
@@ -403,6 +411,9 @@ class _SauvegardeState extends State<_Sauvegarde> {
           onChanged: r.sauvegardeAuto ? (v) => r.modifier((r) => r.intervalleSauvegarde = v ?? 0) : null,
         ),
       ]),
+      _section(context, "Données de l'application",
+          aide: "Ce que l'application range hors de vos romans. À supprimer par exemple avant de la désinstaller.",
+          [const DonneesAppli()]),
     ]);
   }
 }
@@ -485,7 +496,7 @@ class _SectionNextcloudState extends State<_SectionNextcloud> {
         adresse: _adresse.text.trim(),
         utilisateur: _utilisateur.text.trim(),
         motDePasse: _motDePasse.text,
-        dossier: _dossier.text.trim().isEmpty ? 'Atelier Roman' : _dossier.text.trim(),
+        dossier: _dossier.text.trim().isEmpty ? 'Graphiarium' : _dossier.text.trim(),
       );
 
   Future<void> _enregistrer() async {

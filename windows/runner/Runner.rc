@@ -90,11 +90,11 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.atelierroman" "\0"
-            VALUE "FileDescription", "atelier_roman" "\0"
+            VALUE "FileDescription", "Graphiarium" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "atelier_roman" "\0"
+            VALUE "InternalName", "graphiarium" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.atelierroman. All rights reserved." "\0"
-            VALUE "OriginalFilename", "atelier_roman.exe" "\0"
+            VALUE "OriginalFilename", "graphiarium.exe" "\0"
             VALUE "ProductName", "atelier_roman" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

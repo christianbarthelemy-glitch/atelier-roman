@@ -85,7 +85,7 @@ jobs:
         run: |
           VERSION="$(grep -E '^version:' pubspec.yaml | sed -E 's/version: *([^+]*).*/\1/')"
           outils/paquet-deb.sh "$VERSION"
-          tar -czf "build/atelier-roman-${VERSION}-linux-x64.tar.gz" -C build/linux/x64/release bundle
+          tar -czf "build/graphiarium-${VERSION}-linux-x64.tar.gz" -C build/linux/x64/release bundle
       - uses: actions/upload-artifact@v4
         with:
           name: linux
@@ -118,11 +118,11 @@ jobs:
           flutter build windows --release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path "$env:GITHUB_WORKSPACE\build" | Out-Null
-          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "$env:GITHUB_WORKSPACE\build\atelier-roman-windows-x64.zip"
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath "$env:GITHUB_WORKSPACE\build\graphiarium-windows-x64.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: build/atelier-roman-windows-x64.zip
+          path: build/graphiarium-windows-x64.zip
 
   android:
     needs: [version, tests]
@@ -163,11 +163,11 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           flutter build apk --release --target-platform android-arm64
-          mv build/app/outputs/flutter-apk/app-release.apk build/atelier-roman-android.apk
+          mv build/app/outputs/flutter-apk/app-release.apk build/graphiarium-android.apk
       - uses: actions/upload-artifact@v4
         with:
           name: android
-          path: build/atelier-roman-android.apk
+          path: build/graphiarium-android.apk
 
   publication:
     needs: [version, linux, android]
@@ -184,14 +184,14 @@ jobs:
         with:
           tag_name: ${{ needs.version.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Atelier Roman ${{ needs.version.outputs.tag }}
+          name: Graphiarium ${{ needs.version.outputs.tag }}
           prerelease: true
           files: fichiers/*
           body: |
-            Version de test d'Atelier Roman.
+            Version de test de Graphiarium.
 
-            - **Android** (Pixel, Galaxy Tab…) : `atelier-roman-android.apk`
-            - **Ubuntu, Debian, Mint** : `atelier-roman_…_amd64.deb`
-            - **Autres Linux** : `atelier-roman-…-linux-x64.tar.gz`
+            - **Android** (Pixel, Galaxy Tab…) : `graphiarium-android.apk`
+            - **Ubuntu, Debian, Mint** : `graphiarium_…_amd64.deb`
+            - **Autres Linux** : `graphiarium-…-linux-x64.tar.gz`
 
             Le guide d'installation pas à pas est dans le README du dépôt.
