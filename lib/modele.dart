@@ -7,8 +7,11 @@
 //       "nom":  { "type": "string", "title": "Nom", "description": "Nom complet" },
 //       "role": { "type": "string", "title": "Rôle", "enum": ["Protagoniste", "Secondaire"] }
 //     },
-//     "x-ordre": ["nom", "role"]
+//     "x-ordre": ["nom", "role"],
+//     "x-onglets": ["Identité", "Histoire"]       (facultatif)
 //   }
+// Avec des onglets, chaque champ indique le sien : "x-onglet": "Histoire"
+// (sans indication, il va dans le premier onglet).
 import 'dart:convert';
 
 /// Les sortes de champs qu'on peut mettre dans une fiche.
@@ -34,6 +37,7 @@ class Champ {
     this.sorte = SorteChamp.texte,
     List<String>? choix,
     this.typeFicheLiee,
+    this.onglet,
     this.nouveau = false,
   }) : choix = choix ?? [];
 
@@ -58,6 +62,7 @@ class Champ {
       sorte: sorte,
       choix: choix,
       typeFicheLiee: json['x-type-fiche'] as String?,
+      onglet: json['x-onglet'] as String?,
     );
   }
 
@@ -74,6 +79,9 @@ class Champ {
   SorteChamp sorte;
   List<String> choix;
   String? typeFicheLiee;
+
+  /// Onglet de la fiche où le champ s'affiche (null : le premier).
+  String? onglet;
 
   bool get estImage => sorte == SorteChamp.image;
   bool get estTexteLong => sorte == SorteChamp.texteLong;
@@ -97,6 +105,7 @@ class Champ {
         if (sorte == SorteChamp.fiche) 'format': 'fiche',
         if (sorte == SorteChamp.fiche && typeFicheLiee != null) 'x-type-fiche': typeFicheLiee,
         if (sorte == SorteChamp.choix) 'enum': choix,
+        if (onglet != null && onglet!.isNotEmpty) 'x-onglet': onglet,
       };
 
   Champ copie() => Champ(
@@ -106,18 +115,26 @@ class Champ {
         sorte: sorte,
         choix: [...choix],
         typeFicheLiee: typeFicheLiee,
+        onglet: onglet,
       );
 }
 
 class Modele {
-  Modele({required this.titre, required this.titreSingulier, this.description = '', List<Champ>? champs})
-      : champs = champs ?? [];
+  Modele({
+    required this.titre,
+    required this.titreSingulier,
+    this.description = '',
+    List<Champ>? champs,
+    List<String>? onglets,
+  })  : champs = champs ?? [],
+        onglets = onglets ?? [];
 
   factory Modele.depuisCarte(Map<String, dynamic> json) => Modele(
         titre: (json['title'] as String?) ?? '',
         titreSingulier: (json['titleSingular'] as String?) ?? (json['title'] as String?) ?? '',
         description: (json['description'] as String?) ?? '',
         champs: _champs(json),
+        onglets: ((json['x-onglets'] as List?) ?? const []).map((e) => '$e').where((e) => e.trim().isNotEmpty).toList(),
       );
 
   factory Modele.depuisJson(String json) => Modele.depuisCarte(jsonDecode(json) as Map<String, dynamic>);
@@ -129,6 +146,33 @@ class Modele {
   String titreSingulier;
   String description;
   final List<Champ> champs;
+
+  /// Onglets de la fiche, dans l'ordre (vide : pas d'onglets, tous les champs à la suite).
+  final List<String> onglets;
+
+  /// Onglet effectif d'un champ : le sien s'il existe, sinon le premier.
+  String? ongletDe(Champ c) => onglets.isEmpty ? null : (onglets.contains(c.onglet) ? c.onglet : onglets.first);
+
+  /// Champs d'un onglet, dans l'ordre du modèle.
+  List<Champ> champsDe(String onglet) => [for (final c in champs) if (ongletDe(c) == onglet) c];
+
+  /// Renomme un onglet et y range ses champs.
+  void renommerOnglet(String ancien, String nouveau) {
+    final i = onglets.indexOf(ancien);
+    if (i < 0 || nouveau.trim().isEmpty || onglets.contains(nouveau)) return;
+    onglets[i] = nouveau;
+    for (final c in champs.where((c) => c.onglet == ancien)) {
+      c.onglet = nouveau;
+    }
+  }
+
+  /// Supprime un onglet ; ses champs passent dans le premier onglet restant.
+  void supprimerOnglet(String nom) {
+    onglets.remove(nom);
+    for (final c in champs.where((c) => c.onglet == nom)) {
+      c.onglet = onglets.firstOrNull;
+    }
+  }
 
   static List<Champ> _champs(Map<String, dynamic> json) {
     final proprietes = (json['properties'] as Map?)?.cast<String, dynamic>() ?? {};
@@ -147,6 +191,7 @@ class Modele {
         'type': 'object',
         'properties': {for (final c in champs) c.cle: c.versJson()},
         'x-ordre': [for (final c in champs) c.cle],
+        if (onglets.isNotEmpty) 'x-onglets': onglets,
       };
 
   Modele copie() => Modele(
@@ -154,6 +199,7 @@ class Modele {
         titreSingulier: titreSingulier,
         description: description,
         champs: [for (final c in champs) c.copie()],
+        onglets: [...onglets],
       );
 
   /// Clé libre (aucun autre champ que [sauf] ne l'utilise) à partir de [base].

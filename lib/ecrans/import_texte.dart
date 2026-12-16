@@ -133,7 +133,7 @@ class _LectureImagesState extends State<_LectureImages> {
         ]),
       ),
       actions: [
-        if (_erreur != null && AssistantIa.instance.choisi == null)
+        if (_erreur != null && (AssistantIa.instance.enLigne || AssistantIa.instance.choisi == null))
           TextButton(
             onPressed: () {
               Navigator.of(context).pop();

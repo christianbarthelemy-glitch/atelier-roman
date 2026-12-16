@@ -73,7 +73,7 @@ class _DialogueIaState extends State<DialogueIa> {
       _resultat.text = '';
       _erreur = null;
       _enCours = true;
-      _chargement = AssistantIa.instance.modele == null;
+      _chargement = !AssistantIa.instance.enLigne && AssistantIa.instance.modele == null;
     });
     try {
       final messages = await widget.consigne();
@@ -127,7 +127,7 @@ class _DialogueIaState extends State<DialogueIa> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pret = !_enCours && _resultat.text.trim().isNotEmpty;
-    final aucunModele = _erreur != null && AssistantIa.instance.choisi == null;
+    final aucunModele = _erreur != null && (AssistantIa.instance.enLigne || AssistantIa.instance.choisi == null);
     return AlertDialog(
       title: Row(children: [
         Icon(Icons.auto_awesome_outlined, color: theme.colorScheme.primary),

@@ -12,6 +12,7 @@ import '../ia/assistant.dart';
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 import 'reglages.dart';
+import 'reglages_ia.dart' show SuiviTelechargementsIa;
 
 class _Chapitre {
   _Chapitre(this.info, this.numero);
@@ -236,25 +237,28 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
         ),
       ]),
       Text(
-        "Résumés, moments clés et relecture de cohérence, calculés sur cet appareil. "
+        "Résumés, moments clés et relecture de cohérence, calculés ${AssistantIa.instance.enLigne ? 'par ${AssistantIa.instance.nomModele} (en ligne)' : 'sur cet appareil'}. "
         "La relecture compare chaque chapitre à sa description et à ses objectifs (au-dessus du texte dans l'éditeur).",
         style: theme.textTheme.bodySmall,
       ),
+      const SuiviTelechargementsIa(marge: EdgeInsets.only(top: 12)),
       const SizedBox(height: 12),
       if (!_pret)
         Card(
           color: theme.colorScheme.secondaryContainer,
           child: ListTile(
             leading: const Icon(Icons.download_outlined),
-            title: const Text("Aucun modèle d'IA installé"),
-            subtitle: const Text("Téléchargez un modèle dans Réglages → Assistant IA (une seule fois ; ensuite tout fonctionne sans Internet)."),
+            title: Text(AssistantIa.instance.enLigne ? "Service d'IA en ligne à configurer" : "Aucun modèle d'IA installé"),
+            subtitle: Text(AssistantIa.instance.enLigne
+                ? "Indiquez la clé d'accès et le modèle dans Réglages → Assistant IA."
+                : "Téléchargez un modèle dans Réglages → Assistant IA (une seule fois ; ensuite tout fonctionne sans Internet)."),
             trailing: FilledButton(
               onPressed: () async {
                 await EcranReglages.ouvrir(context, projet: widget.projet, onglet: OngletReglages.assistant);
                 final p = await AssistantIa.instance.pret();
                 if (mounted) setState(() => _pret = p);
               },
-              child: const Text('Installer'),
+              child: Text(AssistantIa.instance.enLigne ? 'Configurer' : 'Installer'),
             ),
           ),
         ),

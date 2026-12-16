@@ -1,9 +1,13 @@
 // Réglages → Assistant IA : modèle (conseillé, Hugging Face ou fichier),
 // mémoire de lecture, et paramètres de génération et d'analyse.
+import 'dart:io';
+
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../ia/assistant.dart';
+import '../ia/en_ligne.dart';
 import '../ia/modeles.dart';
 import '../ia/telechargement_ia.dart';
 import '../reglages.dart';
@@ -25,16 +29,22 @@ class _ReglagesIaState extends State<ReglagesIa> {
   void initState() {
     super.initState();
     TelechargementsIa.instance.addListener(_actualiser);
+    Reglages.instance.addListener(_redessiner);
     _charger();
   }
 
   @override
   void dispose() {
     TelechargementsIa.instance.removeListener(_actualiser);
+    Reglages.instance.removeListener(_redessiner);
     super.dispose();
   }
 
   void _actualiser() => _chargerInstalles();
+
+  void _redessiner() {
+    if (mounted) setState(() {});
+  }
 
   Future<void> _charger() async {
     _materiel = await infosMateriel();
@@ -101,78 +111,94 @@ class _ReglagesIaState extends State<ReglagesIa> {
           const SizedBox(height: 4),
           Text(
             "Reformuler, corriger, développer, résumer les chapitres, vérifier la cohérence, lire un manuscrit photographié. "
-            "Le modèle tourne sur cet appareil : votre texte n'est jamais envoyé sur Internet. "
-            'Seul le téléchargement du modèle (une fois) demande une connexion.',
+            "Sur cet appareil, votre texte n'est jamais envoyé sur Internet : seul le téléchargement du modèle (une fois) "
+            "demande une connexion. En ligne, un service d'IA (Mistral, Claude, ChatGPT, Gemini…) fait le travail : "
+            "plus rapide et souvent meilleur, mais le texte traité lui est envoyé.",
             style: theme.textTheme.bodySmall,
           ),
-          if (_materiel != null) ...[
-            const SizedBox(height: 12),
-            Row(children: [
-              Icon(Icons.memory, size: 18, color: theme.colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Cet appareil : ${enGo(_materiel!.ramTotale.toInt())} de mémoire '
-                  '(${enGo(_materiel!.ramDisponible.toInt())} libres en ce moment), ${_materiel!.coeurs} cœurs.',
-                  style: theme.textTheme.bodySmall,
+          const SizedBox(height: 12),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'local', icon: Icon(Icons.computer), label: Text('Sur cet appareil')),
+              ButtonSegment(value: 'en_ligne', icon: Icon(Icons.cloud_outlined), label: Text('En ligne')),
+            ],
+            selected: {r.iaEnLigne ? 'en_ligne' : 'local'},
+            onSelectionChanged: (v) => r.modifier((r) => r.iaSource = v.first),
+          ),
+          if (r.iaEnLigne) const ReglagesEnLigne(),
+          if (!r.iaEnLigne) ...[
+            if (_materiel != null) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                Icon(Icons.memory, size: 18, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Cet appareil : ${enGo(_materiel!.ramTotale.toInt())} de mémoire '
+                    '(${enGo(_materiel!.ramDisponible.toInt())} libres en ce moment), ${_materiel!.coeurs} cœurs.',
+                    style: theme.textTheme.bodySmall,
+                  ),
                 ),
+              ]),
+            ],
+            const SuiviTelechargementsIa(),
+            const SizedBox(height: 20),
+            Text('Modèles conseillés', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            for (final m in modelesConseilles)
+              _CarteModele(
+                modele: m,
+                verdict: _verdict(m),
+                installe: _installes.any((i) => i.cle == m.cle),
+                actif: choisi?.cle == m.cle,
+                telechargement: dl.de(m),
+              ),
+            if (autresInstalles.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text('Autres modèles installés', style: theme.textTheme.titleSmall),
+              const SizedBox(height: 8),
+              for (final m in autresInstalles)
+                _CarteModele(modele: m, verdict: _verdict(m), installe: true, actif: choisi?.cle == m.cle, telechargement: dl.de(m)),
+            ],
+            for (final t in dl.enCours.values.where((t) => !modelesConseilles.any((c) => c.cle == t.modele.cle) && !_installes.any((i) => i.cle == t.modele.cle)))
+              _CarteModele(modele: t.modele, verdict: _verdict(t.modele), installe: false, actif: false, telechargement: t),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.search),
+                label: const Text('Chercher sur Hugging Face'),
+                onPressed: _materiel == null
+                    ? null
+                    : () => showDialog(context: context, builder: (_) => _RechercheHf(materiel: _materiel!, architectures: _architectures)),
+              ),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.file_open_outlined),
+                label: const Text('Importer un modèle (.gguf)'),
+                onPressed: _importer,
               ),
             ]),
-          ],
-          const SizedBox(height: 20),
-          Text('Modèles conseillés', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          for (final m in modelesConseilles)
-            _CarteModele(
-              modele: m,
-              verdict: _verdict(m),
-              installe: _installes.any((i) => i.cle == m.cle),
-              actif: choisi?.cle == m.cle,
-              telechargement: dl.de(m),
+            const SizedBox(height: 24),
+            _EspaceDisque(cle: _installes.length + dl.enCours.length),
+            const SizedBox(height: 24),
+            Text('Mémoire de lecture', style: theme.textTheme.titleSmall),
+            Text(
+              "La quantité de texte que l'IA peut lire d'un coup (un chapitre entier pour les résumés et la cohérence). "
+              'Plus elle est grande, plus il faut de mémoire. Les chapitres trop longs sont lus en plusieurs fois.',
+              style: theme.textTheme.bodySmall,
             ),
-          if (autresInstalles.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text('Autres modèles installés', style: theme.textTheme.titleSmall),
             const SizedBox(height: 8),
-            for (final m in autresInstalles)
-              _CarteModele(modele: m, verdict: _verdict(m), installe: true, actif: choisi?.cle == m.cle, telechargement: dl.de(m)),
-          ],
-          for (final t in dl.enCours.values.where((t) => !modelesConseilles.any((c) => c.cle == t.modele.cle) && !_installes.any((i) => i.cle == t.modele.cle)))
-            _CarteModele(modele: t.modele, verdict: _verdict(t.modele), installe: false, actif: false, telechargement: t),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: [
-            OutlinedButton.icon(
-              icon: const Icon(Icons.search),
-              label: const Text('Chercher sur Hugging Face'),
-              onPressed: _materiel == null
-                  ? null
-                  : () => showDialog(context: context, builder: (_) => _RechercheHf(materiel: _materiel!, architectures: _architectures)),
+            DropdownButtonFormField<int>(
+              initialValue: contextesIa.containsKey(r.iaContexte) ? r.iaContexte : 4096,
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+              items: [for (final e in contextesIa.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+              onChanged: (v) {
+                if (v != null) r.modifier((r) => r.iaContexte = v);
+              },
             ),
-            OutlinedButton.icon(
-              icon: const Icon(Icons.file_open_outlined),
-              label: const Text('Importer un modèle (.gguf)'),
-              onPressed: _importer,
-            ),
-          ]),
-          const SizedBox(height: 24),
-          Text('Mémoire de lecture', style: theme.textTheme.titleSmall),
-          Text(
-            "La quantité de texte que l'IA peut lire d'un coup (un chapitre entier pour les résumés et la cohérence). "
-            'Plus elle est grande, plus il faut de mémoire. Les chapitres trop longs sont lus en plusieurs fois.',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<int>(
-            initialValue: contextesIa.containsKey(r.iaContexte) ? r.iaContexte : 4096,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
-            items: [for (final e in contextesIa.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-            onChanged: (v) {
-              if (v != null) r.modifier((r) => r.iaContexte = v);
-            },
-          ),
-          if (choisi != null && _verdict(choisi) != null) ...[
-            const SizedBox(height: 6),
-            _LigneVerdict(_verdict(choisi)!),
+            if (choisi != null && _verdict(choisi) != null) ...[
+              const SizedBox(height: 6),
+              _LigneVerdict(_verdict(choisi)!),
+            ],
           ],
           const SizedBox(height: 24),
           Text('Reformuler et développer', style: theme.textTheme.titleSmall),
@@ -301,12 +327,9 @@ class _CarteModele extends StatelessWidget {
           if (verdict != null) ...[const SizedBox(height: 4), _LigneVerdict(verdict!)],
           if (enCours) ...[
             const SizedBox(height: 8),
-            LinearProgressIndicator(value: t.fraction),
-            const SizedBox(height: 2),
-            Text(
-              t.total > 0 ? '${enGo(t.recus)} sur ${enGo(t.total)}' : 'Téléchargement…',
-              style: theme.textTheme.bodySmall,
-            ),
+            LinearProgressIndicator(value: t.fraction, minHeight: 6, borderRadius: BorderRadius.circular(3)),
+            const SizedBox(height: 4),
+            Text(t.recus > 0 ? t.resume : 'Connexion à Hugging Face…', style: theme.textTheme.bodySmall),
           ],
           if (t?.erreur != null)
             Text('Échec : ${t!.erreur}. Relancez pour reprendre où le téléchargement s\'est arrêté.',
@@ -486,7 +509,12 @@ class _RechercheHfState extends State<_RechercheHf> {
                                 ? null
                                 : () {
                                     TelechargementsIa.instance.installer(f);
+                                    final messager = ScaffoldMessenger.of(context);
                                     Navigator.of(context).pop();
+                                    messager.showSnackBar(SnackBar(
+                                      content: Text('Téléchargement de ${f.fichier.split('/').last} lancé : '
+                                          "suivez-le en haut de l'onglet Assistant IA."),
+                                    ));
                                   },
                             child: const Text('Télécharger'),
                           ),
@@ -498,5 +526,405 @@ class _RechercheHfState extends State<_RechercheHf> {
       ),
       actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Fermer'))],
     );
+  }
+}
+
+/// Bandeau des téléchargements de modèles en cours, visible partout où on le place.
+class SuiviTelechargementsIa extends StatelessWidget {
+  const SuiviTelechargementsIa({super.key, this.marge = const EdgeInsets.only(top: 16)});
+  final EdgeInsets marge;
+
+  @override
+  Widget build(BuildContext context) {
+    final dl = TelechargementsIa.instance;
+    return ListenableBuilder(
+      listenable: dl,
+      builder: (context, _) {
+        final liste = dl.enCours.values.where((t) => !t.fini).toList();
+        if (liste.isEmpty) return const SizedBox.shrink();
+        final theme = Theme.of(context);
+        return Padding(
+          padding: marge,
+          child: Card(
+            elevation: 0,
+            color: theme.colorScheme.secondaryContainer,
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final t in liste) ...[
+                  Row(children: [
+                    Icon(Icons.downloading, size: 18, color: theme.colorScheme.onSecondaryContainer),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('Téléchargement : ${t.modele.titre}', style: theme.textTheme.titleSmall)),
+                    TextButton(onPressed: dl.annuler, child: const Text('Interrompre')),
+                  ]),
+                  LinearProgressIndicator(value: t.fraction, minHeight: 6, borderRadius: BorderRadius.circular(3)),
+                  const SizedBox(height: 4),
+                  Text(t.recus > 0 ? t.resume : 'Connexion à Hugging Face…', style: theme.textTheme.bodySmall),
+                ],
+                const SizedBox(height: 4),
+                Text(
+                  "Vous pouvez continuer à écrire pendant ce temps. Si le téléchargement s'arrête, "
+                  'il reprendra où il en était.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Fichiers présents dans le dossier des modèles : taille et suppression.
+class _EspaceDisque extends StatefulWidget {
+  const _EspaceDisque({required this.cle});
+
+  /// Change quand un modèle est installé ou supprimé : la liste est relue.
+  final int cle;
+
+  @override
+  State<_EspaceDisque> createState() => _EspaceDisqueState();
+}
+
+class _EspaceDisqueState extends State<_EspaceDisque> {
+  List<FichierSurDisque> _fichiers = const [];
+  String _dossier = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _lire();
+  }
+
+  @override
+  void didUpdateWidget(_EspaceDisque ancien) {
+    super.didUpdateWidget(ancien);
+    if (ancien.cle != widget.cle) _lire();
+  }
+
+  Future<void> _lire() async {
+    final d = await dossierModelesIa();
+    final f = await TelechargementsIa.instance.fichiersSurDisque();
+    if (mounted) {
+      setState(() {
+        _dossier = d;
+        _fichiers = f;
+      });
+    }
+  }
+
+  Future<void> _supprimer(FichierSurDisque f) async {
+    final dl = TelechargementsIa.instance;
+    if (dl.enCours.values.any((t) => !t.fini && t.modele.dossier(_dossier) == File(f.chemin).parent.path)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Interrompez d\'abord le téléchargement en cours de ce modèle.')));
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Supprimer ce fichier ?'),
+        content: Text([
+          '${f.nom} (${enOctets(f.taille)}) sera supprimé de cet appareil.',
+          if (f.modele != null) 'Le modèle « ${f.modele!.titre} » sera retiré de la liste ; vous pourrez le télécharger de nouveau.',
+        ].join('\n\n')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (f.modele != null && AssistantIa.instance.choisi?.cle == f.modele!.cle) AssistantIa.instance.liberer();
+    await dl.supprimerFichier(f);
+    await _lire();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final total = _fichiers.fold<int>(0, (s, f) => s + f.taille);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Expanded(child: Text('Modèles sur le disque', style: theme.textTheme.titleSmall)),
+        if (!Platform.isAndroid && !Platform.isIOS && _dossier.isNotEmpty)
+          TextButton.icon(
+            icon: const Icon(Icons.folder_open_outlined, size: 18),
+            label: const Text('Ouvrir le dossier'),
+            onPressed: () => launchUrl(Uri.directory(_dossier)),
+          ),
+      ]),
+      Text(
+        _fichiers.isEmpty
+            ? 'Aucun fichier de modèle sur cet appareil.'
+            : '${enOctets(total)} occupés dans $_dossier. Les téléchargements interrompus y restent pour pouvoir reprendre.',
+        style: theme.textTheme.bodySmall,
+      ),
+      for (final f in _fichiers)
+        ListTile(
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(f.partiel ? Icons.hourglass_bottom : Icons.memory_outlined),
+          title: Text(f.nom),
+          subtitle: Text([
+            enOctets(f.taille),
+            if (f.dossier.isNotEmpty) f.dossier,
+            if (f.partiel) 'téléchargement interrompu',
+            if (!f.partiel && f.modele == null) 'pas dans la liste des modèles',
+          ].join(' · ')),
+          trailing: IconButton(
+            tooltip: 'Supprimer du disque',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => _supprimer(f),
+          ),
+        ),
+    ]);
+  }
+}
+
+/// Réglages du service d'IA en ligne : fournisseur, clé d'accès, modèle.
+class ReglagesEnLigne extends StatefulWidget {
+  const ReglagesEnLigne({super.key});
+
+  @override
+  State<ReglagesEnLigne> createState() => _ReglagesEnLigneState();
+}
+
+class _ReglagesEnLigneState extends State<ReglagesEnLigne> {
+  final _cle = TextEditingController();
+  final _url = TextEditingController();
+  final _modele = TextEditingController();
+  bool _voirCle = false;
+  bool _attente = false;
+  String? _resultat;
+  bool _succes = false;
+  List<String>? _modeles;
+
+  IaEnLigne get _ia => IaEnLigne.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _remplir();
+  }
+
+  @override
+  void dispose() {
+    _cle.dispose();
+    _url.dispose();
+    _modele.dispose();
+    super.dispose();
+  }
+
+  Future<void> _remplir() async {
+    final k = await _ia.cle();
+    if (!mounted) return;
+    setState(() {
+      _cle.text = k;
+      _url.text = _ia.url;
+      _modele.text = _ia.modele;
+      _modeles = null;
+      _resultat = null;
+    });
+  }
+
+  Future<void> _changerFournisseur(String id) async {
+    await Reglages.instance.modifier((r) => r.iaFournisseur = id);
+    await _remplir();
+  }
+
+  Future<void> _enregistrerModele(String m) =>
+      Reglages.instance.modifier((r) => r.iaModelesEnLigne = {...r.iaModelesEnLigne, _ia.fournisseur.id: m.trim()});
+
+  Future<void> _lister() async {
+    setState(() {
+      _attente = true;
+      _resultat = null;
+    });
+    try {
+      final l = await _ia.listerModeles();
+      if (mounted) setState(() => _modeles = l);
+      if (l.isEmpty && mounted) setState(() => _resultat = 'Le service ne propose aucun modèle.');
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _resultat = '$e';
+          _succes = false;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _attente = false);
+    }
+  }
+
+  Future<void> _tester() async {
+    setState(() {
+      _attente = true;
+      _resultat = null;
+    });
+    try {
+      final sb = StringBuffer();
+      await for (final t in _ia.generer(
+        const [MessageIa(role: 'user', contenu: 'Réponds seulement « Bonjour, je suis prêt. » en français.')],
+        maxJetons: 200,
+        temperature: 0,
+      )) {
+        sb.write(t);
+      }
+      if (mounted) {
+        setState(() {
+          _succes = true;
+          _resultat = 'Réponse du modèle : ${sb.toString().trim()}';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _succes = false;
+          _resultat = '$e';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _attente = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = Reglages.instance;
+    final f = _ia.fournisseur;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 12),
+      Card(
+        elevation: 0,
+        color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.6),
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Icon(Icons.privacy_tip_outlined, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "En ligne, le passage ou le chapitre traité est envoyé à ${f.nom}. Lisez ses conditions d'utilisation "
+                '(certains services peuvent conserver les textes). Le service est payant à l\'usage chez la plupart des éditeurs : '
+                "la clé d'accès se crée sur leur site.",
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 16),
+      DropdownButtonFormField<String>(
+        key: ValueKey('f${f.id}'),
+        initialValue: f.id,
+        decoration: const InputDecoration(labelText: 'Service', border: OutlineInputBorder()),
+        items: [for (final x in fournisseursIa) DropdownMenuItem(value: x.id, child: Text(x.nom))],
+        onChanged: (v) {
+          if (v != null) _changerFournisseur(v);
+        },
+      ),
+      const SizedBox(height: 4),
+      Text(f.description, style: theme.textTheme.bodySmall),
+      if (f.personnalise || f.id == 'ollama') ...[
+        const SizedBox(height: 12),
+        TextField(
+          controller: _url,
+          decoration: const InputDecoration(
+            labelText: 'Adresse du service',
+            hintText: 'http://192.168.1.20:11434/v1',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (v) => r.modifier((r) => r.iaUrlEnLigne = {...r.iaUrlEnLigne, f.id: v.trim()}),
+        ),
+      ],
+      const SizedBox(height: 12),
+      TextField(
+        controller: _cle,
+        obscureText: !_voirCle,
+        autocorrect: false,
+        enableSuggestions: false,
+        decoration: InputDecoration(
+          labelText: f.cleNecessaire ? "Clé d'accès (API)" : "Clé d'accès (facultative)",
+          border: const OutlineInputBorder(),
+          helperText: "Rangée sur cet appareil seulement, jamais avec les romans.",
+          suffixIcon: IconButton(
+            tooltip: _voirCle ? 'Masquer' : 'Afficher',
+            icon: Icon(_voirCle ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            onPressed: () => setState(() => _voirCle = !_voirCle),
+          ),
+        ),
+        onChanged: (v) => _ia.enregistrerCle(f.id, v),
+      ),
+      if (f.pageCles != null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            icon: const Icon(Icons.open_in_new, size: 16),
+            label: const Text('Créer une clé sur le site du service'),
+            onPressed: () => launchUrl(Uri.parse(f.pageCles!)),
+          ),
+        ),
+      const SizedBox(height: 8),
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: _modeles == null || _modeles!.isEmpty
+              ? TextField(
+                  controller: _modele,
+                  autocorrect: false,
+                  decoration: const InputDecoration(labelText: 'Modèle', border: OutlineInputBorder()),
+                  onChanged: _enregistrerModele,
+                )
+              : DropdownButtonFormField<String>(
+                  initialValue: _modeles!.contains(_modele.text) ? _modele.text : null,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Modèle', border: OutlineInputBorder()),
+                  items: [for (final m in _modeles!) DropdownMenuItem(value: m, child: Text(m, overflow: TextOverflow.ellipsis))],
+                  onChanged: (m) {
+                    if (m == null) return;
+                    _modele.text = m;
+                    _enregistrerModele(m);
+                    setState(() {});
+                  },
+                ),
+        ),
+        const SizedBox(width: 8),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: OutlinedButton(onPressed: _attente ? null : _lister, child: const Text('Choisir dans la liste')),
+        ),
+      ]),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<int>(
+        initialValue: contextesEnLigne.containsKey(r.iaContexteEnLigne) ? r.iaContexteEnLigne : 32000,
+        decoration: const InputDecoration(labelText: 'Mémoire de lecture', border: OutlineInputBorder()),
+        items: [for (final e in contextesEnLigne.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+        onChanged: (v) {
+          if (v != null) r.modifier((r) => r.iaContexteEnLigne = v);
+        },
+      ),
+      const SizedBox(height: 4),
+      Text('Les chapitres plus longs sont lus en plusieurs fois. Plus de mémoire coûte plus cher par requête.',
+          style: theme.textTheme.bodySmall),
+      const SizedBox(height: 12),
+      Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        FilledButton.tonalIcon(
+          icon: const Icon(Icons.play_arrow),
+          label: const Text('Tester'),
+          onPressed: _attente ? null : _tester,
+        ),
+        if (_attente) const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+      ]),
+      if (_resultat != null) ...[
+        const SizedBox(height: 8),
+        Text(_resultat!,
+            style: theme.textTheme.bodySmall?.copyWith(color: _succes ? Colors.green.shade700 : theme.colorScheme.error)),
+      ],
+    ]);
   }
 }

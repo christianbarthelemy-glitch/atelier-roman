@@ -137,11 +137,27 @@ class Reglages extends ChangeNotifier {
   /// Nombre de moments clés par chapitre.
   int iaMomentsCles = 3;
 
+  /// Où tourne l'assistant : « local » (sur l'appareil) ou « en_ligne ».
+  String iaSource = 'local';
+
+  /// Service en ligne choisi (voir lib/ia/en_ligne.dart).
+  String iaFournisseur = 'mistral';
+
+  /// Par service : adresse remplaçant celle par défaut, et modèle choisi.
+  Map<String, String> iaUrlEnLigne = {};
+  Map<String, String> iaModelesEnLigne = {};
+  int iaContexteEnLigne = 32000;
+
+  bool get iaEnLigne => iaSource == 'en_ligne';
+
   /// Agrandissement de l'interface (menus, boutons) : 1 = normal.
   double tailleInterface = 1;
 
   /// Dossier des romans choisi par l'utilisateur (null = dossier par défaut).
   String? dossierRomans;
+
+  /// Romans rangés hors du dossier des romans (ouverts ou déplacés ailleurs).
+  List<String> romansAilleurs = [];
 
   bool sauvegardeAuto = true;
   int intervalleSauvegarde = 0;
@@ -167,10 +183,6 @@ class Reglages extends ChangeNotifier {
   bool carteType = true;
   bool carteImage = true;
   bool carteRole = true;
-  bool carteAge = true;
-
-  /// Sur les cartes, la date de naissance à la place de l'âge.
-  bool carteNaissance = false;
   bool carteRelations = true;
   bool carteScenes = true;
 
@@ -198,6 +210,7 @@ class Reglages extends ChangeNotifier {
       interligne = (j['interligne'] as num?)?.toDouble() ?? interligne;
       tailleInterface = (j['tailleInterface'] as num?)?.toDouble() ?? tailleInterface;
       dossierRomans = j['dossierRomans'] as String?;
+      romansAilleurs = ((j['romansAilleurs'] as List?) ?? const []).map((e) => '$e').toList();
       sauvegardeAuto = (j['sauvegardeAuto'] as bool?) ?? sauvegardeAuto;
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
@@ -224,12 +237,15 @@ class Reglages extends ChangeNotifier {
       iaImiterStyle = (j['iaImiterStyle'] as bool?) ?? iaImiterStyle;
       iaResumeMots = (j['iaResumeMots'] as int?) ?? iaResumeMots;
       iaMomentsCles = (j['iaMomentsCles'] as int?) ?? iaMomentsCles;
+      iaSource = (j['iaSource'] as String?) ?? iaSource;
+      iaFournisseur = (j['iaFournisseur'] as String?) ?? iaFournisseur;
+      iaUrlEnLigne = ((j['iaUrlEnLigne'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', '$v'));
+      iaModelesEnLigne = ((j['iaModelesEnLigne'] as Map?) ?? const {}).map((k, v) => MapEntry('$k', '$v'));
+      iaContexteEnLigne = (j['iaContexteEnLigne'] as int?) ?? iaContexteEnLigne;
       carteNom = (j['carteNom'] as bool?) ?? carteNom;
       carteType = (j['carteType'] as bool?) ?? carteType;
       carteImage = (j['carteImage'] as bool?) ?? carteImage;
       carteRole = (j['carteRole'] as bool?) ?? carteRole;
-      carteAge = (j['carteAge'] as bool?) ?? carteAge;
-      carteNaissance = (j['carteNaissance'] as bool?) ?? carteNaissance;
       carteRelations = (j['carteRelations'] as bool?) ?? carteRelations;
       carteScenes = (j['carteScenes'] as bool?) ?? carteScenes;
       tailleCartes = (j['tailleCartes'] as num?)?.toDouble() ?? tailleCartes;
@@ -248,6 +264,7 @@ class Reglages extends ChangeNotifier {
         'interligne': interligne,
         'tailleInterface': tailleInterface,
         'dossierRomans': dossierRomans,
+        'romansAilleurs': romansAilleurs,
         'sauvegardeAuto': sauvegardeAuto,
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,
@@ -275,12 +292,15 @@ class Reglages extends ChangeNotifier {
         'iaImiterStyle': iaImiterStyle,
         'iaResumeMots': iaResumeMots,
         'iaMomentsCles': iaMomentsCles,
+        'iaSource': iaSource,
+        'iaFournisseur': iaFournisseur,
+        'iaUrlEnLigne': iaUrlEnLigne,
+        'iaModelesEnLigne': iaModelesEnLigne,
+        'iaContexteEnLigne': iaContexteEnLigne,
         'carteNom': carteNom,
         'carteType': carteType,
         'carteImage': carteImage,
         'carteRole': carteRole,
-        'carteAge': carteAge,
-        'carteNaissance': carteNaissance,
         'carteRelations': carteRelations,
         'carteScenes': carteScenes,
         'tailleCartes': tailleCartes,

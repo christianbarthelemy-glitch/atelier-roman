@@ -7,7 +7,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../src/rust/api/ia.dart';
 
-const _hf = 'https://huggingface.co';
+/// ATELIER_HF_URL permet d'utiliser une copie de Hugging Face (essais).
+final _hf = Platform.environment['ATELIER_HF_URL'] ?? 'https://huggingface.co';
 
 /// Un fichier de modèle (GGUF) téléchargeable.
 class FichierModele {

@@ -34,6 +34,9 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
   bool _modifie = false;
   String? _erreur;
   Timer? _minuterie;
+
+  /// Onglet affiché, quand le modèle en définit.
+  int _onglet = 0;
   List<RelationInfo> _toutesRelations = [];
   List<TypeRelation> _types = typesRelationsParDefaut();
 
@@ -345,7 +348,23 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
               child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 8, 8), child: _sectionRelations(theme)),
             ),
             const SizedBox(height: 20),
-            if (modele != null)
+            if (modele != null && modele.onglets.isNotEmpty) ...[
+              DefaultTabController(
+                length: modele.onglets.length,
+                initialIndex: _onglet.clamp(0, modele.onglets.length - 1),
+                child: TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  onTap: (i) => setState(() => _onglet = i),
+                  tabs: [for (final o in modele.onglets) Tab(text: o)],
+                ),
+              ),
+              const SizedBox(height: 20),
+              for (final champ in modele.champsDe(modele.onglets[_onglet.clamp(0, modele.onglets.length - 1)])) ...[
+                _champ(champ),
+                const SizedBox(height: 16),
+              ],
+            ] else if (modele != null)
               for (final champ in modele.champs) ...[_champ(champ), const SizedBox(height: 16)],
             TextField(
               controller: _notes,

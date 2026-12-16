@@ -670,7 +670,7 @@ class _EditeurSceneState extends State<EditeurScene> {
           if (sc.chemin != widget.chemin && sc.mots > 80) sc,
     ]..sort((a, b) => b.mots.compareTo(a.mots));
     final sb = StringBuffer();
-    final budget = (Reglages.instance.iaContexte * 0.25 * 3.4).round().clamp(800, 6000);
+    final budget = (AssistantIa.instance.contexte * 0.25 * 3.4).round().clamp(800, 6000);
     for (final sc in scenes.take(4)) {
       try {
         final doc = await lireDocument(racine: widget.projet.racine, chemin: sc.chemin);

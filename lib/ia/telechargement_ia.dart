@@ -16,7 +16,74 @@ class TelechargementIa {
   String? erreur;
   bool fini = false;
 
-  double? get fraction => total > 0 ? recus / total : null;
+  /// Débit moyen sur les dernières secondes (octets par seconde).
+  double debit = 0;
+  final List<(DateTime, int)> _mesures = [];
+
+  double? get fraction => total > 0 ? (recus / total).clamp(0, 1) : null;
+
+  void mesurer(int octets) {
+    final maintenant = DateTime.now();
+    recus = octets;
+    _mesures.add((maintenant, octets));
+    _mesures.removeWhere((m) => maintenant.difference(m.$1) > const Duration(seconds: 8));
+    if (_mesures.length >= 2) {
+      final (t0, o0) = _mesures.first;
+      final ms = maintenant.difference(t0).inMilliseconds;
+      if (ms > 500) debit = (octets - o0) * 1000 / ms;
+    }
+  }
+
+  /// Temps restant estimé, ou null s'il n'est pas encore connu.
+  Duration? get restant =>
+      total > 0 && debit > 0 ? Duration(seconds: ((total - recus) / debit).round()) : null;
+
+  /// « 37 % · 1,2 Go sur 3,4 Go · 12,5 Mo/s · encore 3 min »
+  String get resume {
+    final parties = <String>[
+      if (fraction != null) '${(fraction! * 100).floor()} %',
+      total > 0 ? '${enOctets(recus)} sur ${enOctets(total)}' : enOctets(recus),
+      if (debit > 0) '${enOctets(debit.round())}/s',
+      if (restant != null) 'encore ${dureeLisible(restant!)}',
+    ];
+    return parties.join(' · ');
+  }
+}
+
+/// Taille lisible : « 850 Mo », « 3,4 Go ».
+String enOctets(int o) {
+  if (o >= 1000 * 1000 * 1000) return '${(o / 1e9).toStringAsFixed(2).replaceAll('.', ',')} Go';
+  if (o >= 1000 * 1000) return '${(o / 1e6).toStringAsFixed(o >= 1e8 ? 0 : 1).replaceAll('.', ',')} Mo';
+  return '${(o / 1000).ceil()} ko';
+}
+
+String dureeLisible(Duration d) {
+  if (d.inHours >= 1) return '${d.inHours} h ${(d.inMinutes % 60).toString().padLeft(2, '0')}';
+  if (d.inMinutes >= 1) return '${d.inMinutes} min';
+  return '${d.inSeconds} s';
+}
+
+class FichierSurDisque {
+  const FichierSurDisque({
+    required this.chemin,
+    required this.nom,
+    required this.dossier,
+    required this.taille,
+    required this.partiel,
+    this.modele,
+  });
+  final String chemin;
+  final String nom;
+
+  /// Dépôt Hugging Face d'origine (« ggml-org/gemma-4-E2B-it-GGUF »).
+  final String dossier;
+  final int taille;
+
+  /// Téléchargement interrompu.
+  final bool partiel;
+
+  /// Modèle installé auquel appartient ce fichier.
+  final FichierModele? modele;
 }
 
 class TelechargementsIa extends ChangeNotifier {
@@ -59,7 +126,7 @@ class TelechargementsIa extends ChangeNotifier {
           break;
         }
         // Les deux fichiers comptent dans une même barre.
-        t.recus = a.fichier == 0 ? a.recus.toInt() : m.taille + a.recus.toInt();
+        t.mesurer(a.fichier == 0 ? a.recus.toInt() : m.taille + a.recus.toInt());
         t.total = totalAttendu > 0 ? totalAttendu : a.total.toInt();
         notifyListeners();
       }
@@ -78,6 +145,8 @@ class TelechargementsIa extends ChangeNotifier {
     }
     notifyListeners();
   }
+
+  bool get actif => enCours.values.any((t) => !t.fini);
 
   void annuler() => annulerTelechargementIa();
 
@@ -101,6 +170,47 @@ class TelechargementsIa extends ChangeNotifier {
       r.iaInstalles = r.iaInstalles.where((j) => FichierModele.depuisJson(j).cle != m.cle).toList();
       if (r.iaModele != null && FichierModele.depuisJson(r.iaModele!).cle == m.cle) r.iaModele = null;
     });
+    notifyListeners();
+  }
+
+  /// Tout ce qui occupe le dossier des modèles, y compris les téléchargements
+  /// interrompus et les modèles oubliés des réglages.
+  Future<List<FichierSurDisque>> fichiersSurDisque() async {
+    final racine = Directory(await dossierModelesIa());
+    if (!await racine.exists()) return [];
+    final connus = [for (final j in Reglages.instance.iaInstalles) FichierModele.depuisJson(j)];
+    String n(String? c) => (c ?? '').replaceAll('\\', '/');
+    final sortie = <FichierSurDisque>[];
+    await for (final e in racine.list(recursive: true, followLinks: false)) {
+      if (e is! File) continue;
+      final nom = e.path.split(Platform.pathSeparator).last;
+      final partiel = nom.endsWith('.partiel');
+      final modele = connus.where((m) => n(m.chemin(racine.path)) == n(e.path) || n(m.cheminProjection(racine.path)) == n(e.path)).firstOrNull;
+      sortie.add(FichierSurDisque(
+        chemin: e.path,
+        nom: nom.replaceAll('.partiel', ''),
+        dossier: e.parent.path == racine.path ? '' : e.parent.path.split(Platform.pathSeparator).last.replaceAll('__', '/'),
+        taille: await e.length(),
+        partiel: partiel,
+        modele: modele,
+      ));
+    }
+    sortie.sort((a, b) => b.taille.compareTo(a.taille));
+    return sortie;
+  }
+
+  /// Supprime un fichier du dossier des modèles (et le modèle des réglages s'il en faisait partie).
+  Future<void> supprimerFichier(FichierSurDisque f) async {
+    if (f.modele != null) {
+      await supprimer(f.modele!);
+    } else {
+      final fichier = File(f.chemin);
+      if (await fichier.exists()) await fichier.delete();
+    }
+    final parent = File(f.chemin).parent;
+    if (parent.path != await dossierModelesIa() && await parent.exists() && await parent.list().isEmpty) {
+      await parent.delete();
+    }
     notifyListeners();
   }
 
