@@ -19,7 +19,14 @@ pub struct SceneInfo {
 pub struct ChapitreInfo {
     pub chemin: String,
     pub titre: String,
+    /// Chemin du livre qui contient le chapitre (aucun : chapitre hors livre).
+    pub livre: Option<String>,
     pub scenes: Vec<SceneInfo>,
+}
+
+pub struct LivreInfo {
+    pub chemin: String,
+    pub titre: String,
 }
 
 pub struct FicheInfo {
@@ -39,6 +46,10 @@ pub struct TypeFicheInfo {
 pub struct ProjetInfo {
     pub racine: String,
     pub titre: String,
+    /// Découpage propre au roman (`chapitres` ou `livres`) ; aucun : celui de l'application.
+    pub decoupage: Option<String>,
+    pub livres: Vec<LivreInfo>,
+    /// Tous les chapitres, dans l'ordre de lecture (livres compris).
     pub chapitres: Vec<ChapitreInfo>,
     pub types_fiches: Vec<TypeFicheInfo>,
 }
@@ -57,12 +68,15 @@ fn convertir(p: noyau::Projet) -> ProjetInfo {
     ProjetInfo {
         racine: p.racine,
         titre: p.infos.titre,
+        decoupage: p.infos.decoupage,
+        livres: p.livres.into_iter().map(|l| LivreInfo { chemin: l.chemin, titre: l.titre }).collect(),
         chapitres: p
             .chapitres
             .into_iter()
             .map(|c| ChapitreInfo {
                 chemin: c.chemin,
                 titre: c.titre,
+                livre: c.livre,
                 scenes: c
                     .scenes
                     .into_iter()
@@ -138,6 +152,47 @@ pub fn ecrire_document(racine: String, chemin: String, meta_json: String, corps:
 
 pub fn creer_chapitre(racine: String, titre: String) -> Result<String, String> {
     noyau::creer_chapitre(Path::new(&racine), &titre).map_err(texte_erreur)
+}
+
+/// Crée un livre à la fin du manuscrit ; renvoie son chemin.
+pub fn creer_livre(racine: String, titre: String) -> Result<String, String> {
+    noyau::structure::creer_livre(Path::new(&racine), &titre).map_err(texte_erreur)
+}
+
+/// Crée un chapitre à la fin d'un livre (`parent`) ou du manuscrit (`parent` vide).
+pub fn creer_chapitre_dans(racine: String, parent: String, titre: String) -> Result<String, String> {
+    noyau::structure::creer_chapitre_dans(Path::new(&racine), &parent, &titre).map_err(texte_erreur)
+}
+
+/// Déplace une scène, un chapitre ou un livre dans `parent` (chapitre, livre, ou vide pour la
+/// racine du manuscrit), à la position donnée.
+pub fn deplacer_element(racine: String, element: String, parent: String, position: u32) -> Result<Deplacement, String> {
+    let (chemin, renommes) =
+        noyau::structure::deplacer_et_lister(Path::new(&racine), &element, &parent, position as usize).map_err(texte_erreur)?;
+    Ok(Deplacement {
+        chemin,
+        anciens: renommes.iter().map(|(a, _)| a.clone()).collect(),
+        nouveaux: renommes.into_iter().map(|(_, b)| b).collect(),
+    })
+}
+
+/// Résultat d'un déplacement : nouveau chemin de l'élément, et tous les chemins renommés
+/// (`anciens[i]` → `nouveaux[i]` ; un dossier renommé entraîne son contenu).
+pub struct Deplacement {
+    pub chemin: String,
+    pub anciens: Vec<String>,
+    pub nouveaux: Vec<String>,
+}
+
+/// Renomme un livre, un chapitre ou une scène (titre et nom de fichier). Renvoie le nouveau chemin.
+pub fn renommer_element(racine: String, element: String, titre: String) -> Result<String, String> {
+    noyau::structure::renommer(Path::new(&racine), &element, &titre).map_err(texte_erreur)
+}
+
+/// Change le découpage du roman (`None` : suivre l'application) ; `effectif` est le découpage
+/// qui s'applique alors (`chapitres` ou `livres`), pour ranger les chapitres en conséquence.
+pub fn definir_decoupage(racine: String, decoupage: Option<String>, effectif: String) -> Result<(), String> {
+    noyau::structure::definir_decoupage(Path::new(&racine), decoupage.as_deref(), &effectif).map_err(texte_erreur)
 }
 
 pub fn creer_scene(racine: String, chapitre: String, titre: String) -> Result<String, String> {

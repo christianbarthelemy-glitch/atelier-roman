@@ -214,3 +214,29 @@ Future<String> retirerMedias(String racine, List<String> chemins) async {
   }
   return cible.path;
 }
+
+/// Retire un élément du manuscrit (scène, chapitre ou livre) : il est rangé dans le
+/// dossier de l'application (`elements-supprimes/date/roman/…`), hors synchronisation.
+Future<void> mettreDeCote(String racine, String chemin) async {
+  final t = DateTime.now();
+  final date = '${t.year}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+  final source = '$racine$_sep${chemin.replaceAll('/', _sep)}';
+  var cible = '${await dossierApplication()}${_sep}elements-supprimes$_sep$date$_sep${nomDe(racine)}$_sep${chemin.replaceAll('/', _sep)}';
+  var n = 2;
+  while (await FileSystemEntity.type(cible) != FileSystemEntityType.notFound) {
+    cible = '${cible.replaceFirst(RegExp(r' \(\d+\)$'), '')} ($n)';
+    n++;
+  }
+  await Directory(parentDe(cible)).create(recursive: true);
+  final type = await FileSystemEntity.type(source);
+  if (type == FileSystemEntityType.directory) {
+    await _deplacer(source, cible);
+  } else {
+    try {
+      await File(source).rename(cible);
+    } on FileSystemException {
+      await File(source).copy(cible);
+      await File(source).delete();
+    }
+  }
+}

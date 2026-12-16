@@ -81,6 +81,7 @@ String exporterMarkdown(Livre livre, {String dossierImages = 'images'}) {
   final sb = StringBuffer('# ${livre.titre}\n\n');
   if (livre.auteur.isNotEmpty) sb.write('*${livre.auteur}*\n\n');
   for (final c in livre.chapitres) {
+    if (c.partie != null) sb.write('## ${c.partie!.toUpperCase()}\n\n');
     sb.write('## ${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}\n\n');
     var numero = 0;
     for (final b in c.blocs) {
@@ -176,6 +177,9 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
 
   final largeurUtile = mp.largeurCm - 2 * mp.margeCm;
   for (final c in livre.chapitres) {
+    if (c.partie != null) {
+      corps.write(para(run(Segment(c.partie!), gras: true, echelle: 2), align: 'center', saut: true, avant: 4000, apresP: 0, style: 'Title'));
+    }
     corps.write(para(run(Segment(_titreChapitre(c)), echelle: 1.2), align: 'center', saut: true, avant: 1600, apresP: 120, style: 'Heading1'));
     if (c.titre.isNotEmpty) corps.write(para(run(Segment(c.titre), gras: true, echelle: 1.5), align: 'center', apresP: 720));
     var numero = 0;
@@ -353,6 +357,7 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
     fermerListe();
     chapitres.add(_xhtml(
       '${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}',
+      '${c.partie == null ? '' : '<section epub:type="part" class="partie"><h1>${_x(c.partie!)}</h1></section>\n'}'
       '<section epub:type="chapter"><h1><span class="numero">${_titreChapitre(c)}</span>'
       '${c.titre.isEmpty ? '' : '<br/>${_x(c.titre)}'}</h1>\n$sb</section>',
     ));
@@ -377,6 +382,7 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
       'figcaption { font-style: italic; font-size: 0.85em; }\n'
       'blockquote { margin: 0.5em 2em; font-style: italic; }\n'
       '.titre { text-align: center; margin-top: 30%; }\n'
+      '.partie { text-align: center; margin: 30% 0; page-break-after: always; }\n'
       '.titre h1 { page-break-before: avoid; font-size: 2em; }\n'
       '.auteur { text-align: center; text-indent: 0; font-size: 1.2em; }\n';
 
@@ -513,6 +519,15 @@ Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) as
   ));
 
   for (final c in livre.chapitres) {
+    if (c.partie != null) {
+      doc.addPage(pw.Page(
+        pageFormat: format,
+        build: (_) => pw.Column(children: [
+          pw.SizedBox(height: format.availableHeight * 0.35),
+          pw.Text(nettoyer(c.partie!), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: t * 2, fontWeight: pw.FontWeight.bold)),
+        ]),
+      ));
+    }
     final enfants = <pw.Widget>[
       pw.SizedBox(height: format.availableHeight * 0.2),
       pw.Center(child: pw.Text(_titreChapitre(c), style: pw.TextStyle(fontSize: t * 1.1))),
@@ -647,6 +662,7 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp) {
   corps.write('<text:p text:style-name="TitreLivre">${texte(livre.titre)}</text:p>');
   if (livre.auteur.isNotEmpty) corps.write('<text:p text:style-name="Auteur">${texte(livre.auteur)}</text:p>');
   for (final c in livre.chapitres) {
+    if (c.partie != null) corps.write('<text:p text:style-name="TitreLivre">${texte(c.partie!)}</text:p>');
     corps.write('<text:h text:style-name="Chapitre" text:outline-level="1">${texte(_titreChapitre(c))}'
         '${c.titre.isEmpty ? '' : '<text:line-break/>${texte(c.titre)}'}</text:h>');
     String? liste;

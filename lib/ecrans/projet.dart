@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../conflits.dart';
 import '../modele.dart';
+import '../reglages.dart';
+import '../romans.dart' show mettreDeCote;
 import '../src/rust/api/projet.dart';
 import 'analyse.dart';
 import 'apercu.dart';
+import 'arbre_manuscrit.dart';
 import 'chronologie.dart';
 import 'conflits.dart';
 import 'idees.dart';
@@ -151,11 +154,11 @@ class _EcranProjetState extends State<EcranProjet> {
     if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
   }
 
-  Future<void> _nouveauChapitre() async {
+  Future<void> _nouveauChapitre([String parent = '']) async {
     final t = await demanderTexte(context, titre: 'Nouveau chapitre', libelle: 'Titre', valeur: 'Nouveau chapitre');
     if (t == null) return;
     try {
-      await creerChapitre(racine: _projet.racine, titre: t);
+      await creerChapitreDans(racine: _projet.racine, parent: parent, titre: t);
       await _recharger();
     } catch (e) {
       _erreur(e);
@@ -190,12 +193,12 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   /// Menu « + » du manuscrit : chapitre vide, ou chapitre créé depuis un texte ou une image.
-  Future<void> _ajouterChapitre(String choix) async {
-    if (choix == 'vide') return _nouveauChapitre();
+  Future<void> _ajouterChapitre(String choix, [String parent = '']) async {
+    if (choix == 'vide') return _nouveauChapitre(parent);
     final t = choix == 'texte' ? await importerFichierTexte() : await importerDepuisImages(context);
     if (t == null) return;
     try {
-      final ch = await creerChapitre(racine: _projet.racine, titre: t.titre);
+      final ch = await creerChapitreDans(racine: _projet.racine, parent: parent, titre: t.titre);
       await _recharger();
       // Le chapitre neuf contient une première scène vide : on y met le texte.
       final chap = _projet.chapitres.where((c) => c.chemin == ch).firstOrNull;
@@ -210,6 +213,138 @@ class _EcranProjetState extends State<EcranProjet> {
       }
     } catch (e) {
       _erreur(e);
+    }
+  }
+
+  Future<void> _nouveauLivre() async {
+    final n = _projet.livres.length + 1;
+    final t = await demanderTexte(context, titre: 'Nouveau livre', libelle: 'Titre', valeur: 'Livre ${_romain(n)}');
+    if (t == null) return;
+    try {
+      await creerLivre(racine: _projet.racine, titre: t);
+      await _recharger();
+    } catch (e) {
+      _erreur(e);
+    }
+  }
+
+  static String _romain(int n) {
+    const valeurs = [1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1];
+    const lettres = ['M', 'CM', 'D', 'CD', 'C', 'XC', 'L', 'XL', 'X', 'IX', 'V', 'IV', 'I'];
+    final s = StringBuffer();
+    for (var i = 0; i < valeurs.length; i++) {
+      while (n >= valeurs[i]) {
+        s.write(lettres[i]);
+        n -= valeurs[i];
+      }
+    }
+    return s.toString();
+  }
+
+  /// Modifie la structure du manuscrit (déplacer, renommer, supprimer) : l'éditeur est
+  /// fermé avant (ce qui l'enregistre), puis la sélection suit les fichiers renommés.
+  Future<void> _modifierStructure(Future<List<(String, String)>> Function() action) async {
+    final avant = _selection;
+    setState(() => _selection = null);
+    await WidgetsBinding.instance.endOfFrame;
+    var sel = avant;
+    try {
+      final renommes = await action();
+      if (sel != null) {
+        var c = sel.chemin;
+        for (final (a, b) in renommes) {
+          if (c == a) {
+            c = b;
+          } else if (c.startsWith('$a/')) {
+            c = b + c.substring(a.length);
+          }
+        }
+        sel = Selection(sel.genre, c);
+      }
+    } catch (e) {
+      _erreur(e);
+    }
+    await _recharger();
+    if (!mounted) return;
+    final existe = sel != null && await File('${_projet.racine}${Platform.pathSeparator}${sel.chemin}').exists();
+    if (!mounted) return;
+    setState(() => _selection = existe ? sel : _projet.chapitres.expand((c) => c.scenes).map((s) => Selection(Genre.scene, s.chemin)).firstOrNull);
+  }
+
+  static const _noms = {GenreElement.livre: 'le livre', GenreElement.chapitre: 'le chapitre', GenreElement.scene: 'la scène'};
+
+  Future<void> _renommerElement(GenreElement genre, String chemin, String titre) async {
+    final t = await demanderTexte(context, titre: 'Renommer ${_noms[genre]}', libelle: 'Titre', valeur: titre);
+    if (t == null || t.trim().isEmpty || t == titre) return;
+    await _modifierStructure(() async {
+      final n = await renommerElement(racine: _projet.racine, element: chemin, titre: t.trim());
+      return [(chemin, n)];
+    });
+  }
+
+  Future<void> _supprimerElement(GenreElement genre, String chemin, String titre) async {
+    final contenu = switch (genre) {
+      GenreElement.livre => ' et tous ses chapitres',
+      GenreElement.chapitre => ' et toutes ses scènes',
+      GenreElement.scene => '',
+    };
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Supprimer « $titre » ?'),
+        content: SizedBox(
+          width: 460,
+          child: Text('${_noms[genre]![0].toUpperCase()}${_noms[genre]!.substring(1)}$contenu '
+              "quitte le roman. Une copie est rangée dans le dossier de l'application (elements-supprimes), "
+              'au cas où.'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _modifierStructure(() async {
+      await mettreDeCote(_projet.racine, chemin);
+      return const [];
+    });
+  }
+
+  Future<void> _changerDecoupage(String? decoupage) async {
+    final effectif = decoupage ?? Reglages.instance.decoupage;
+    final actuel = _projet.decoupage ?? Reglages.instance.decoupage;
+    if (effectif == 'chapitres' && _projet.livres.isNotEmpty) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Revenir à « Chapitre > Scène » ?'),
+          content: const SizedBox(
+            width: 460,
+            child: Text('Les chapitres sortent de leurs livres, dans le même ordre, et les livres disparaissent. '
+                'Les textes ne changent pas.'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continuer')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await _modifierStructure(() async {
+      final avant = await ouvrirRoman(_projet.racine);
+      await definirDecoupage(racine: _projet.racine, decoupage: decoupage, effectif: effectif);
+      final apres = await ouvrirRoman(_projet.racine);
+      // Correspondance des scènes : même ordre de lecture avant et après.
+      final a = avant.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
+      final b = apres.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
+      return [for (var i = 0; i < a.length && i < b.length; i++) (a[i], b[i])];
+    });
+    if (mounted && effectif == 'livres' && actuel != 'livres') {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Découpage « Livre > Chapitre > Scène » : vos chapitres sont rangés dans « Livre I ». '
+              'Le + à droite de « Manuscrit » crée un nouveau livre.')));
     }
   }
 
@@ -266,45 +401,21 @@ class _EcranProjetState extends State<EcranProjet> {
           title: Text(_projet.titre, style: theme.textTheme.titleMedium),
           subtitle: Text('$total mots'),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 4, 0),
-          child: Row(
-            children: [
-              Expanded(child: Text('MANUSCRIT', style: theme.textTheme.labelSmall)),
-              PopupMenuButton<String>(
-                icon: const Icon(Icons.add, size: 18),
-                tooltip: 'Nouveau chapitre',
-                onSelected: _ajouterChapitre,
-                itemBuilder: (_) => _menuAjout('Nouveau chapitre vide'),
-              ),
-            ],
-          ),
+        ArbreManuscrit(
+          projet: _projet,
+          selection: _selection?.genre == Genre.scene ? _selection!.chemin : null,
+          menuAjout: _menuAjout,
+          onChoisirScene: (c) => _choisir(Selection(Genre.scene, c)),
+          onAjouterAuChapitre: _ajouterAuChapitre,
+          onAjouterChapitre: _ajouterChapitre,
+          onNouveauLivre: _nouveauLivre,
+          onDeplacer: (g, parent, position) => _modifierStructure(
+              () => deplacerElement(racine: _projet.racine, element: g.chemin, parent: parent, position: position)
+                  .then((d) => [for (var i = 0; i < d.anciens.length; i++) (d.anciens[i], d.nouveaux[i])])),
+          onRenommer: _renommerElement,
+          onSupprimer: _supprimerElement,
+          onDecoupage: _changerDecoupage,
         ),
-        for (final chap in _projet.chapitres) ...[
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4),
-            child: Row(
-              children: [
-                Expanded(child: Text(chap.titre, style: theme.textTheme.titleSmall)),
-                PopupMenuButton<String>(
-                  icon: const Icon(Icons.add, size: 18),
-                  tooltip: 'Nouvelle scène',
-                  onSelected: (v) => _ajouterAuChapitre(chap.chemin, v),
-                  itemBuilder: (_) => _menuAjout('Nouvelle scène vide'),
-                ),
-              ],
-            ),
-          ),
-          for (final sc in chap.scenes)
-            ListTile(
-              dense: true,
-              contentPadding: const EdgeInsets.only(left: 32, right: 16),
-              selected: _selection?.chemin == sc.chemin,
-              title: Text(sc.titre),
-              trailing: Text('${sc.mots}', style: theme.textTheme.bodySmall),
-              onTap: () => _choisir(Selection(Genre.scene, sc.chemin)),
-            ),
-        ],
         // Univers : les fiches, rangées par type, chaque type fermé par défaut.
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),

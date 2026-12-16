@@ -254,6 +254,11 @@ class _EcritureState extends State<_Ecriture> {
         _Curseur('Aperçu', r.interligneApercu, 1, 2, 20,
             (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
       ]),
+      _section(context, 'Découpage du manuscrit',
+          aide: "Pour les nouveaux romans et ceux qui n'en ont pas choisi un autre. Pour un roman en particulier : "
+              "menu ⋮ à droite de « Manuscrit », dans le panneau de gauche du roman.", [
+        _Choix<String>('Découpage par défaut', r.decoupage, decoupages, (v) => r.modifier((r) => r.decoupage = v)),
+      ]),
       _section(context, 'Mise en pages du livre', aide: "Utilisée par l'aperçu (et plus tard par l'export).", [
         _Choix<String>('Alignement du texte imprimé', r.alignementImprime, alignementsImprime,
             (v) => r.modifier((r) => r.alignementImprime = v)),

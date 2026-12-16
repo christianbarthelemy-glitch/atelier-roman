@@ -63,6 +63,58 @@ Future<String> creerChapitre({required String racine, required String titre}) =>
       titre: titre,
     );
 
+/// Crée un livre à la fin du manuscrit ; renvoie son chemin.
+Future<String> creerLivre({required String racine, required String titre}) =>
+    RustLib.instance.api.crateApiProjetCreerLivre(racine: racine, titre: titre);
+
+/// Crée un chapitre à la fin d'un livre (`parent`) ou du manuscrit (`parent` vide).
+Future<String> creerChapitreDans({
+  required String racine,
+  required String parent,
+  required String titre,
+}) => RustLib.instance.api.crateApiProjetCreerChapitreDans(
+  racine: racine,
+  parent: parent,
+  titre: titre,
+);
+
+/// Déplace une scène, un chapitre ou un livre dans `parent` (chapitre, livre, ou vide pour la
+/// racine du manuscrit), à la position donnée.
+Future<Deplacement> deplacerElement({
+  required String racine,
+  required String element,
+  required String parent,
+  required int position,
+}) => RustLib.instance.api.crateApiProjetDeplacerElement(
+  racine: racine,
+  element: element,
+  parent: parent,
+  position: position,
+);
+
+/// Renomme un livre, un chapitre ou une scène (titre et nom de fichier). Renvoie le nouveau chemin.
+Future<String> renommerElement({
+  required String racine,
+  required String element,
+  required String titre,
+}) => RustLib.instance.api.crateApiProjetRenommerElement(
+  racine: racine,
+  element: element,
+  titre: titre,
+);
+
+/// Change le découpage du roman (`None` : suivre l'application) ; `effectif` est le découpage
+/// qui s'applique alors (`chapitres` ou `livres`), pour ranger les chapitres en conséquence.
+Future<void> definirDecoupage({
+  required String racine,
+  String? decoupage,
+  required String effectif,
+}) => RustLib.instance.api.crateApiProjetDefinirDecoupage(
+  racine: racine,
+  decoupage: decoupage,
+  effectif: effectif,
+);
+
 Future<String> creerScene({
   required String racine,
   required String chapitre,
@@ -105,16 +157,21 @@ Future<Uint8List> lireMedia({required String racine, required String chemin}) =>
 class ChapitreInfo {
   final String chemin;
   final String titre;
+
+  /// Chemin du livre qui contient le chapitre (aucun : chapitre hors livre).
+  final String? livre;
   final List<SceneInfo> scenes;
 
   const ChapitreInfo({
     required this.chemin,
     required this.titre,
+    this.livre,
     required this.scenes,
   });
 
   @override
-  int get hashCode => chemin.hashCode ^ titre.hashCode ^ scenes.hashCode;
+  int get hashCode =>
+      chemin.hashCode ^ titre.hashCode ^ livre.hashCode ^ scenes.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -123,7 +180,34 @@ class ChapitreInfo {
           runtimeType == other.runtimeType &&
           chemin == other.chemin &&
           titre == other.titre &&
+          livre == other.livre &&
           scenes == other.scenes;
+}
+
+/// Résultat d'un déplacement : nouveau chemin de l'élément, et tous les chemins renommés
+/// (`anciens[i]` → `nouveaux[i]` ; un dossier renommé entraîne son contenu).
+class Deplacement {
+  final String chemin;
+  final List<String> anciens;
+  final List<String> nouveaux;
+
+  const Deplacement({
+    required this.chemin,
+    required this.anciens,
+    required this.nouveaux,
+  });
+
+  @override
+  int get hashCode => chemin.hashCode ^ anciens.hashCode ^ nouveaux.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Deplacement &&
+          runtimeType == other.runtimeType &&
+          chemin == other.chemin &&
+          anciens == other.anciens &&
+          nouveaux == other.nouveaux;
 }
 
 class DocumentInfo {
@@ -163,15 +247,41 @@ class FicheInfo {
           nom == other.nom;
 }
 
+class LivreInfo {
+  final String chemin;
+  final String titre;
+
+  const LivreInfo({required this.chemin, required this.titre});
+
+  @override
+  int get hashCode => chemin.hashCode ^ titre.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LivreInfo &&
+          runtimeType == other.runtimeType &&
+          chemin == other.chemin &&
+          titre == other.titre;
+}
+
 class ProjetInfo {
   final String racine;
   final String titre;
+
+  /// Découpage propre au roman (`chapitres` ou `livres`) ; aucun : celui de l'application.
+  final String? decoupage;
+  final List<LivreInfo> livres;
+
+  /// Tous les chapitres, dans l'ordre de lecture (livres compris).
   final List<ChapitreInfo> chapitres;
   final List<TypeFicheInfo> typesFiches;
 
   const ProjetInfo({
     required this.racine,
     required this.titre,
+    this.decoupage,
+    required this.livres,
     required this.chapitres,
     required this.typesFiches,
   });
@@ -180,6 +290,8 @@ class ProjetInfo {
   int get hashCode =>
       racine.hashCode ^
       titre.hashCode ^
+      decoupage.hashCode ^
+      livres.hashCode ^
       chapitres.hashCode ^
       typesFiches.hashCode;
 
@@ -190,6 +302,8 @@ class ProjetInfo {
           runtimeType == other.runtimeType &&
           racine == other.racine &&
           titre == other.titre &&
+          decoupage == other.decoupage &&
+          livres == other.livres &&
           chapitres == other.chapitres &&
           typesFiches == other.typesFiches;
 }
