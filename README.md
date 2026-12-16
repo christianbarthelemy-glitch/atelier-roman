@@ -1,6 +1,6 @@
-# Atelier Roman
+# Graphiarium
 
-Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (téléphone et tablette) : manuscrit découpé en chapitres et scènes, fiches entièrement configurables (personnages, lieux…), images au milieu du texte liées à une fiche, dictée vocale sur Android.
+Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (téléphone et tablette) : manuscrit découpé en chapitres et scènes (ou en livres, chapitres et scènes), fiches entièrement configurables (personnages, lieux…), images au milieu du texte liées à une fiche, dictée vocale sur Android.
 
 ![L'éditeur sous Linux](docs/captures/editeur.png)
 
@@ -16,7 +16,7 @@ Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (tél�
 6. [Format des romans et architecture](#6-format-des-romans-et-architecture)
 7. [En cas de problème](#7-en-cas-de-problème)
 
-Les versions prêtes à installer se trouvent dans la page **[Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases)** du dépôt. Le dépôt étant privé, il faut être connecté à votre compte GitHub pour les télécharger.
+Les versions prêtes à installer se trouvent dans la page **[Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases)** du dépôt. Le dépôt est public : aucun compte GitHub n'est nécessaire pour les télécharger.
 
 ---
 
@@ -26,18 +26,18 @@ Testé pour Google Pixel 10 et Samsung Galaxy Tab S8 (et tout appareil Android 6
 
 **Étape 1 : télécharger l'application.**
 
-1. Sur le téléphone ou la tablette, ouvrez **Chrome** et allez sur [github.com](https://github.com). Connectez-vous à votre compte GitHub si ce n'est pas déjà fait.
+1. Sur le téléphone ou la tablette, ouvrez **Chrome**.
 2. Ouvrez la page [Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases) du dépôt.
-3. Dans la version la plus récente, section **Assets**, touchez **`atelier-roman-android.apk`**. Chrome peut avertir que « ce type de fichier peut être dangereux » : touchez **Télécharger quand même**.
+3. Dans la version la plus récente, section **Assets**, touchez **`graphiarium-android.apk`**. Chrome peut avertir que « ce type de fichier peut être dangereux » : touchez **Télécharger quand même**.
 
 **Étape 2 : l'installer.**
 
-1. À la fin du téléchargement, touchez **Ouvrir** (ou ouvrez l'application **Fichiers** → **Téléchargements** → `atelier-roman-android.apk`).
+1. À la fin du téléchargement, touchez **Ouvrir** (ou ouvrez l'application **Fichiers** → **Téléchargements** → `graphiarium-android.apk`).
 2. Android indique que Chrome n'est pas autorisé à installer des applications : touchez **Paramètres**, activez **Autoriser cette source**, puis revenez en arrière.
 3. Touchez **Installer**.
 4. Si **Play Protect** affiche « Application non vérifiée » : touchez **Plus de détails** → **Installer quand même**. C'est normal pour une application qui ne vient pas du Play Store.
 
-Vérification : l'icône **Atelier Roman** apparaît parmi vos applications.
+Vérification : l'icône **Graphiarium** apparaît parmi vos applications.
 
 **Étape 3 : préparer la dictée hors ligne (recommandé).**
 
@@ -48,20 +48,22 @@ La dictée utilise la reconnaissance vocale de votre appareil. Pour qu'elle fonc
 
 Les intitulés exacts peuvent varier selon la version d'Android.
 
-**Mettre à jour plus tard :** téléchargez le nouvel `atelier-roman-android.apk` et installez-le par-dessus. Vos romans sont conservés. Si Android refuse (« conflit avec un package existant »), ne désinstallez pas sans lire la remarque ci-dessous.
+**Mettre à jour plus tard :** téléchargez le nouvel `graphiarium-android.apk` et installez-le par-dessus. Vos romans sont conservés. Si Android refuse (« conflit avec un package existant »), ne désinstallez pas sans lire la remarque ci-dessous.
 
-> **Important tant que la synchronisation n'existe pas :** sur Android, les romans sont rangés dans l'espace privé de l'application. **Désinstaller l'application efface vos romans.** Pour l'instant, servez-vous de la version Android pour des essais.
+> **Important :** sur Android, les romans sont rangés dans l'espace privé de l'application. **Désinstaller l'application efface vos romans** (et les modèles d'IA téléchargés). Synchronisez-les avec Nextcloud, ou exportez-les, avant de désinstaller.
+>
+> **Ancien nom :** jusqu'à la version 0.14, l'application s'appelait « Atelier Roman ». La nouvelle version s'installe par-dessus et garde vos romans.
 
 ## 2. Installer la version de test sur Ubuntu
 
 Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 et plus récents.
 
-1. Dans votre navigateur, connecté à GitHub, ouvrez la page [Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases) et téléchargez **`atelier-roman_…_amd64.deb`**. Il arrive dans votre dossier **Téléchargements**.
+1. Dans votre navigateur, ouvrez la page [Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases) et téléchargez **`graphiarium_…_amd64.deb`**. Il arrive dans votre dossier **Téléchargements**.
 2. Ouvrez un terminal (**Ctrl + Alt + T**) et tapez :
 
    ```bash
    cd ~/Téléchargements
-   sudo apt install ./atelier-roman_*_amd64.deb
+   sudo apt install ./graphiarium_*_amd64.deb
    ```
 
    `sudo` demande votre mot de passe de session : rien ne s'affiche pendant la saisie, c'est normal. Tapez-le puis **Entrée**.
@@ -69,31 +71,33 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 3. Vérifiez :
 
    ```bash
-   dpkg -s atelier-roman | grep -E 'Status|Version'
+   dpkg -s graphiarium | grep -E 'Status|Version'
    ```
 
    Résultat attendu :
 
    ```
    Status: install ok installed
-   Version: 0.4.0
+   Version: 0.15.0
    ```
 
-4. Lancez **Atelier Roman** depuis le menu des applications (touche **Super**, tapez « Atelier »), ou dans le terminal :
+4. Lancez **Graphiarium** depuis le menu des applications (touche **Super**, tapez « Graphiarium »), ou dans le terminal :
 
    ```bash
-   atelier-roman
+   graphiarium
    ```
 
-**Mettre à jour plus tard :** téléchargez le nouveau `.deb` et refaites l'étape 2 (apt remplace l'ancienne version, vos romans ne sont pas touchés). **Désinstaller :** `sudo apt remove atelier-roman` (vos romans, dans `~/Documents/Romans`, ne sont pas touchés).
+**Mettre à jour plus tard :** téléchargez le nouveau `.deb` et refaites l'étape 2 (apt remplace l'ancienne version, vos romans ne sont pas touchés). **Désinstaller :** d'abord, si vous ne comptez pas réinstaller, **Réglages → Sauvegarde → Données de l'application → Tout supprimer avant de désinstaller** (modèles d'IA, dictée, réglages, corbeille : plusieurs Go possibles), puis `sudo apt remove graphiarium`. Vos romans, dans `~/Documents/Romans`, ne sont pas touchés.
 
-Autres distributions : téléchargez `atelier-roman-…-linux-x64.tar.gz`, décompressez-le, puis lancez `bundle/atelier_roman`. Il faut la bibliothèque GTK 3 (presque toujours déjà installée).
+**Ancien nom :** jusqu'à la version 0.14, le logiciel s'appelait « Graphiarium » (paquet `atelier-roman`). Le paquet `graphiarium` le remplace automatiquement à l'installation ; vos réglages, modèles d'IA et romans sont gardés.
+
+Autres distributions : téléchargez `graphiarium-…-linux-x64.tar.gz`, décompressez-le, puis lancez `bundle/graphiarium`. Il faut la bibliothèque GTK 3 (presque toujours déjà installée).
 
 ## 3. Installer la version de test sur Windows
 
-1. Connecté à GitHub, ouvrez l'onglet **Actions**, choisissez **Construction** puis **Run workflow** (la version Windows n'est plus construite automatiquement, pour économiser les minutes GitHub). À la fin (environ 40 minutes), téléchargez **`windows`** dans la section **Artifacts** du lancement : c'est un .zip qui contient `atelier-roman-windows-x64.zip`.
+1. Connecté à GitHub, ouvrez l'onglet **Actions**, choisissez **Construction** puis **Run workflow** (la version Windows n'est plus construite automatiquement, pour économiser les minutes GitHub). À la fin (environ 40 minutes), téléchargez **`windows`** dans la section **Artifacts** du lancement : c'est un .zip qui contient `graphiarium-windows-x64.zip`.
 2. Clic droit sur le fichier → **Extraire tout…** → **Extraire**.
-3. Dans le dossier extrait, double-cliquez sur **`atelier_roman.exe`**.
+3. Dans le dossier extrait, double-cliquez sur **`graphiarium.exe`**.
 4. Si Windows affiche « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires** → **Exécuter quand même**.
 
 Vos romans sont rangés dans **Documents\Romans**.
@@ -104,7 +108,10 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Nouveau roman** : donnez-lui un titre ; un premier chapitre et une première scène sont créés.
 - **Gérer ses romans** : sur l'écran d'accueil, le bouton ⋮ d'un roman permet de le renommer, le dupliquer, le déplacer, ouvrir son dossier ou le mettre à la corbeille (restaurable en bas de l'écran d'accueil).
 - **Onglets des fiches** : Réglages → **Modèles de fiches** → **Ajouter un onglet**, puis choisissez l'onglet de chaque champ.
-- **Chapitres et scènes** : boutons **+** dans le panneau de gauche. Sur téléphone, le panneau s'ouvre avec le bouton ☰ en haut à gauche.
+- **Livres, chapitres et scènes** : boutons **+** dans le panneau de gauche (le **+** à droite de « Manuscrit » crée un chapitre, ou un livre). Chaque livre et chaque chapitre se plie et se déplie ; les scènes d'un chapitre n'apparaissent que s'il est déplié. **Glissez-déposez** une scène, un chapitre ou un livre pour le déplacer (appui long sur tablette et téléphone) ; le bouton ⋮ permet de renommer ou de supprimer. Le **découpage** (Chapitre > Scène, ou Livre > Chapitre > Scène) se choisit pour tous les romans dans Réglages → Écriture, ou pour un seul roman avec le bouton ⋮ à droite de « Manuscrit ». Sur téléphone, le panneau s'ouvre avec le bouton ☰ en haut à gauche.
+
+  ![Un roman découpé en livres](assets/captures/livres.png)
+- **Raccourcis clavier** : les raccourcis habituels (Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+B/I/U, Ctrl+L/E/R/J pour les alignements, Ctrl+F, Ctrl+H, F11…) ; la liste complète est dans le guide (menu Aide).
 - **Univers** (panneau de gauche, sous le manuscrit) : les fiches rangées par type (Personnages, Lieux…), chaque type fermé par défaut ; touchez-le pour l'ouvrir. Touchez **UNIVERS** pour voir toutes les fiches en **cartes** (filtre par type, recherche). Ce qu'affichent les cartes se règle dans Réglages → **Univers**.
 - **Mode concentration** : bouton plein écran à gauche du titre du chapitre : seule la page reste, en plus grand. **Échap** pour en sortir.
 - **Aperçu du livre** : en bas du panneau de gauche : le roman mis en pages au format choisi (poche, roman, A5, grand format, A4), avec le nombre de pages. Chaque chapitre commence sur une nouvelle page.
@@ -119,7 +126,7 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Correcteur de grammaire** ([Grammalecte](https://grammalecte.net), intégré, sans Internet) : accords, conjugaisons, participes passés, homophones (a/à, ces/ses…), ponctuation. Les fautes sont soulignées en **bleu** ondulé. **Clic droit** sur une faute : l'explication, les corrections proposées (cliquez pour remplacer) et **Ignorer**. Réglages → Écriture : désactiver la grammaire, ou vérifier aussi la typographie fine (apostrophe typographique ’, espaces insécables avant ; : ! ?), désactivée par défaut.
 - **Assistant IA** (sur l'appareil sans Internet, ou en ligne au choix) : Réglages → **Assistant IA**. *Sur cet appareil* : téléchargez un modèle (Gemma 4 conseillé, en trois tailles selon la mémoire de l'appareil), en chercher un autre sur Hugging Face (avec vérification de la mémoire nécessaire) ou importer un fichier `.gguf` ; l'avancement du téléchargement s'affiche avec le pourcentage et le temps restant, et « Modèles sur le disque » permet de supprimer les fichiers. *En ligne* : choisissez le service (Mistral, Claude, ChatGPT, Gemini, OpenRouter, Ollama…), collez votre clé d'accès, choisissez le modèle dans la liste, puis **Tester** ; le texte traité est alors envoyé à ce service. Ensuite : boutons **Synonymes** (mot ou expression sélectionné), **Reformuler**, **Corriger**, **Développer** sous le texte de l'éditeur ; **Assistant IA** en bas du panneau de gauche pour les résumés de chapitres, les moments clés et l'audit de cohérence ; **+** d'un chapitre → **Importer depuis une image** pour recopier un manuscrit photographié. Détails dans le guide (menu Aide).
 - **Exporter le livre** (en bas du panneau de gauche) : tout le manuscrit en un seul fichier **PDF** (mis en pages au format du livre, prêt à imprimer), **Word (DOCX)**, **LibreOffice (ODT)**, **ePub** (liseuse) ou **Markdown**. Indiquez le nom d'auteur pour la page de titre ; la mise en pages vient de Réglages → Écriture. Sur Android, le fichier va dans le dossier `exports` du roman.
-- **Analyse du manuscrit** (en bas du panneau de gauche) : nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description (expliquée en bas de l'écran). Touchez une ligne pour le détail, ✎ pour l'ouvrir dans l'éditeur.
+- **Analyse** (en bas du panneau de gauche) : nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description (expliquée en bas de l'écran). Touchez une ligne pour le détail, ✎ pour l'ouvrir dans l'éditeur.
 - **Boîte à idées** (en bas du panneau de gauche) : tapez une idée dans le cadre du haut puis **Noter** (ou **Ctrl + Entrée**) ; sur Android, le micro permet de la dicter. Un mot précédé de `#` devient une étiquette (`#intrigue`, `#alice`) : touchez une étiquette pour ne voir que ces idées, ou cherchez dans le champ **Rechercher**. Touchez une idée pour lui donner un titre, la compléter, la supprimer, ou **Créer la scène** : une scène est ajoutée à la fin du chapitre choisi, avec le texte de l'idée, et l'idée quitte la boîte.
 - **Relations entre fiches** : tout en haut d'une fiche, cadre **Relations** → **Ajouter une relation** : la nature du lien en texte libre (« sœur de », « habite à », « rival de »… des propositions s'affichent en tapant), la fiche concernée, et une précision facultative. La relation apparaît aussi dans l'autre fiche, avec son **inverse** s'il est connu (Alice « parent de » Jean → Jean est « enfant de » Alice). La liste des types de relations et de leurs inverses se modifie dans Réglages → **Types de relations** (pour l'application, ou propre à un roman). Pour une **vue d'ensemble**, touchez **Relations** en bas du panneau de gauche : un schéma relie les fiches par des flèches (choisissez une fiche en haut pour la mettre au centre), avec la liste de toutes les relations à côté ; **Nouvelle relation** permet d'en ajouter une directement. Touchez un nom pour ouvrir sa fiche.
 - **Chronologie** (en bas du panneau de gauche) : la frise de l'histoire, dans l'ordre des dates. Elle réunit :
@@ -148,20 +155,20 @@ Vos romans sont rangés dans **Documents\Romans**.
 
 La synchronisation copie vos romans (et vos modèles de fiches) dans un dossier de votre Nextcloud, et récupère ce que vous avez écrit sur un autre appareil. Elle se fait toute seule à l'ouverture du logiciel, quand vous revenez à la liste des romans et quand vous fermez les réglages ; le bouton **Synchroniser** (accueil, ou en bas du panneau d'un roman) la lance à la demande.
 
-**Étape 1 : créer un mot de passe d'application dans Nextcloud.** Il sert uniquement à Atelier Roman et peut être révoqué sans changer votre mot de passe habituel.
+**Étape 1 : créer un mot de passe d'application dans Nextcloud.** Il sert uniquement à Graphiarium et peut être révoqué sans changer votre mot de passe habituel.
 
 1. Ouvrez votre Nextcloud dans le navigateur et connectez-vous.
 2. Cliquez sur votre **avatar** (en haut à droite) → **Paramètres personnels** → **Sécurité** (colonne de gauche).
-3. Tout en bas, section **Appareils & sessions** : tapez `Atelier Roman` dans le champ « Nom de l'application », puis cliquez sur **Créer un nouveau mot de passe d'application**.
+3. Tout en bas, section **Appareils & sessions** : tapez `Graphiarium` dans le champ « Nom de l'application », puis cliquez sur **Créer un nouveau mot de passe d'application**.
 4. Nextcloud affiche un **identifiant** et un **mot de passe** (de la forme `xxxxx-xxxxx-xxxxx-xxxxx-xxxxx`). Copiez-les : le mot de passe ne sera plus affiché.
 
-**Étape 2 : régler Atelier Roman.** ⚙ **Réglages** → onglet **Sauvegarde** → section **Nextcloud** :
+**Étape 2 : régler Graphiarium.** ⚙ **Réglages** → onglet **Sauvegarde** → section **Nextcloud** :
 
 1. Activez **Synchroniser mes romans avec Nextcloud**.
 2. **Adresse du serveur** : celle que vous tapez dans le navigateur, par exemple `https://cloud.exemple.fr`.
 3. **Identifiant Nextcloud** et **Mot de passe d'application** : ceux de l'étape 1.
-4. **Dossier sur Nextcloud** : `Atelier Roman` par défaut ; il est créé s'il n'existe pas.
-5. Touchez **Tester la connexion**. Résultat attendu : « Connexion réussie. Le dossier « Atelier Roman » est prêt (vide pour l'instant). » la première fois.
+4. **Dossier sur Nextcloud** : `Graphiarium` par défaut ; il est créé s'il n'existe pas.
+5. Touchez **Tester la connexion**. Résultat attendu : « Connexion réussie. Le dossier « Graphiarium » est prêt (vide pour l'instant). » la première fois.
 6. Fermez les réglages : la première synchronisation envoie vos romans. La ligne « Nextcloud : … » de l'accueil indique ce qui a été envoyé et reçu, et l'heure.
 
 Faites la même chose sur chaque appareil (avec le même dossier) : les romans s'y retrouvent.
@@ -172,7 +179,7 @@ Faites la même chose sur chaque appareil (avec le même dossier) : les romans s
 - **Suppressions** : un fichier supprimé sur un appareil est supprimé sur les autres, sauf s'il y a été modifié entre-temps (il est alors gardé).
 - **Sécurité** : si le dossier Nextcloud apparaît vide alors que des romans y avaient déjà été envoyés (mauvais dossier, serveur en panne), la synchronisation s'arrête sans rien supprimer.
 - **Mot de passe** : il est enregistré sur l'appareil, dans un fichier lisible par vous seul (`~/.local/share/com.atelierroman.atelier_roman/compte-nextcloud.json` sous Ubuntu), pas dans le trousseau du système. C'est pour cela qu'il faut un mot de passe d'application, que vous pouvez révoquer dans Nextcloud (même écran qu'à l'étape 1).
-- **Ne combinez pas** avec le client de bureau Nextcloud sur le même dossier : si votre dossier des romans est déjà synchronisé par le client Nextcloud, laissez la synchronisation d'Atelier Roman désactivée sur cet ordinateur.
+- **Ne combinez pas** avec le client de bureau Nextcloud sur le même dossier : si votre dossier des romans est déjà synchronisé par le client Nextcloud, laissez la synchronisation d'Graphiarium désactivée sur cet ordinateur.
 
 ## 5. Préparer un ordinateur Ubuntu pour développer
 
@@ -274,7 +281,7 @@ cd atelier-roman
 flutter run -d linux
 ```
 
-Résultat attendu : `Cloning into 'atelier-roman'...` puis, après `flutter run`, de nombreuses lignes. **Le premier lancement prend 5 à 10 minutes** : Flutter télécharge ses composants et compile le cœur Rust. La fenêtre **Atelier Roman** s'ouvre ensuite. Pour quitter, fermez la fenêtre ou tapez `q` dans le terminal.
+Résultat attendu : `Cloning into 'atelier-roman'...` puis, après `flutter run`, de nombreuses lignes. **Le premier lancement prend 5 à 10 minutes** : Flutter télécharge ses composants et compile le cœur Rust. La fenêtre **Graphiarium** s'ouvre ensuite. Pour quitter, fermez la fenêtre ou tapez `q` dans le terminal.
 
 Pour récupérer les dernières modifications plus tard :
 
@@ -321,6 +328,7 @@ MonRoman/
     01-larrivee/
       _chapitre.md                 titre, description et objectifs du chapitre
       001-le-quai.md               une scène : en-tête YAML + texte Markdown
+    (découpage en livres : manuscrit/01-livre-i/_livre.md + 01-larrivee/…)
   fiches/personnages/alice.md      en-tête YAML = champs de la fiche (et relations), corps = notes
   idees/le-phare.md                une idée : titre, etiquettes, cree + texte
   modeles/personnages.schema.json  (facultatif) modèle propre à ce roman
@@ -369,7 +377,7 @@ Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>so
 
 Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 
-Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. Le correcteur de grammaire est [Grammalecte](https://grammalecte.net) 2.3.0 (Olivier R., **licence GPL v3**, fichiers dans `rust/grammalecte/`), exécuté par [rquickjs](https://crates.io/crates/rquickjs). Comme il est intégré à l'application, Atelier Roman est diffusé sous la même licence, la GPL v3. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
+Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0, fichiers dans `rust/dictionnaires/`) et la bibliothèque [spellbook](https://crates.io/crates/spellbook), entièrement en Rust : rien à installer. Le correcteur de grammaire est [Grammalecte](https://grammalecte.net) 2.3.0 (Olivier R., **licence GPL v3**, fichiers dans `rust/grammalecte/`), exécuté par [rquickjs](https://crates.io/crates/rquickjs). Comme il est intégré à l'application, Graphiarium est diffusé sous la même licence, la GPL v3. L'icône de l'application est `assets/icone.png` (les icônes Android et Windows en sont tirées).
 
 **À venir :** synchronisation Google Drive, dictée hors ligne Whisper, export DOCX/EPUB/PDF.
 
@@ -378,7 +386,7 @@ Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0,
 | Symptôme | Solution |
 | --- | --- |
 | Android : « Application non installée » | Libérez de la place, puis réessayez. Si une ancienne version est installée et que le message parle de conflit, signalez-le avant de désinstaller (vos romans seraient effacés). |
-| Android : la dictée ne démarre pas | Autorisez le micro : **Paramètres** → **Applications** → **Atelier Roman** → **Autorisations** → **Micro**. |
+| Android : la dictée ne démarre pas | Autorisez le micro : **Paramètres** → **Applications** → **Graphiarium** → **Autorisations** → **Micro**. |
 | Ubuntu : « Micro inaccessible » en lançant la dictée | Installez l'outil d'enregistrement : `sudo apt install pulseaudio-utils` (déjà présent sur la plupart des Ubuntu ; le paquet `.deb` l'installe aussi). Vérifiez aussi que le micro est choisi dans **Paramètres** → **Son** → **Entrée**. |
 | Dictée hors ligne : « Le modèle … n'est pas installé » | Réglages → Écriture → Dictée → **Télécharger** (une seule fois). |
 | Dictée hors ligne : le téléchargement échoue | Vérifiez la connexion et la place libre (1 Go conseillé), puis recommencez : un téléchargement interrompu ne laisse rien de cassé. |
@@ -396,4 +404,4 @@ Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0,
 
 ## Licence
 
-Atelier Roman est un logiciel libre, distribué sous la licence publique générale GNU version 3 (GPL v3) : voir le fichier [LICENSE](LICENSE). Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, à condition de redistribuer aussi le code source sous la même licence. Le dictionnaire français (MPL 2.0) et la police PT Serif (SIL Open Font License) gardent leurs propres licences.
+Graphiarium est un logiciel libre, distribué sous la licence publique générale GNU version 3 (GPL v3) : voir le fichier [LICENSE](LICENSE). Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer, à condition de redistribuer aussi le code source sous la même licence. Le dictionnaire français (MPL 2.0) et la police PT Serif (SIL Open Font License) gardent leurs propres licences.

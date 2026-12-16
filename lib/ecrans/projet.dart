@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+
 import '../conflits.dart';
 import '../modele.dart';
 import '../reglages.dart';
@@ -26,6 +27,7 @@ import '../stockage.dart';
 import '../synchro.dart';
 import 'saisie.dart';
 import 'univers.dart';
+import 'icone_ia.dart';
 
 enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant }
 
@@ -522,13 +524,13 @@ class _EcranProjetState extends State<EcranProjet> {
           onTap: () => _choisir(const Selection(Genre.chronologie, '')),
         ),
         ListTile(
-          leading: const Icon(Icons.insights_outlined),
-          title: const Text('Analyse du manuscrit'),
+          leading: const Icon(Icons.bar_chart),
+          title: const Text('Analyse'),
           selected: _selection?.genre == Genre.analyse,
           onTap: () => _choisir(const Selection(Genre.analyse, '')),
         ),
         ListTile(
-          leading: const Icon(Icons.auto_awesome_outlined),
+          leading: const IconeIa(),
           title: const Text('Assistant IA'),
           selected: _selection?.genre == Genre.assistant,
           onTap: () => _choisir(const Selection(Genre.assistant, '')),

@@ -93,7 +93,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
     final dossier = await getDirectoryPath(confirmButtonText: 'Ouvrir');
     if (dossier == null) return;
     if (!await File('$dossier${Platform.pathSeparator}projet.json').exists()) {
-      _erreur("ce dossier n'est pas un roman d'Atelier Roman (il n'y a pas de fichier projet.json).");
+      _erreur("ce dossier n'est pas un roman de Graphiarium (il n'y a pas de fichier projet.json).");
       return;
     }
     await retenirRoman(dossier);
@@ -347,7 +347,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
                     ),
                     const SizedBox(width: 16),
                     Expanded(
-                      child: Text('Atelier Roman', style: texte.displaySmall?.copyWith(fontFamily: 'serif')),
+                      child: Text('Graphiarium', style: texte.displaySmall?.copyWith(fontFamily: 'serif')),
                     ),
                   ],
                 ),

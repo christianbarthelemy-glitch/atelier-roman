@@ -13,7 +13,7 @@ import 'src/rust/api/synchro.dart' as rust;
 import 'stockage.dart';
 
 class CompteNextcloud {
-  CompteNextcloud({this.adresse = '', this.utilisateur = '', this.motDePasse = '', this.dossier = 'Atelier Roman'});
+  CompteNextcloud({this.adresse = '', this.utilisateur = '', this.motDePasse = '', this.dossier = 'Graphiarium'});
 
   String adresse;
   String utilisateur;
@@ -33,7 +33,7 @@ class CompteNextcloud {
     adresse: (j['adresse'] as String?) ?? '',
     utilisateur: (j['utilisateur'] as String?) ?? '',
     motDePasse: (j['motDePasse'] as String?) ?? '',
-    dossier: (j['dossier'] as String?) ?? 'Atelier Roman',
+    dossier: (j['dossier'] as String?) ?? 'Graphiarium',
   );
 }
 

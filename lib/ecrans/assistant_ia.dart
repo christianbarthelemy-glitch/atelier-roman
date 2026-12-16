@@ -7,12 +7,14 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+
 import '../export/livre.dart';
 import '../ia/assistant.dart';
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 import 'reglages.dart';
 import 'reglages_ia.dart' show SuiviTelechargementsIa;
+import 'icone_ia.dart';
 
 class _Chapitre {
   _Chapitre(this.info, this.numero);
@@ -223,7 +225,7 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
     final sansResume = chapitres.where((c) => c.resume.isEmpty).length;
     return ListView(padding: const EdgeInsets.all(20), children: [
       Row(children: [
-        Icon(Icons.auto_awesome_outlined, color: theme.colorScheme.primary),
+        IconeIa(color: theme.colorScheme.primary),
         const SizedBox(width: 8),
         Expanded(child: Text('Assistant IA', style: theme.textTheme.headlineSmall)),
         IconButton(

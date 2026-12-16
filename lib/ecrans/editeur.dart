@@ -716,6 +716,51 @@ class _EditeurSceneState extends State<EditeurScene> {
     _focus.requestFocus();
   }
 
+  void _effacerFormat() {
+    final c = _controleur;
+    if (c == null) return;
+    for (final a in [Attribute.bold, Attribute.italic, Attribute.underline, Attribute.strikeThrough]) {
+      c.formatSelection(Attribute.clone(a, null));
+    }
+    c.formatSelection(const BackgroundAttribute(null));
+    _focus.requestFocus();
+  }
+
+  /// Raccourcis clavier de l'éditeur (les standards des traitements de texte).
+  Map<ShortcutActivator, VoidCallback> get _raccourcis {
+    final c = _controleur;
+    SingleActivator ctrl(LogicalKeyboardKey k, {bool maj = false, bool alt = false}) =>
+        SingleActivator(k, control: true, shift: maj, alt: alt);
+    return {
+      ctrl(LogicalKeyboardKey.keyS): () => _enregistrer(force: true),
+      ctrl(LogicalKeyboardKey.keyF): () => _ouvrirRecherche(),
+      ctrl(LogicalKeyboardKey.keyH): () => _ouvrirRecherche(remplacer: true),
+      if (c != null) ...{
+        ctrl(LogicalKeyboardKey.keyY): () => c.hasRedo ? c.redo() : null,
+        ctrl(LogicalKeyboardKey.keyX, maj: true): () => _basculer(Attribute.strikeThrough),
+        ctrl(LogicalKeyboardKey.keyL): () => _basculer(Attribute.leftAlignment),
+        ctrl(LogicalKeyboardKey.keyE): () => _basculer(Attribute.centerAlignment),
+        ctrl(LogicalKeyboardKey.keyR): () => _basculer(Attribute.rightAlignment),
+        ctrl(LogicalKeyboardKey.keyJ): () => _basculer(Attribute.justifyAlignment),
+        ctrl(LogicalKeyboardKey.digit7, maj: true): () => _basculer(Attribute.ol),
+        ctrl(LogicalKeyboardKey.digit8, maj: true): () => _basculer(Attribute.ul),
+        ctrl(LogicalKeyboardKey.digit1, alt: true): () => _choisirStyleBloc('h1'),
+        ctrl(LogicalKeyboardKey.digit2, alt: true): () => _choisirStyleBloc('h2'),
+        ctrl(LogicalKeyboardKey.digit3, alt: true): () => _choisirStyleBloc('h3'),
+        ctrl(LogicalKeyboardKey.digit0, alt: true): () => _choisirStyleBloc(null),
+        // Clavier AZERTY : la rangée du haut donne & é " … à sans Maj.
+        ctrl(LogicalKeyboardKey.ampersand, alt: true): () => _choisirStyleBloc('h1'),
+        ctrl(const LogicalKeyboardKey(0xe9), alt: true): () => _choisirStyleBloc('h2'),
+        ctrl(LogicalKeyboardKey.quote, alt: true): () => _choisirStyleBloc('h3'),
+        ctrl(const LogicalKeyboardKey(0xe0), alt: true): () => _choisirStyleBloc(null),
+        ctrl(LogicalKeyboardKey.keyQ, maj: true): () => _choisirStyleBloc('citation'),
+        ctrl(LogicalKeyboardKey.space): _effacerFormat,
+        ctrl(LogicalKeyboardKey.backslash): _effacerFormat,
+      },
+      if (widget.onConcentration != null) const SingleActivator(LogicalKeyboardKey.f11): widget.onConcentration!,
+    };
+  }
+
   bool _surligne() => _controleur?.getSelectionStyle().attributes['background'] != null;
 
   void _basculerSurligneur() {
@@ -758,17 +803,17 @@ class _EditeurSceneState extends State<EditeurScene> {
         child: _disposerBarre(
           [
             IconButton(icon: const Icon(Icons.undo), tooltip: 'Annuler (Ctrl+Z)', onPressed: c.hasUndo ? c.undo : null),
-            IconButton(icon: const Icon(Icons.redo), tooltip: 'Rétablir (Ctrl+Maj+Z)', onPressed: c.hasRedo ? c.redo : null),
+            IconButton(icon: const Icon(Icons.redo), tooltip: 'Rétablir (Ctrl+Y ou Ctrl+Maj+Z)', onPressed: c.hasRedo ? c.redo : null),
             trait,
             bouton(Icons.format_bold, 'Gras (Ctrl+B)', Attribute.bold),
             bouton(Icons.format_italic, 'Italique (Ctrl+I)', Attribute.italic),
             bouton(Icons.format_underline, 'Souligné (Ctrl+U)', Attribute.underline),
-            bouton(Icons.format_strikethrough, 'Barré', Attribute.strikeThrough),
+            bouton(Icons.format_strikethrough, 'Barré (Ctrl+Maj+X)', Attribute.strikeThrough),
             trait,
-            bouton(Icons.format_align_left, 'Aligner à gauche', Attribute.leftAlignment),
-            bouton(Icons.format_align_center, 'Centrer', Attribute.centerAlignment),
-            bouton(Icons.format_align_right, 'Aligner à droite', Attribute.rightAlignment),
-            bouton(Icons.format_align_justify, 'Justifier', Attribute.justifyAlignment),
+            bouton(Icons.format_align_left, 'Aligner à gauche (Ctrl+L)', Attribute.leftAlignment),
+            bouton(Icons.format_align_center, 'Centrer (Ctrl+E)', Attribute.centerAlignment),
+            bouton(Icons.format_align_right, 'Aligner à droite (Ctrl+R)', Attribute.rightAlignment),
+            bouton(Icons.format_align_justify, 'Justifier (Ctrl+J)', Attribute.justifyAlignment),
             trait,
             PopupMenuButton<String?>(
               tooltip: 'Style du paragraphe',
@@ -784,8 +829,8 @@ class _EditeurSceneState extends State<EditeurScene> {
               ),
             ),
             trait,
-            bouton(Icons.format_list_numbered, 'Liste numérotée', Attribute.ol),
-            bouton(Icons.format_list_bulleted, 'Liste à puces', Attribute.ul),
+            bouton(Icons.format_list_numbered, 'Liste numérotée (Ctrl+Maj+7)', Attribute.ol),
+            bouton(Icons.format_list_bulleted, 'Liste à puces (Ctrl+Maj+8)', Attribute.ul),
             trait,
             IconButton(
               icon: const Icon(Icons.more_horiz),
@@ -800,14 +845,8 @@ class _EditeurSceneState extends State<EditeurScene> {
             ),
             IconButton(
               icon: const Icon(Icons.format_clear),
-              tooltip: 'Effacer la mise en forme',
-              onPressed: () {
-                for (final a in [Attribute.bold, Attribute.italic, Attribute.underline, Attribute.strikeThrough]) {
-                  c.formatSelection(Attribute.clone(a, null));
-                }
-                c.formatSelection(const BackgroundAttribute(null));
-                _focus.requestFocus();
-              },
+              tooltip: 'Effacer la mise en forme (Ctrl+Espace)',
+              onPressed: _effacerFormat,
             ),
             PopupMenuButton<int>(
               tooltip: fiches.isEmpty ? "Créez d'abord une fiche" : "Insérer l'image d'une fiche",
@@ -1211,11 +1250,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     );
 
     return CallbackShortcuts(
-      bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () => _enregistrer(force: true),
-        const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => _ouvrirRecherche(),
-        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () => _ouvrirRecherche(remplacer: true),
-      },
+      bindings: _raccourcis,
       child: Container(
         color: r.couleurFond == null ? theme.colorScheme.surfaceContainerLowest : Color(r.couleurFond!),
         child: Center(

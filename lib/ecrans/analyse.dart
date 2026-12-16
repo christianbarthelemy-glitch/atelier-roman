@@ -169,7 +169,7 @@ class _EcranAnalyseState extends State<EcranAnalyse> {
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
       children: [
         Wrap(spacing: 12, runSpacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          Text('Analyse du manuscrit', style: theme.textTheme.headlineSmall),
+          Text('Analyse', style: theme.textTheme.headlineSmall),
           SegmentedButton<bool>(
             segments: const [
               ButtonSegment(value: false, label: Text('Chapitres'), icon: Icon(Icons.menu_book_outlined)),

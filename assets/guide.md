@@ -1,29 +1,51 @@
-# Guide d'Atelier Roman
+# Guide de Graphiarium
 
-Atelier Roman sert à écrire un roman découpé en **chapitres** et en **scènes**, avec des **fiches** (personnages, lieux…), une **chronologie**, une **boîte à idées**, des correcteurs d'orthographe et de grammaire, et la dictée vocale.
+Graphiarium sert à écrire un roman découpé en **chapitres** et en **scènes** (et, si vous le souhaitez, en **livres**), avec des **fiches** (personnages, lieux…), une **chronologie**, une **boîte à idées**, des correcteurs d'orthographe et de grammaire, et la dictée vocale.
 
 Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appareil (par défaut `Documents/Romans`). Ils restent lisibles sans le logiciel.
 
 ## Pour commencer
+
+![L'écran d'accueil](resource:assets/captures/accueil.png)
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes ». Il contient un personnage, un lieu, une image liée et une petite chronologie : idéal pour essayer.
 - **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés.
 - **Ouvrir un dossier…** : ouvre un roman rangé ailleurs. Il reste ensuite dans la liste « Mes romans ».
 - **Gérer un roman** : le bouton ⋮ à droite de chaque roman permet de le **renommer** (titre et, au choix, nom du dossier), le **dupliquer**, le **déplacer** dans un autre dossier, **ouvrir son dossier** (sur ordinateur) ou le **mettre à la corbeille**. La **corbeille**, en bas de l'écran d'accueil, permet de restaurer un roman ou de le supprimer définitivement. Elle reste sur l'appareil : avec la synchronisation Nextcloud, un roman mis à la corbeille est aussi retiré de Nextcloud, mais sa copie de la corbeille reste récupérable ici.
 
-Dans un roman, le **panneau de gauche** liste les chapitres et les scènes, puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Boîte à idées, Relations, Chronologie, Analyse du manuscrit, Réglages et Aide (?).
+Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Boîte à idées, Relations, Chronologie, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
+
+![Un roman ouvert : le panneau de gauche et l'éditeur](resource:assets/captures/editeur.png)
 
 ## Écrire
 
-### Chapitres et scènes
+### Livres, chapitres et scènes
 
-- **+** à côté de « Manuscrit » : nouveau chapitre. **+** à côté d'un chapitre : nouvelle scène.
+Le manuscrit est découpé par défaut en **chapitres**, eux-mêmes découpés en **scènes** (Chapitre > Scène). Un long roman ou une saga peut ajouter un niveau au-dessus : les **livres** (Livre > Chapitre > Scène), par exemple « Livre I », « Livre II. Le large »…
+
+- **+** à droite de « Manuscrit » : nouveau **chapitre**, ou nouveau **livre** si le roman est découpé en livres. **+** à droite d'un livre : nouveau chapitre dans ce livre. **+** à droite d'un chapitre : nouvelle scène.
+- La flèche à gauche d'un livre ou d'un chapitre le **plie ou le déplie**. Les scènes d'un chapitre ne s'affichent que s'il est déplié ; le chapitre de la scène ouverte est déplié tout seul.
+- **Glisser-déposer** : attrapez une scène, un chapitre ou un livre avec la souris (sur tablette ou téléphone : appui long) et lâchez-le à sa nouvelle place. Lâché **sur** un chapitre, une scène va à la fin de ce chapitre ; lâché **sur** un livre, un chapitre va à la fin de ce livre ; lâché **entre** deux éléments, il se range entre eux. Les fichiers sont renumérotés tout seuls.
+- Le bouton **⋮** d'un livre ou d'un chapitre (ou un clic droit) permet de le **renommer** ou de le **supprimer**. Un élément supprimé n'est pas perdu tout de suite : il est rangé dans le dossier de l'application (`elements-supprimes`).
 - Touchez une scène pour l'ouvrir. Son titre se modifie directement en haut de la page.
 - Au-dessus du texte, deux cadres : **Description du chapitre** et **Objectifs du récit**. Le petit bouton ⌃ à droite du titre du chapitre les masque ou les affiche.
 
+![Glisser une scène vers un autre chapitre](resource:assets/captures/glisser.png)
+
+#### Choisir le découpage
+
+- **Pour tous les romans** : Réglages → Écriture → **Découpage du manuscrit**. Ce choix vaut pour les nouveaux romans et pour ceux qui n'en ont pas choisi un autre.
+- **Pour un roman en particulier** : bouton **⋮** à droite de « Manuscrit » → **Découpage de ce roman**.
+
+![Le découpage d'un roman, menu ⋮ à droite de « Manuscrit »](resource:assets/captures/decoupage.png)
+
+En passant à **Livre > Chapitre > Scène**, vos chapitres sont rangés dans un premier livre, « Livre I », que vous pouvez renommer ; le **+** de « Manuscrit » crée les livres suivants. En revenant à **Chapitre > Scène**, les livres disparaissent et leurs chapitres se suivent dans l'ordre (l'application demande confirmation). Dans l'aperçu et dans les exports, le titre de chaque livre précède son premier chapitre.
+
+![Un roman en deux livres](resource:assets/captures/livres.png)
+
 ### La barre d'outils
 
-Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (format et typographie), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée.
+Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (format et typographie), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
 
 Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** (plein écran) est à gauche du titre du chapitre ; l'**Aperçu du livre** est dans le panneau de gauche.
 
@@ -109,8 +131,9 @@ Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`,
 
 **Boîte à idées**, en bas du panneau de gauche. Tapez une idée dans le cadre du haut puis **Noter** (ou **Ctrl + Entrée**) ; sur Android, le micro permet de la dicter. Un mot précédé de `#` devient une étiquette (`#intrigue`) : touchez une étiquette pour ne voir que ces idées. Touchez une idée pour la compléter, la supprimer, ou **Créer la scène** dans le chapitre choisi.
 
-## Analyse du manuscrit
+## Analyse
 
+Bouton **Analyse** en bas du panneau de gauche. 
 Nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description.
 
 ## Assistant IA
@@ -178,8 +201,8 @@ Le nom d'auteur saisi apparaît sur la page de titre. La mise en pages (format, 
 
 Elle copie vos romans dans un dossier de votre Nextcloud et récupère ce que vous avez écrit sur un autre appareil.
 
-1. Dans Nextcloud (navigateur) : votre avatar → **Paramètres personnels** → **Sécurité** → section **Appareils & sessions** : tapez `Atelier Roman`, puis **Créer un nouveau mot de passe d'application**. Copiez l'identifiant et le mot de passe affichés.
-2. Dans Atelier Roman : Réglages → **Sauvegarde** → **Nextcloud** : activez la synchronisation, puis remplissez l'adresse du serveur (`https://…`), l'identifiant, le mot de passe d'application et le dossier. Touchez **Tester la connexion**.
+1. Dans Nextcloud (navigateur) : votre avatar → **Paramètres personnels** → **Sécurité** → section **Appareils & sessions** : tapez `Graphiarium`, puis **Créer un nouveau mot de passe d'application**. Copiez l'identifiant et le mot de passe affichés.
+2. Dans Graphiarium : Réglages → **Sauvegarde** → **Nextcloud** : activez la synchronisation, puis remplissez l'adresse du serveur (`https://…`), l'identifiant, le mot de passe d'application et le dossier. Touchez **Tester la connexion**.
 3. Faites la même chose sur chaque appareil, avec le même dossier.
 
 La synchronisation se fait à l'ouverture, au retour à la liste des romans, en fermant les réglages, et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un fichier a été modifié sur deux appareils, les deux versions sont gardées. La plus récente garde son nom, l'autre devient une copie « (conflit …) ». Sur un appareil qui se synchronise pour la première fois (nouvelle tablette, par exemple), c'est toujours la version du cloud qui garde le nom.
@@ -191,22 +214,39 @@ Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de 
 Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 
 - **Apparence** : thème clair, sombre ou celui du système ; couleurs du fond et de la page ; taille de l'interface.
-- **Écriture** : format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; dictée.
+- **Écriture** : découpage du manuscrit (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; dictée.
 - **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.
-- **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, Nextcloud.
+- **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, Nextcloud, et **Données de l'application** (voir « Désinstaller »).
 - **Modèles de fiches** : voir « Fiches et Univers ».
 - **Types de relations** : voir « Relations entre fiches ».
+
+![Réglages → Écriture : le découpage par défaut](resource:assets/captures/reglages-decoupage.png)
 
 ## Raccourcis clavier
 
 | Touches | Action |
 | --- | --- |
 | Ctrl + S | Enregistrer |
-| Échap | Quitter le mode concentration, l'aperçu ou la recherche |
+| Ctrl + Z | Annuler |
+| Ctrl + Y ou Ctrl + Maj + Z | Rétablir |
+| Ctrl + C, Ctrl + X, Ctrl + V | Copier, couper, coller |
+| Ctrl + A | Tout sélectionner |
+| Ctrl + B | Gras |
+| Ctrl + I | Italique |
+| Ctrl + U | Souligné |
+| Ctrl + Maj + X | Barré |
+| Ctrl + L, Ctrl + E, Ctrl + R, Ctrl + J | Aligner à gauche, centrer, aligner à droite, justifier |
+| Ctrl + Alt + 1, 2 ou 3 | Titre 1, 2 ou 3 (sur clavier AZERTY, les touches & é " suffisent) |
+| Ctrl + Alt + 0 | Paragraphe normal |
+| Ctrl + Maj + Q | Citation |
+| Ctrl + Maj + 7 | Liste numérotée |
+| Ctrl + Maj + 8 | Liste à puces |
+| Ctrl + Espace | Effacer la mise en forme |
 | Ctrl + F | Rechercher dans la scène |
 | Ctrl + H | Rechercher et remplacer |
-| Ctrl + Z / Ctrl + Maj + Z | Annuler / rétablir |
-| Ctrl + B, Ctrl + I, Ctrl + U | Gras, italique, souligné |
+| Entrée / Maj + Entrée | Occurrence suivante / précédente (dans la recherche) |
+| F11 | Mode concentration |
+| Échap | Quitter le mode concentration, l'aperçu ou la recherche |
 | Ctrl + Entrée | Noter une idée (boîte à idées) |
 | Clic droit | Corrections (orthographe et grammaire) |
 
@@ -215,3 +255,15 @@ Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 Quand vous choisissez une image (portrait d'une fiche, image dans le texte), elle est copiée dans le dossier `medias` du roman. Si la même image y est déjà, elle est réutilisée au lieu d'être copiée une nouvelle fois.
 
 Pour faire le ménage : dans la liste des romans, menu **⋮** du roman → **Retirer les images inutilisées…**. L'application montre les images qu'aucune scène ni aucune fiche n'utilise ; **Retirer** les range dans le dossier de l'application (`images-retirees`), d'où vous pouvez encore les récupérer.
+
+## Désinstaller
+
+Désinstaller le logiciel **ne supprime ni vos romans ni les données de l'application** : modèles d'IA et de dictée (plusieurs gigaoctets parfois), réglages, compte Nextcloud, clés des IA en ligne, dictionnaire personnel, corbeille. Pour faire place nette, **avant** de désinstaller :
+
+1. Réglages → **Sauvegarde** → **Données de l'application**. Chaque catégorie affiche la place qu'elle occupe et peut être supprimée seule (la poubelle à droite).
+2. **Tout supprimer avant de désinstaller** efface tout ce dossier d'un coup. Vos romans ne sont **jamais** touchés : ils restent dans leur dossier (Réglages → Sauvegarde → Dossier des romans).
+3. Désinstallez ensuite le logiciel comme d'habitude (sous Ubuntu : `sudo apt remove graphiarium`).
+
+![Les données de l'application](resource:assets/captures/donnees.png)
+
+Sur Android, attention : vos romans sont rangés **dans** l'application. La désinstaller les efface ; synchronisez-les avec Nextcloud ou exportez-les d'abord.
