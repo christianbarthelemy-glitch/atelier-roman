@@ -107,6 +107,18 @@ Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`,
 
 Nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description.
 
+## Exporter le livre
+
+**Exporter le livre**, en bas du panneau de gauche : tout le manuscrit, chapitre par chapitre, en un seul fichier.
+
+- **PDF** : mis en pages au format du livre (poche, roman, A5…), prêt à imprimer ou à envoyer. Page de titre, chaque chapitre sur une nouvelle page, numéros de page.
+- **Word (DOCX)** : pour Microsoft Word, Google Docs, ou un éditeur qui demande un .docx.
+- **LibreOffice (ODT)** : le format libre de LibreOffice Writer.
+- **ePub** : livre numérique pour liseuse, avec table des matières.
+- **Markdown** : texte brut ; les images sont copiées dans un dossier `images` à côté du fichier.
+
+Le nom d'auteur saisi apparaît sur la page de titre. La mise en pages (format, taille du texte, interligne, alignement, alinéa) est celle de Réglages → Écriture → *Mise en pages du livre* et *Aperçu*. Les images liées aux fiches sont reprises avec leur légende. Sur Android, le fichier est rangé dans le dossier `exports` du roman.
+
 ## Synchronisation Nextcloud
 
 Elle copie vos romans dans un dossier de votre Nextcloud et récupère ce que vous avez écrit sur un autre appareil.

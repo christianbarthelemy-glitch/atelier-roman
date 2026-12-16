@@ -117,6 +117,7 @@ class _APropos extends StatelessWidget {
                     const SizedBox(height: 8),
                     const Text('• Correcteur de grammaire : Grammalecte, par Olivier R. (licence GPL v3).'),
                     const Text('• Dictionnaire orthographique français de Grammalecte (licence MPL 2.0).'),
+                    const Text('• Police des PDF exportés : PT Serif, par ParaType (licence SIL Open Font License 1.1).'),
                     const Text('• Interface : Flutter et flutter_quill ; cœur : Rust.'),
                     const SizedBox(height: 12),
                     Wrap(

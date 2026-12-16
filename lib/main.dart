@@ -1,3 +1,5 @@
+// ignore_for_file: deprecated_member_use
+import 'package:flutter_localizations/flutter_localizations.dart' as flutter_loc show GlobalMaterialLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,6 +50,9 @@ class AtelierRoman extends StatelessWidget {
       supportedLocales: const [Locale('fr', 'FR')],
       localizationsDelegates: [
         GlobalMaterialLocalizations.delegate,
+        // Les menus de l'éditeur (clic droit) viennent de la bibliothèque Material
+        // de Flutter : ils ont besoin de ses propres traductions.
+        flutter_loc.GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         FlutterQuillLocalizations.delegate,
       ],

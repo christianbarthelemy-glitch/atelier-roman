@@ -10,6 +10,7 @@ import 'idees.dart';
 import 'aide.dart';
 import 'relations.dart';
 import 'editeur.dart';
+import 'export.dart';
 import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
@@ -229,6 +230,11 @@ class _EcranProjetState extends State<EcranProjet> {
     await _recharger(); // les modèles de fiches ont pu changer
   }
 
+  Future<void> _exporter() async {
+    if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+    await DialogueExport.ouvrir(context, _projet, onReglages: () => _reglages(OngletReglages.ecriture));
+  }
+
   /// Bouton engrenage, en bas du panneau de gauche.
   Widget _piedPanneau(BuildContext context) => ListTileTheme(
       data: const ListTileThemeData(dense: true, visualDensity: VisualDensity(vertical: -2)),
@@ -256,6 +262,11 @@ class _EcranProjetState extends State<EcranProjet> {
           title: const Text('Analyse du manuscrit'),
           selected: _selection?.genre == Genre.analyse,
           onTap: () => _choisir(const Selection(Genre.analyse, '')),
+        ),
+        ListTile(
+          leading: const Icon(Icons.ios_share),
+          title: const Text('Exporter le livre'),
+          onTap: _exporter,
         ),
         ListenableBuilder(
           listenable: Synchro.instance,
