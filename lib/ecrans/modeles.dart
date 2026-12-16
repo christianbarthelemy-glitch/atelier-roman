@@ -156,6 +156,38 @@ class _EditeurModelesState extends State<EditeurModeles> {
     await _charger(selection: retour ? id : null);
   }
 
+  Future<void> _menuOnglet(Modele m, String onglet) async {
+    final choix = await showDialog<String>(
+      context: context,
+      builder: (c) => SimpleDialog(
+        title: Text('Onglet « $onglet »'),
+        children: [
+          SimpleDialogOption(onPressed: () => Navigator.pop(c, 'renommer'), child: const Text('Renommer…')),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(c, 'supprimer'),
+            child: Text(m.onglets.length > 1
+                ? 'Supprimer (ses champs passent dans un autre onglet)'
+                : 'Supprimer (la fiche n\'aura plus d\'onglets)'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    if (choix == 'renommer') {
+      final nom = await demanderTexte(context, titre: "Renommer l'onglet", libelle: 'Nom', valeur: onglet);
+      if (nom == null || nom == onglet) return;
+      setState(() {
+        m.renommerOnglet(onglet, nom);
+        _modifie = true;
+      });
+    } else if (choix == 'supprimer') {
+      setState(() {
+        m.supprimerOnglet(onglet);
+        _modifie = true;
+      });
+    }
+  }
+
   void _message(String t) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t)));
   }
@@ -236,6 +268,46 @@ class _EditeurModelesState extends State<EditeurModeles> {
         const SizedBox(height: 4),
         Text('Fichier : $id.schema.json', style: theme.textTheme.bodySmall),
         const SizedBox(height: 16),
+        Text('Onglets', style: theme.textTheme.titleMedium),
+        Text(
+          m.onglets.isEmpty
+              ? 'Sans onglet, tous les champs de la fiche se suivent. Ajoutez des onglets (Identité, Apparence, Histoire…) '
+                  'pour ranger les champs : chacun choisit ensuite son onglet.'
+              : "Les fiches s'affichent avec ces onglets, dans cet ordre. Un champ sans onglet va dans le premier.",
+          style: theme.textTheme.bodySmall,
+        ),
+        const SizedBox(height: 8),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          for (final (i, o) in m.onglets.indexed)
+            InputChip(
+              label: Text('$o (${m.champsDe(o).length})'),
+              avatar: i == 0 ? null : const Icon(Icons.chevron_left, size: 18),
+              onPressed: i == 0
+                  ? null
+                  : () => setState(() {
+                        m.onglets.insert(i - 1, m.onglets.removeAt(i));
+                        _modifie = true;
+                      }),
+              tooltip: i == 0 ? null : 'Avancer cet onglet',
+              deleteIcon: const Icon(Icons.more_vert, size: 18),
+              deleteButtonTooltipMessage: 'Renommer ou supprimer',
+              onDeleted: () => _menuOnglet(m, o),
+            ),
+          ActionChip(
+            avatar: const Icon(Icons.add, size: 18),
+            label: const Text('Ajouter un onglet'),
+            onPressed: () async {
+              final nom = await demanderTexte(context,
+                  titre: 'Nouvel onglet', libelle: 'Nom', valeur: m.onglets.isEmpty ? 'Identité' : '');
+              if (nom == null || m.onglets.contains(nom)) return;
+              setState(() {
+                m.onglets.add(nom);
+                _modifie = true;
+              });
+            },
+          ),
+        ]),
+        const SizedBox(height: 16),
         Text('Champs', style: theme.textTheme.titleMedium),
         Text('Glissez la poignée ≡ pour changer l\'ordre.', style: theme.textTheme.bodySmall),
         const SizedBox(height: 8),
@@ -256,6 +328,7 @@ class _EditeurModelesState extends State<EditeurModeles> {
                 index: i,
                 champ: m.champs[i],
                 typesFiches: autresTypes,
+                onglets: m.onglets,
                 titreType: (t) => (_json(t)?['title'] as String?) ?? t,
                 onChange: _change,
                 onSupprimer: () => setState(() {
@@ -393,9 +466,11 @@ class _LigneChamp extends StatefulWidget {
     required this.titreType,
     required this.onChange,
     required this.onSupprimer,
+    this.onglets = const [],
   });
   final int index;
   final Champ champ;
+  final List<String> onglets;
   final List<String> typesFiches;
   final String Function(String id) titreType;
   final VoidCallback onChange;
@@ -459,6 +534,21 @@ class _LigneChampState extends State<_LigneChamp> {
                     },
                   ),
                 ),
+                if (widget.onglets.isNotEmpty)
+                  SizedBox(
+                    width: 220,
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey('onglet-${widget.onglets.join('|')}'),
+                      initialValue: widget.onglets.contains(c.onglet) ? c.onglet : widget.onglets.first,
+                      isDense: true,
+                      decoration: const InputDecoration(labelText: 'Onglet', isDense: true, border: OutlineInputBorder()),
+                      items: [for (final o in widget.onglets) DropdownMenuItem(value: o, child: Text(o))],
+                      onChanged: (o) {
+                        c.onglet = o;
+                        widget.onChange();
+                      },
+                    ),
+                  ),
               ]),
               const SizedBox(height: 8),
               TextField(

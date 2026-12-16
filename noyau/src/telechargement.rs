@@ -40,7 +40,7 @@ impl<R: Read> Read for Compteur<'_, R> {
         if n == 0 || self.dernier.elapsed() >= Duration::from_millis(100) {
             self.dernier = Instant::now();
             if !(self.progression)(self.recus, self.total) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "téléchargement annulé"));
+                return Err(io::Error::other("téléchargement annulé"));
             }
         }
         Ok(n)

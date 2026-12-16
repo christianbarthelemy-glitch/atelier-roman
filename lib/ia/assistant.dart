@@ -1,6 +1,7 @@
 // Assistant d'écriture : l'IA locale au service du manuscrit (reformuler,
 // corriger, développer, résumer, moments clés, cohérence, lecture d'image).
-// Tout se passe sur l'appareil : aucun texte n'est envoyé sur Internet.
+// Par défaut tout se passe sur l'appareil ; si l'utilisateur le choisit, un
+// service en ligne (lib/ia/en_ligne.dart) remplace le modèle local.
 import 'dart:async';
 import 'dart:io';
 
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../reglages.dart';
 import '../src/rust/api/ia.dart';
+import 'en_ligne.dart';
 import 'modeles.dart';
 
 const stylesIa = <String, String>{
@@ -62,8 +64,17 @@ class AssistantIa extends ChangeNotifier {
     return j == null ? null : FichierModele.depuisJson(j);
   }
 
-  /// Vrai si un modèle est choisi et présent sur l'appareil.
+  bool get enLigne => Reglages.instance.iaEnLigne;
+
+  /// Mémoire de lecture utilisée (en jetons).
+  int get contexte => enLigne ? Reglages.instance.iaContexteEnLigne : Reglages.instance.iaContexte;
+
+  /// Nom du modèle utilisé, pour l'affichage.
+  String? get nomModele => enLigne ? '${IaEnLigne.instance.modele} (${IaEnLigne.instance.fournisseur.nom})' : choisi?.titre;
+
+  /// Vrai si un modèle est choisi et présent sur l'appareil (ou si le service en ligne est configuré).
   Future<bool> pret() async {
+    if (enLigne) return IaEnLigne.instance.pret();
     final m = choisi;
     if (m == null) return false;
     return File(m.chemin(await dossierModelesIa())).exists();
@@ -71,6 +82,19 @@ class AssistantIa extends ChangeNotifier {
 
   /// Charge le modèle choisi si ce n'est pas déjà fait (ou si la mémoire de lecture a changé).
   Future<InfosModele> preparer() async {
+    if (enLigne) {
+      final e = IaEnLigne.instance;
+      if (!await e.pret()) {
+        throw IaException("Le service en ligne n'est pas configuré (clé d'accès ou modèle manquant) : ouvrez Réglages → Assistant IA.");
+      }
+      return InfosModele(
+        nom: e.modele,
+        architecture: e.fournisseur.nom,
+        contexteEntrainement: this.contexte,
+        contexte: this.contexte,
+        vision: true,
+      );
+    }
     final m = choisi;
     if (m == null) throw const IaException("Aucun modèle choisi : ouvrez Réglages → Assistant IA pour en installer un.");
     final racine = await dossierModelesIa();
@@ -115,6 +139,14 @@ class AssistantIa extends ChangeNotifier {
     generation = true;
     notifyListeners();
     try {
+      if (enLigne) {
+        try {
+          yield* IaEnLigne.instance.generer(messages, image: image, maxJetons: maxJetons, temperature: temperature);
+        } on IaEnLigneException catch (e) {
+          throw IaException(e.message);
+        }
+        return;
+      }
       await for (final f in genererIa(messages: messages, image: image, maxJetons: maxJetons, temperature: temperature)) {
         if (f.erreur != null) throw IaException(f.erreur!);
         if (f.fini) break;
@@ -135,10 +167,10 @@ class AssistantIa extends ChangeNotifier {
     return sb.toString().trim();
   }
 
-  void arreter() => annulerIa();
+  void arreter() => enLigne ? IaEnLigne.instance.arreter() : annulerIa();
 
   /// Jetons disponibles pour le texte à traiter, une fois la consigne et la réponse comptées.
-  int placePourTexte({int reponse = 1024}) => Reglages.instance.iaContexte - reponse - 600;
+  int placePourTexte({int reponse = 1024}) => contexte - reponse - 600;
 }
 
 class IaException implements Exception {

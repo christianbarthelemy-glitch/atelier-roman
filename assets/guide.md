@@ -8,7 +8,8 @@ Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appa
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes ». Il contient un personnage, un lieu, une image liée et une petite chronologie : idéal pour essayer.
 - **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés.
-- **Ouvrir un dossier…** : ouvre un roman rangé ailleurs.
+- **Ouvrir un dossier…** : ouvre un roman rangé ailleurs. Il reste ensuite dans la liste « Mes romans ».
+- **Gérer un roman** : le bouton ⋮ à droite de chaque roman permet de le **renommer** (titre et, au choix, nom du dossier), le **dupliquer**, le **déplacer** dans un autre dossier, **ouvrir son dossier** (sur ordinateur) ou le **mettre à la corbeille**. La **corbeille**, en bas de l'écran d'accueil, permet de restaurer un roman ou de le supprimer définitivement. Elle reste sur l'appareil : avec la synchronisation Nextcloud, un roman mis à la corbeille est aussi retiré de Nextcloud, mais sa copie de la corbeille reste récupérable ici.
 
 Dans un roman, le **panneau de gauche** liste les chapitres et les scènes, puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Boîte à idées, Relations, Chronologie, Analyse du manuscrit, Réglages et Aide (?).
 
@@ -77,8 +78,9 @@ Dans Réglages → Écriture, vous pouvez désactiver la grammaire, ou vérifier
 
 - Dans le panneau de gauche, la section **Univers** regroupe les fiches par type (Personnages, Lieux…). Chaque type est **fermé** par défaut : touchez-le pour l'ouvrir et voir ses fiches, retouchez-le pour le refermer. La flèche à côté d'« Univers » replie toute la section.
 - **+** à côté d'un type : nouvelle fiche.
-- **Vue Univers** : touchez **UNIVERS** (ou le bouton ▦) pour voir toutes les fiches en **cartes**, avec un filtre par type et une recherche. Touchez une carte pour ouvrir la fiche. Ce qu'affichent les cartes (nom, type, image, rôle, âge ou date de naissance, nombre de relations et de scènes) et leur taille se règlent dans Réglages → **Univers**.
+- **Vue Univers** : touchez **UNIVERS** (ou le bouton ▦) pour voir toutes les fiches en **cartes**, avec un filtre par type et une recherche. Touchez une carte pour ouvrir la fiche. Ce qu'affichent les cartes (nom, type, image, rôle, nombre de relations et de scènes) et leur taille se règlent dans Réglages → **Univers**.
 - Les champs d'une fiche viennent de son **modèle**. Pour les changer : Réglages → **Modèles de fiches**. Pour chaque champ : son nom, une explication, et son type (texte court, texte long, nombre, date, case à cocher, liste de choix, image, lien vers une autre fiche). **Nouveau type de fiche** crée par exemple « Objets » ou « Époques ».
+- **Onglets** : dans le même écran, « Ajouter un onglet » (Identité, Apparence, Histoire…) range les champs de la fiche en onglets. Chaque champ choisit son onglet dans la liste « Onglet » ; le menu ⋮ d'un onglet le renomme ou le supprime (ses champs vont alors dans un autre onglet), et la flèche ‹ l'avance d'une place. Sans onglet, les champs se suivent comme avant.
 - **Application** : modèles communs à tous vos romans. **Ce roman** : une version propre à ce roman, qui remplace celle de l'application pour lui seul.
 
 ## Relations entre fiches
@@ -107,18 +109,32 @@ Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`,
 
 Nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description.
 
-## Assistant IA (local)
+## Assistant IA
 
-Une intelligence artificielle qui tourne **sur votre appareil** : votre texte n'est jamais envoyé sur Internet. Il faut seulement télécharger un modèle une fois.
+Une intelligence artificielle qui reformule, corrige, développe, résume et relit. En haut de Réglages → **Assistant IA**, choisissez où elle travaille :
+
+- **Sur cet appareil** : votre texte n'est jamais envoyé sur Internet. Il faut seulement télécharger un modèle une fois.
+- **En ligne** : un service sur Internet fait le travail (voir « IA en ligne » plus bas).
 
 ### Installer un modèle
 
 Réglages → **Assistant IA**. L'écran indique la mémoire de votre appareil et, pour chaque modèle, la mémoire nécessaire (vert : à l'aise ; orange : juste ; rouge : trop lourd).
 
-- **Modèles conseillés** : Gemma 4 de Google (licence libre Apache 2.0), en trois tailles. *Léger* pour 8 Go de mémoire, *Standard* (le bon compromis), *Grand* pour 16 Go et plus. Tous savent lire les images. Touchez **Télécharger** (de 3 à 7,5 Go) ; un téléchargement interrompu reprend où il s'était arrêté.
+- **Modèles conseillés** : Gemma 4 de Google (licence libre Apache 2.0), en trois tailles. *Léger* pour 8 Go de mémoire, *Standard* (le bon compromis), *Grand* pour 16 Go et plus. Tous savent lire les images. Touchez **Télécharger** (de 3 à 7,5 Go). L'avancement (pourcentage, vitesse, temps restant) s'affiche en haut de l'onglet, sur l'écran d'accueil et dans l'Assistant IA ; vous pouvez continuer à écrire pendant ce temps. Un téléchargement interrompu reprend où il s'était arrêté.
 - **Chercher sur Hugging Face** : n'importe quel modèle au format GGUF (Mistral, Qwen, Llama…). Choisissez un dépôt, puis un fichier : *Q4* est le bon compromis, *Q8* plus fidèle mais deux fois plus lourd. Les modèles trop lourds ou d'une famille que le moteur ne connaît pas ne peuvent pas être téléchargés.
 - **Importer un modèle (.gguf)** : un fichier déjà présent sur votre appareil, avec éventuellement son fichier de projection d'images (*mmproj*).
+- **Modèles sur le disque** : tous les fichiers de modèles présents sur l'appareil, avec leur taille, y compris les téléchargements interrompus. La corbeille 🗑 supprime un fichier pour libérer de la place ; **Ouvrir le dossier** (sur ordinateur) montre où ils sont rangés.
 - **Mémoire de lecture** : la quantité de texte que l'IA lit d'un coup. *Prudent* (4 000 jetons) suffit pour reformuler ; *Large* ou *Très large* pour résumer des chapitres entiers, si la mémoire de l'appareil le permet.
+
+### IA en ligne
+
+Choisissez **En ligne**, puis le **service** : Mistral AI (français, serveurs en Europe), Anthropic (Claude), OpenAI (ChatGPT), Google Gemini, OpenRouter, un serveur **Ollama** sur un autre ordinateur, ou toute adresse compatible OpenAI.
+
+1. Créez une **clé d'accès** sur le site du service (bouton « Créer une clé sur le site du service ») et collez-la. Elle est rangée sur cet appareil seulement, jamais avec les romans.
+2. **Choisir dans la liste** affiche les modèles proposés par le service ; choisissez-en un.
+3. **Tester** envoie une courte question pour vérifier que tout fonctionne.
+
+Attention : en ligne, le passage ou le chapitre traité est envoyé au service choisi, et la plupart des services sont payants à l'usage. Revenez à **Sur cet appareil** à tout moment.
 
 ### Dans l'éditeur
 

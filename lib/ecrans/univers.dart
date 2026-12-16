@@ -23,8 +23,6 @@ class CarteFiche {
   final String type;
   String? image;
   String? role;
-  String? age;
-  String? naissance;
   int relations = 0;
   int scenes = 0;
 }
@@ -53,8 +51,6 @@ Future<List<CarteFiche>> chargerCartes(ProjetInfo projet) async {
     final m = Modele.depuisJson(t.modeleJson);
     final image = m.champs.where((c) => c.estImage).firstOrNull;
     final role = _champ(m, ['role', 'fonction']);
-    final age = _champ(m, ['age']);
-    final naissance = _champ(m, ['naissance', 'date de naissance']);
     for (final f in t.fiches) {
       final carte = CarteFiche(chemin: f.chemin, nom: f.nom, typeId: t.id, type: m.titreSingulier);
       try {
@@ -62,8 +58,6 @@ Future<List<CarteFiche>> chargerCartes(ProjetInfo projet) async {
         final meta = (jsonDecode(doc.metaJson) as Map?)?.cast<String, dynamic>() ?? {};
         carte.image = image == null ? null : _texte(meta[image.cle]);
         carte.role = role == null ? null : _texte(meta[role.cle]);
-        carte.age = age == null ? null : _texte(meta[age.cle]);
-        carte.naissance = naissance == null ? null : _texte(meta[naissance.cle]);
       } catch (_) {}
       cartes[f.chemin] = carte;
     }
@@ -203,7 +197,6 @@ class _Carte extends StatelessWidget {
     final theme = Theme.of(context);
     final r = Reglages.instance;
     final c = carte;
-    final ageOuNaissance = r.carteNaissance ? (c.naissance == null ? null : 'Né(e) : ${c.naissance}') : (c.age == null ? null : '${c.age} ans');
     final compteurs = [
       if (r.carteRelations && c.relations > 0) '${c.relations} relation${c.relations > 1 ? 's' : ''}',
       if (r.carteScenes && c.scenes > 0) '${c.scenes} scène${c.scenes > 1 ? 's' : ''}',
@@ -238,7 +231,6 @@ class _Carte extends StatelessWidget {
                   Text(c.type, style: theme.textTheme.bodySmall),
                 ]),
               if (r.carteRole && c.role != null) Text(c.role!, style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-              if (r.carteAge && ageOuNaissance != null) Text(ageOuNaissance, style: theme.textTheme.bodySmall),
               if (compteurs.isNotEmpty)
                 Text(compteurs.join(' · '), style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.primary)),
             ]),
