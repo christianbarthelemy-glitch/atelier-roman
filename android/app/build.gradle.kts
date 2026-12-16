@@ -56,7 +56,8 @@ android {
 // Le cœur Rust contient llama.cpp (C++) et dépend de libc++_shared.so, que Gradle
 // n'ajoute pas tout seul : sans elle, le cœur ne se charge pas et l'appli reste
 // bloquée sur l'écran de lancement. On la copie depuis le NDK pour chaque processeur.
-val bibliothequesCpp = layout.buildDirectory.dir("bibliotheques-cpp")
+// Chemin fixe (File) : le SourceSet d'Android refuse un Provider.
+val bibliothequesCpp: File = layout.buildDirectory.dir("bibliotheques-cpp").get().asFile
 val copierLibcxx = tasks.register("copierLibcxx") {
     val ndk = android.ndkDirectory
     val sortie = bibliothequesCpp
@@ -71,7 +72,7 @@ val copierLibcxx = tasks.register("copierLibcxx") {
         for ((abi, triplet) in processeurs) {
             val source = prebuilt.resolve("sysroot/usr/lib/$triplet/libc++_shared.so")
             if (!source.exists()) throw GradleException("libc++_shared.so absente : $source")
-            val dossier = sortie.get().asFile.resolve(abi)
+            val dossier = sortie.resolve(abi)
             dossier.mkdirs()
             source.copyTo(dossier.resolve("libc++_shared.so"), overwrite = true)
         }
