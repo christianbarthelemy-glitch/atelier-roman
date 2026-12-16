@@ -37,6 +37,9 @@ class EditeurScene extends StatefulWidget {
     required this.chapitre,
     required this.numeroChapitre,
     this.onTypographie,
+    this.concentration = false,
+    this.onConcentration,
+    this.onApercu,
   });
 
   final ProjetInfo projet;
@@ -48,6 +51,15 @@ class EditeurScene extends StatefulWidget {
 
   /// Ouvre les réglages de police et de couleurs.
   final VoidCallback? onTypographie;
+
+  /// Mode concentration : seulement la page, en plus grand (les panneaux sont masqués par l'écran du roman).
+  final bool concentration;
+
+  /// Entre dans le mode concentration ou en sort.
+  final VoidCallback? onConcentration;
+
+  /// Ouvre l'aperçu du livre mis en pages.
+  final VoidCallback? onApercu;
 
   @override
   State<EditeurScene> createState() => _EditeurSceneState();
@@ -558,26 +570,52 @@ class _EditeurSceneState extends State<EditeurScene> {
               options: const QuillToolbarSearchButtonOptions(iconData: Icons.find_in_page_outlined, tooltip: 'Rechercher'),
             ),
           ],
-          micro: Dictee.disponibleSurCettePlateforme
-              ? IconButton.filledTonal(
-                  icon: Icon(_dicteeActive ? Icons.mic : Icons.mic_none),
-                  tooltip: _dicteeActive ? 'Arrêter la dictée' : 'Dicter',
-                  isSelected: _dicteeActive,
-                  onPressed: _dictee.basculer,
-                )
-              : null,
+          fin: [
+            if (widget.onApercu != null)
+              IconButton(icon: const Icon(Icons.auto_stories_outlined), tooltip: 'Aperçu du livre', onPressed: widget.onApercu),
+            if (widget.onConcentration != null)
+              IconButton(icon: const Icon(Icons.fullscreen), tooltip: 'Mode concentration', onPressed: widget.onConcentration),
+            ?_boutonMicro(),
+          ],
         ),
       ),
     );
   }
 
+  Widget? _boutonMicro() => Dictee.disponibleSurCettePlateforme
+      ? IconButton.filledTonal(
+          icon: Icon(_dicteeActive ? Icons.mic : Icons.mic_none),
+          tooltip: _dicteeActive ? 'Arrêter la dictée' : 'Dicter',
+          isSelected: _dicteeActive,
+          onPressed: _dictee.basculer,
+        )
+      : null;
+
+  /// Barre réduite du mode concentration : sortie, dictée, nombre de mots.
+  Widget _barreConcentration(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(children: [
+      IconButton(
+        icon: const Icon(Icons.fullscreen_exit),
+        tooltip: 'Quitter le mode concentration (Échap)',
+        onPressed: widget.onConcentration,
+      ),
+      const Spacer(),
+      Text('$_mots mots', style: theme.textTheme.bodySmall),
+      const SizedBox(width: 8),
+      ?_boutonMicro(),
+    ]);
+  }
+
   /// Sur grand écran, les boutons tiennent sur une ou deux lignes. Sur téléphone et
   /// tablette, ils restent sur une seule ligne qu'on fait défiler du doigt, et le
   /// micro reste toujours visible à droite.
-  Widget _disposerBarre(List<Widget> boutons, {Widget? micro}) => LayoutBuilder(builder: (context, contraintes) {
-        if (contraintes.maxWidth >= 1000) {
+  Widget _disposerBarre(List<Widget> boutons, {List<Widget> fin = const []}) => LayoutBuilder(builder: (context, contraintes) {
+        // Les boutons de fin (aperçu, concentration, micro) restent toujours visibles à droite.
+        final droite = Row(mainAxisSize: MainAxisSize.min, children: fin);
+        if (contraintes.maxWidth >= 900) {
           final barre = Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: boutons);
-          return micro == null ? barre : Row(children: [Expanded(child: barre), micro]);
+          return Row(children: [Expanded(child: barre), droite]);
         }
         return Row(children: [
           Expanded(
@@ -600,7 +638,7 @@ class _EditeurSceneState extends State<EditeurScene> {
               ),
             ),
           ),
-          if (micro != null) Padding(padding: const EdgeInsets.only(left: 4), child: micro),
+          Padding(padding: const EdgeInsets.only(left: 4), child: droite),
         ]);
       });
 
@@ -634,7 +672,9 @@ class _EditeurSceneState extends State<EditeurScene> {
     final couleurPage = r.couleurPage == null ? theme.colorScheme.surface : Color(r.couleurPage!);
     final encre = couleurPage.computeLuminance() > 0.5 ? const Color(0xFF2B2520) : const Color(0xFFEDE6DD);
     final police = r.policeTexte;
-    final styleTexte = TextStyle(fontFamily: police, fontSize: r.tailleTexte, height: r.interligne, color: encre);
+    final taille = widget.concentration ? r.tailleConcentration : r.tailleTexte;
+    final styleTexte = TextStyle(
+        fontFamily: police, fontSize: taille, height: widget.concentration ? r.interligneConcentration : r.interligne, color: encre);
     DefaultTextBlockStyle bloc(TextStyle st, double avant, double apres) =>
         DefaultTextBlockStyle(st, const HorizontalSpacing(0, 0), VerticalSpacing(avant, apres), const VerticalSpacing(0, 0), null);
     final etroit = MediaQuery.sizeOf(context).width < 600;
@@ -652,7 +692,7 @@ class _EditeurSceneState extends State<EditeurScene> {
           child: TextField(
             controller: _titre,
             onChanged: (_) => _planifier(),
-            style: TextStyle(fontFamily: police, fontSize: r.tailleTexte * 1.75, fontWeight: FontWeight.w600, color: encre),
+            style: TextStyle(fontFamily: police, fontSize: taille * 1.75, fontWeight: FontWeight.w600, color: encre),
             decoration: InputDecoration(
               border: InputBorder.none,
               hintText: 'Titre de la scène',
@@ -702,10 +742,10 @@ class _EditeurSceneState extends State<EditeurScene> {
                     )
                   : const TextStyle(),
               customStyles: DefaultStyles(
-                paragraph: bloc(styleTexte, 0, r.tailleTexte * 0.7),
-                h1: bloc(styleTexte.copyWith(fontSize: r.tailleTexte * 1.6, fontWeight: FontWeight.w600, height: 1.3), 16, 8),
-                h2: bloc(styleTexte.copyWith(fontSize: r.tailleTexte * 1.35, fontWeight: FontWeight.w600, height: 1.3), 12, 6),
-                h3: bloc(styleTexte.copyWith(fontSize: r.tailleTexte * 1.15, fontWeight: FontWeight.w600, height: 1.3), 10, 4),
+                paragraph: bloc(styleTexte, 0, taille * 0.7),
+                h1: bloc(styleTexte.copyWith(fontSize: taille * 1.6, fontWeight: FontWeight.w600, height: 1.3), 16, 8),
+                h2: bloc(styleTexte.copyWith(fontSize: taille * 1.35, fontWeight: FontWeight.w600, height: 1.3), 12, 6),
+                h3: bloc(styleTexte.copyWith(fontSize: taille * 1.15, fontWeight: FontWeight.w600, height: 1.3), 10, 4),
                 lists: DefaultListBlockStyle(styleTexte, const HorizontalSpacing(0, 0), const VerticalSpacing(0, 6),
                     const VerticalSpacing(0, 0), null, null),
                 placeHolder: bloc(styleTexte.copyWith(color: encre.withValues(alpha: 0.35)), 0, 0),
@@ -732,18 +772,22 @@ class _EditeurSceneState extends State<EditeurScene> {
         color: r.couleurFond == null ? theme.colorScheme.surfaceContainerLowest : Color(r.couleurFond!),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
+            constraints: BoxConstraints(maxWidth: widget.concentration ? 860 : 1000),
             child: Padding(
               padding: EdgeInsets.fromLTRB(etroit ? 6 : 20, 8, etroit ? 6 : 20, 4),
               child: Column(children: [
-                DonneesChapitre(
-                  key: ValueKey(widget.chapitre.chemin),
-                  projet: widget.projet,
-                  chapitre: widget.chapitre,
-                  numero: widget.numeroChapitre,
-                ),
-                const SizedBox(height: 8),
-                _barre(context),
+                if (widget.concentration)
+                  _barreConcentration(context)
+                else ...[
+                  DonneesChapitre(
+                    key: ValueKey(widget.chapitre.chemin),
+                    projet: widget.projet,
+                    chapitre: widget.chapitre,
+                    numero: widget.numeroChapitre,
+                  ),
+                  const SizedBox(height: 8),
+                  _barre(context),
+                ],
                 if (_provisoire.isNotEmpty)
                   Container(
                     width: double.infinity,
@@ -757,7 +801,7 @@ class _EditeurSceneState extends State<EditeurScene> {
                   ),
                 const SizedBox(height: 8),
                 Expanded(child: page),
-                _ligneEtat(context),
+                if (!widget.concentration) _ligneEtat(context),
               ]),
             ),
           ),

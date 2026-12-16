@@ -12,11 +12,12 @@ import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import '../synchro.dart';
 import 'modeles.dart';
+import 'types_relations.dart';
 
 const _fonds = <int?>[null, 0xFFF3EDE4, 0xFFE9E3D8, 0xFFDDE6DA, 0xFFDCE3EC, 0xFFEDE0E6, 0xFF2B2724, 0xFF1E2228];
 const _pages = <int?>[null, 0xFFFFFFFF, 0xFFFFFDF7, 0xFFFAF3E3, 0xFFF1F4F0, 0xFFF4F1EA, 0xFF2A2A2A, 0xFF1F1B16];
 
-enum OngletReglages { apparence, ecriture, sauvegarde, modeles }
+enum OngletReglages { apparence, ecriture, univers, sauvegarde, modeles, relations }
 
 class EcranReglages extends StatelessWidget {
   const EcranReglages({super.key, this.projet, this.onglet = OngletReglages.apparence});
@@ -42,8 +43,10 @@ class EcranReglages extends StatelessWidget {
             tabs: [
               Tab(icon: Icon(Icons.palette_outlined), text: 'Apparence'),
               Tab(icon: Icon(Icons.text_fields), text: 'Écriture'),
+              Tab(icon: Icon(Icons.public), text: 'Univers'),
               Tab(icon: Icon(Icons.save_outlined), text: 'Sauvegarde'),
               Tab(icon: Icon(Icons.badge_outlined), text: 'Modèles de fiches'),
+              Tab(icon: Icon(Icons.hub_outlined), text: 'Types de relations'),
             ],
           ),
         ),
@@ -52,8 +55,10 @@ class EcranReglages extends StatelessWidget {
           builder: (context, _) => TabBarView(children: [
             const _Apparence(),
             const _Ecriture(),
+            const _Univers(),
             const _Sauvegarde(),
             EditeurModeles(projet: projet),
+            EditeurTypesRelations(projet: projet),
           ]),
         ),
       ),
@@ -188,7 +193,7 @@ class _EcritureState extends State<_Ecriture> {
     final page = r.couleurPage == null ? theme.colorScheme.surface : Color(r.couleurPage!);
     final encre = page.computeLuminance() > 0.5 ? const Color(0xFF2B2520) : const Color(0xFFEDE6DD);
     return _page([
-      _section(context, 'Police du texte', [
+      _section(context, 'Police du texte', aide: 'Format et typographie : police, tailles et mise en pages.', [
         DropdownButtonFormField<String>(
           initialValue: connue ? r.policeTexte : '',
           decoration: const InputDecoration(border: OutlineInputBorder()),
@@ -226,25 +231,27 @@ class _EcritureState extends State<_Ecriture> {
           ),
         ],
       ]),
-      _section(context, 'Taille du texte : ${r.tailleTexte.round()}', [
-        Slider(
-          value: r.tailleTexte,
-          min: 12,
-          max: 32,
-          divisions: 20,
-          label: '${r.tailleTexte.round()}',
-          onChanged: (v) => r.modifier((r) => r.tailleTexte = v),
-        ),
+      _section(context, 'Taille du texte', aide: "Mode concentration : plein écran, sans panneaux (bouton « plein écran » de la barre de l'éditeur). "
+          'Aperçu : le roman mis en pages au format du livre ; sa taille est en points, comme dans un livre imprimé.', [
+        _Curseur('Éditeur', r.tailleTexte, 12, 32, 20, (v) => r.modifier((r) => r.tailleTexte = v)),
+        _Curseur('Mode concentration', r.tailleConcentration, 12, 36, 24, (v) => r.modifier((r) => r.tailleConcentration = v)),
+        _Curseur('Aperçu', r.tailleApercu, 7, 16, 18, (v) => r.modifier((r) => r.tailleApercu = v), decimales: 1),
       ]),
-      _section(context, 'Interligne : ${r.interligne.toStringAsFixed(1)}', [
-        Slider(
-          value: r.interligne,
-          min: 1.0,
-          max: 2.4,
-          divisions: 14,
-          label: r.interligne.toStringAsFixed(1),
-          onChanged: (v) => r.modifier((r) => r.interligne = (v * 10).round() / 10),
-        ),
+      _section(context, 'Interligne', [
+        _Curseur('Éditeur', r.interligne, 1, 2.4, 14, (v) => r.modifier((r) => r.interligne = (v * 10).round() / 10), decimales: 1),
+        _Curseur('Mode concentration', r.interligneConcentration, 1, 2.4, 14,
+            (v) => r.modifier((r) => r.interligneConcentration = (v * 10).round() / 10), decimales: 1),
+        _Curseur('Aperçu', r.interligneApercu, 1, 2, 20,
+            (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
+      ]),
+      _section(context, 'Mise en pages du livre', aide: "Utilisée par l'aperçu (et plus tard par l'export).", [
+        _Choix<String>('Alignement du texte imprimé', r.alignementImprime, alignementsImprime,
+            (v) => r.modifier((r) => r.alignementImprime = v)),
+        const SizedBox(height: 12),
+        _Choix<double>('Alinéa de première ligne', r.alinea, alineas, (v) => r.modifier((r) => r.alinea = v)),
+        const SizedBox(height: 12),
+        _Choix<String>('Format cible', r.formatCible, {for (final e in formatsLivre.entries) e.key: e.value.nom},
+            (v) => r.modifier((r) => r.formatCible = v)),
       ]),
       _section(context, 'Correcteur orthographique', [
         SwitchListTile(
@@ -721,4 +728,95 @@ class _SectionDicteeState extends State<_SectionDictee> {
       ],
     );
   }
+}
+
+/// Réglages → Univers : ce qu'affichent les cartes de la vue Univers.
+class _Univers extends StatelessWidget {
+  const _Univers();
+
+  @override
+  Widget build(BuildContext context) {
+    final r = Reglages.instance;
+    Widget bascule(String titre, bool valeur, void Function(Reglages r, bool v) changer, {String? aide}) => SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(titre),
+          subtitle: aide == null ? null : Text(aide),
+          value: valeur,
+          onChanged: (v) => r.modifier((r) => changer(r, v)),
+        );
+    return _page([
+      _section(context, 'Cartes des fiches', aide: 'Vue « Univers » : touchez UNIVERS dans le panneau de gauche.', [
+        bascule('Afficher le nom', r.carteNom, (r, v) => r.carteNom = v),
+        bascule('Afficher le type (personnage, lieu…)', r.carteType, (r, v) => r.carteType = v),
+        bascule("Afficher l'image", r.carteImage, (r, v) => r.carteImage = v,
+            aide: 'Le premier champ « image » de la fiche (portrait, photo du lieu…).'),
+        bascule('Afficher le rôle', r.carteRole, (r, v) => r.carteRole = v, aide: 'Le champ « Rôle » de la fiche, s\'il existe.'),
+        bascule("Afficher l'âge", r.carteAge, (r, v) => r.carteAge = v),
+        bascule("Remplacer l'âge par la date de naissance", r.carteNaissance, (r, v) => r.carteNaissance = v,
+            aide: 'Affiche le champ « Naissance » au lieu du champ « Âge ».'),
+        bascule('Afficher le nombre de relations', r.carteRelations, (r, v) => r.carteRelations = v),
+        bascule('Afficher le nombre de scènes', r.carteScenes, (r, v) => r.carteScenes = v,
+            aide: 'Scènes liées à la fiche (bouton 👤+ sous le titre) ou contenant son image.'),
+      ]),
+      _section(context, 'Taille des cartes : ${r.tailleCartes.round()}', [
+        Slider(
+          value: r.tailleCartes,
+          min: 140,
+          max: 320,
+          divisions: 9,
+          label: '${r.tailleCartes.round()}',
+          onChanged: (v) => r.modifier((r) => r.tailleCartes = v),
+        ),
+      ]),
+    ]);
+  }
+}
+
+/// Curseur avec son libellé et sa valeur.
+class _Curseur extends StatelessWidget {
+  const _Curseur(this.libelle, this.valeur, this.min, this.max, this.divisions, this.onChanged, {this.decimales = 0});
+  final String libelle;
+  final double valeur;
+  final double min;
+  final double max;
+  final int divisions;
+  final ValueChanged<double> onChanged;
+  final int decimales;
+
+  @override
+  Widget build(BuildContext context) {
+    final texte = valeur.toStringAsFixed(decimales).replaceAll('.', ',');
+    return Row(children: [
+      SizedBox(width: 210, child: Text('$libelle : $texte')),
+      Expanded(
+        child: Slider(
+          value: valeur.clamp(min, max),
+          min: min,
+          max: max,
+          divisions: divisions,
+          label: texte,
+          onChanged: onChanged,
+        ),
+      ),
+    ]);
+  }
+}
+
+/// Liste déroulante avec son libellé.
+class _Choix<T> extends StatelessWidget {
+  const _Choix(this.libelle, this.valeur, this.options, this.onChanged);
+  final String libelle;
+  final T valeur;
+  final Map<T, String> options;
+  final ValueChanged<T> onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownButtonFormField<T>(
+        initialValue: options.containsKey(valeur) ? valeur : options.keys.first,
+        decoration: InputDecoration(labelText: libelle, border: const OutlineInputBorder()),
+        items: [for (final e in options.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+        onChanged: (v) {
+          if (v != null) onChanged(v);
+        },
+      );
 }

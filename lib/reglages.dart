@@ -30,6 +30,37 @@ const intervallesSauvegarde = <int, String>{
   1800: 'Toutes les 30 minutes',
 };
 
+/// Format d'un livre : dimensions de la page et marges, en centimètres.
+class FormatLivre {
+  const FormatLivre(this.nom, this.largeur, this.hauteur, this.marge);
+  final String nom;
+  final double largeur;
+  final double hauteur;
+  final double marge;
+}
+
+const formatsLivre = <String, FormatLivre>{
+  'poche': FormatLivre('Poche (11 × 17,8 cm)', 11, 17.8, 1.3),
+  'roman': FormatLivre('Roman (13 × 20 cm)', 13, 20, 1.6),
+  'a5': FormatLivre('A5 (14,8 × 21 cm)', 14.8, 21, 1.8),
+  'grand': FormatLivre('Grand format (15,5 × 24 cm)', 15.5, 24, 2),
+  'a4': FormatLivre('A4 (21 × 29,7 cm)', 21, 29.7, 2.5),
+};
+
+const alignementsImprime = <String, String>{
+  'editeur': "Fidèle à l'éditeur",
+  'justifie': 'Justifié',
+  'gauche': 'À gauche',
+};
+
+final alineas = <double, String>{
+  0.0: 'Aucun retrait',
+  0.5: '0,5 cm',
+  0.75: '0,75 cm',
+  1.0: '1 cm',
+  1.5: '1,5 cm',
+};
+
 class Reglages extends ChangeNotifier {
   Reglages._();
   static final Reglages instance = Reglages._();
@@ -45,6 +76,23 @@ class Reglages extends ChangeNotifier {
   String policeTexte = 'serif';
   double tailleTexte = 18;
   double interligne = 1.6;
+
+  /// Mode concentration (plein écran, sans panneaux).
+  double tailleConcentration = 20;
+  double interligneConcentration = 1.7;
+
+  /// Mode aperçu (mise en pages du livre) : taille en points typographiques.
+  double tailleApercu = 10;
+  double interligneApercu = 1.4;
+
+  /// Alignement du texte imprimé : « editeur » (fidèle à l'éditeur), « justifie » ou « gauche ».
+  String alignementImprime = 'justifie';
+
+  /// Alinéa de première ligne des paragraphes, en centimètres (0 = aucun).
+  double alinea = 0.5;
+
+  /// Format du livre visé (voir formatsLivre).
+  String formatCible = 'poche';
 
   /// Agrandissement de l'interface (menus, boutons) : 1 = normal.
   double tailleInterface = 1;
@@ -70,6 +118,21 @@ class Reglages extends ChangeNotifier {
 
   /// Modèle Whisper utilisé pour la dictée hors ligne (« small » ou « base »).
   String modeleWhisper = 'small';
+
+  /// Vue Univers : ce que montrent les cartes des fiches.
+  bool carteNom = true;
+  bool carteType = true;
+  bool carteImage = true;
+  bool carteRole = true;
+  bool carteAge = true;
+
+  /// Sur les cartes, la date de naissance à la place de l'âge.
+  bool carteNaissance = false;
+  bool carteRelations = true;
+  bool carteScenes = true;
+
+  /// Taille des cartes de l'Univers (largeur en points).
+  double tailleCartes = 200;
 
   /// Affiche la description et les objectifs du chapitre au-dessus du texte.
   bool donneesChapitreVisibles = true;
@@ -99,6 +162,22 @@ class Reglages extends ChangeNotifier {
       grammaire = (j['grammaire'] as bool?) ?? grammaire;
       typographie = (j['typographie'] as bool?) ?? typographie;
       moteurDictee = (j['moteurDictee'] as String?) ?? moteurDictee;
+      tailleConcentration = (j['tailleConcentration'] as num?)?.toDouble() ?? tailleConcentration;
+      interligneConcentration = (j['interligneConcentration'] as num?)?.toDouble() ?? interligneConcentration;
+      tailleApercu = (j['tailleApercu'] as num?)?.toDouble() ?? tailleApercu;
+      interligneApercu = (j['interligneApercu'] as num?)?.toDouble() ?? interligneApercu;
+      alignementImprime = (j['alignementImprime'] as String?) ?? alignementImprime;
+      alinea = (j['alinea'] as num?)?.toDouble() ?? alinea;
+      formatCible = (j['formatCible'] as String?) ?? formatCible;
+      carteNom = (j['carteNom'] as bool?) ?? carteNom;
+      carteType = (j['carteType'] as bool?) ?? carteType;
+      carteImage = (j['carteImage'] as bool?) ?? carteImage;
+      carteRole = (j['carteRole'] as bool?) ?? carteRole;
+      carteAge = (j['carteAge'] as bool?) ?? carteAge;
+      carteNaissance = (j['carteNaissance'] as bool?) ?? carteNaissance;
+      carteRelations = (j['carteRelations'] as bool?) ?? carteRelations;
+      carteScenes = (j['carteScenes'] as bool?) ?? carteScenes;
+      tailleCartes = (j['tailleCartes'] as num?)?.toDouble() ?? tailleCartes;
       modeleWhisper = (j['modeleWhisper'] as String?) ?? modeleWhisper;
     } catch (_) {
       // Fichier abîmé : on garde les valeurs par défaut.
@@ -122,6 +201,22 @@ class Reglages extends ChangeNotifier {
         'typographie': typographie,
         'moteurDictee': moteurDictee,
         'modeleWhisper': modeleWhisper,
+        'tailleConcentration': tailleConcentration,
+        'interligneConcentration': interligneConcentration,
+        'tailleApercu': tailleApercu,
+        'interligneApercu': interligneApercu,
+        'alignementImprime': alignementImprime,
+        'alinea': alinea,
+        'formatCible': formatCible,
+        'carteNom': carteNom,
+        'carteType': carteType,
+        'carteImage': carteImage,
+        'carteRole': carteRole,
+        'carteAge': carteAge,
+        'carteNaissance': carteNaissance,
+        'carteRelations': carteRelations,
+        'carteScenes': carteScenes,
+        'tailleCartes': tailleCartes,
       };
 
   /// Applique une modification, prévient l'interface et enregistre.

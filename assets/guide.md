@@ -10,7 +10,7 @@ Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appa
 - **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés.
 - **Ouvrir un dossier…** : ouvre un roman rangé ailleurs.
 
-Dans un roman, le **panneau de gauche** liste les chapitres, les scènes et les fiches. Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Boîte à idées, Relations, Chronologie, Analyse du manuscrit, Réglages et Aide (?).
+Dans un roman, le **panneau de gauche** liste les chapitres et les scènes, puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Boîte à idées, Relations, Chronologie, Analyse du manuscrit, Réglages et Aide (?).
 
 ## Écrire
 
@@ -24,7 +24,17 @@ Dans un roman, le **panneau de gauche** liste les chapitres, les scènes et les 
 
 Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (police et taille), recherche, et le micro pour la dictée.
 
+À droite de la barre, toujours visibles : **Aperçu du livre** (📖), **Mode concentration** (plein écran) et le **micro**.
+
 Sur téléphone et tablette, la barre tient sur une seule ligne : **faites-la défiler du doigt** vers la gauche pour voir les autres boutons. Le micro reste toujours visible à droite.
+
+### Mode concentration
+
+Le bouton plein écran de la barre masque tout sauf la page : plus de panneau, plus de barre d'outils, un texte plus grand. En haut, seuls restent le nombre de mots, le micro et le bouton de sortie. **Échap** (ou ce bouton) ramène l'affichage normal. La taille et l'interligne de ce mode se règlent à part (Réglages → Écriture).
+
+### Aperçu du livre
+
+Le bouton 📖 montre le roman **mis en pages** comme un livre imprimé, au format choisi (poche, roman, A5, grand format, A4), avec le **nombre de pages** en haut. Chaque chapitre commence sur une nouvelle page ; les scènes sont séparées par ⁂. Les pages sont à l'échelle réelle à 100 % ; les loupes réduisent ou agrandissent, le bouton de format en change. L'aperçu s'ouvre sur la page de la scène en cours ; **Échap** le ferme. Police, taille, interligne, alignement et alinéa se règlent dans Réglages → Écriture.
 
 ### Enregistrement
 
@@ -63,9 +73,11 @@ Le correcteur [Grammalecte](https://grammalecte.net) est intégré et fonctionne
 
 Dans Réglages → Écriture, vous pouvez désactiver la grammaire, ou vérifier aussi la typographie fine (apostrophe typographique ’, espaces insécables avant ; : ! ?).
 
-## Fiches
+## Fiches et Univers
 
-- **+** à côté de « Personnages », « Lieux »… : nouvelle fiche.
+- Dans le panneau de gauche, la section **Univers** regroupe les fiches par type (Personnages, Lieux…). Chaque type est **fermé** par défaut : touchez-le pour l'ouvrir et voir ses fiches, retouchez-le pour le refermer. La flèche à côté d'« Univers » replie toute la section.
+- **+** à côté d'un type : nouvelle fiche.
+- **Vue Univers** : touchez **UNIVERS** (ou le bouton ▦) pour voir toutes les fiches en **cartes**, avec un filtre par type et une recherche. Touchez une carte pour ouvrir la fiche. Ce qu'affichent les cartes (nom, type, image, rôle, âge ou date de naissance, nombre de relations et de scènes) et leur taille se règlent dans Réglages → **Univers**.
 - Les champs d'une fiche viennent de son **modèle**. Pour les changer : Réglages → **Modèles de fiches**. Pour chaque champ : son nom, une explication, et son type (texte court, texte long, nombre, date, case à cocher, liste de choix, image, lien vers une autre fiche). **Nouveau type de fiche** crée par exemple « Objets » ou « Époques ».
 - **Application** : modèles communs à tous vos romans. **Ce roman** : une version propre à ce roman, qui remplace celle de l'application pour lui seul.
 
@@ -73,7 +85,8 @@ Dans Réglages → Écriture, vous pouvez désactiver la grammaire, ou vérifier
 
 Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival de »…
 
-- **Dans une fiche** : la section **Relations** est tout en haut. **Ajouter une relation** : la nature du lien (des propositions s'affichent en tapant), la fiche concernée et une précision facultative. La relation apparaît aussi dans l'autre fiche, sous « Indiquées dans d'autres fiches ».
+- **Dans une fiche** : la section **Relations** est tout en haut. **Ajouter une relation** : la nature du lien (des propositions s'affichent en tapant), la fiche concernée et une précision facultative. La relation apparaît aussi dans l'autre fiche, sous « Indiquées dans d'autres fiches » : si le type de relation a un **inverse**, il est utilisé (Alice « parent de » Jean → la fiche de Jean indique « enfant de Alice »).
+- **Types de relations** : la liste proposée se modifie dans Réglages → **Types de relations** : pour chaque type, son nom et son inverse (« mentor de » ↔ « élève de » ; pour un lien réciproque, le même mot des deux côtés : « ami de » ↔ « ami de »). **Application** : la liste de tous vos romans ; **Ce roman** : une liste propre à ce roman. On peut toujours taper une relation absente de la liste.
 - **Vue d'ensemble** : **Relations**, en bas du panneau de gauche. Un schéma montre les fiches reliées par des flèches, avec la nature du lien ; la liste à côté (ou en dessous sur téléphone) les reprend. Touchez une fiche du schéma pour ne voir que ses relations ; touchez un nom de la liste pour ouvrir la fiche. Le schéma se déplace et s'agrandit avec la souris ou les doigts.
 
 ## Chronologie
@@ -109,15 +122,18 @@ La synchronisation se fait à l'ouverture, au retour à la liste des romans, en 
 Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 
 - **Apparence** : thème clair, sombre ou celui du système ; couleurs du fond et de la page ; taille de l'interface.
-- **Écriture** : police, taille, interligne ; correcteurs d'orthographe et de grammaire ; moteur de dictée.
+- **Écriture** : format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; dictée.
+- **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.
 - **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, Nextcloud.
-- **Modèles de fiches** : voir « Fiches ».
+- **Modèles de fiches** : voir « Fiches et Univers ».
+- **Types de relations** : voir « Relations entre fiches ».
 
 ## Raccourcis clavier
 
 | Touches | Action |
 | --- | --- |
 | Ctrl + S | Enregistrer |
+| Échap | Quitter le mode concentration ou l'aperçu |
 | Ctrl + Z / Ctrl + Maj + Z | Annuler / rétablir |
 | Ctrl + B, Ctrl + I, Ctrl + U | Gras, italique, souligné |
 | Ctrl + Entrée | Noter une idée (boîte à idées) |
