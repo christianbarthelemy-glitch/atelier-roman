@@ -168,7 +168,7 @@ Faites la même chose sur chaque appareil (avec le même dossier) : les romans s
 
 **Bon à savoir**
 
-- **Rien n'est jamais écrasé.** Si le même fichier a été modifié sur deux appareils entre deux synchronisations, les deux versions sont gardées : la vôtre garde son nom, l'autre devient une copie `… (conflit 2026-12-15 16h27)`, visible comme une scène de plus dans le panneau, avec cette mention dans le titre. Comparez, gardez le bon texte, puis supprimez la copie.
+- **Rien n'est jamais écrasé.** Si le même fichier a été modifié sur deux appareils entre deux synchronisations, les deux versions sont gardées : la plus récente garde son nom, l'autre devient une copie `… (conflit 2026-12-15 16h27)`. Sur un appareil qui se synchronise pour la première fois, c'est la version du cloud qui garde le nom (un roman d'exemple ou des modèles recréés sur une nouvelle tablette ne remplacent donc pas votre travail). Pour choisir la version à garder, cliquez sur **Conflits à régler** dans le panneau de gauche : les deux versions s'affichent côte à côte, différences surlignées, avec un bouton **Garder cette version** sous chacune. La version écartée est rangée dans le dossier de l'application (`versions-ecartees`).
 - **Suppressions** : un fichier supprimé sur un appareil est supprimé sur les autres, sauf s'il y a été modifié entre-temps (il est alors gardé).
 - **Sécurité** : si le dossier Nextcloud apparaît vide alors que des romans y avaient déjà été envoyés (mauvais dossier, serveur en panne), la synchronisation s'arrête sans rien supprimer.
 - **Mot de passe** : il est enregistré sur l'appareil, dans un fichier lisible par vous seul (`~/.local/share/com.atelierroman.atelier_roman/compte-nextcloud.json` sous Ubuntu), pas dans le trousseau du système. C'est pour cela qu'il faut un mot de passe d'application, que vous pouvez révoquer dans Nextcloud (même écran qu'à l'étape 1).
@@ -390,7 +390,8 @@ Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0,
 | Ubuntu : à la fin de `apt install`, « Notification : … n'est pas accessible par l'utilisateur « _apt » » | Ce n'est pas une erreur : apt a simplement lu le fichier en tant qu'administrateur. L'installation a réussi. |
 | Nextcloud : « identifiant ou mot de passe refusé par le serveur » | Recréez un mot de passe d'application ([étape 1](#synchroniser-avec-nextcloud)) et recopiez-le sans espace. L'identifiant est celui affiché par Nextcloud avec le mot de passe. |
 | Nextcloud : erreur de connexion ou d'adresse | Vérifiez l'adresse dans le navigateur ; elle doit commencer par `https://`. Sans réseau, la synchronisation échoue sans rien changer : relancez-la plus tard. |
-| Une scène « (conflit …) » est apparue | Le même texte a été modifié sur deux appareils : les deux versions sont gardées. Voir « Bon à savoir » dans [Synchroniser avec Nextcloud](#synchroniser-avec-nextcloud). |
+| Une scène « (conflit …) » est apparue | Le même texte a été modifié sur deux appareils : les deux versions sont gardées. Cliquez sur **Conflits à régler** dans le panneau de gauche pour comparer et choisir. Voir « Bon à savoir » dans [Synchroniser avec Nextcloud](#synchroniser-avec-nextcloud). |
+| La même image est présente plusieurs fois dans `medias` | Versions antérieures à la 0.14.0 : chaque choix d'image en faisait une copie. Menu **⋮** du roman → **Retirer les images inutilisées…**. |
 | Une police choisie dans les réglages ne change rien | Elle n'est pas installée sur cet appareil : choisissez-en une autre (sous Ubuntu, `fc-list : family \| sort -u` liste les polices installées). |
 
 ## Licence

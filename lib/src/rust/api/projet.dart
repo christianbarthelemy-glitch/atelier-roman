@@ -91,6 +91,10 @@ Future<String> importerMedia({
   source: source,
 );
 
+/// Images de `medias/` qui ne sont utilisées nulle part dans le roman.
+Future<List<String>> mediasInutilises({required String racine}) =>
+    RustLib.instance.api.crateApiProjetMediasInutilises(racine: racine);
+
 /// Octets d'une image du projet (chemin vérifié : il ne peut pas sortir du projet).
 Future<Uint8List> lireMedia({required String racine, required String chemin}) =>
     RustLib.instance.api.crateApiProjetLireMedia(

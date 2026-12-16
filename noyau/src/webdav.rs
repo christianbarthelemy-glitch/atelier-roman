@@ -10,6 +10,31 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 use std::time::Duration;
 
+/// (chemin relatif, est un dossier, etag, date de modification en secondes Unix).
+type Entree = (String, bool, String, Option<i64>);
+
+/// Date HTTP (« Tue, 15 Dec 2026 18:39:07 GMT ») en secondes depuis 1970.
+pub(crate) fn date_http(texte: &str) -> Option<i64> {
+    let morceaux: Vec<&str> = texte.split_whitespace().collect();
+    let [_, jour, mois, annee, heure, ..] = morceaux.as_slice() else { return None };
+    let jour: i64 = jour.parse().ok()?;
+    let annee: i64 = annee.parse().ok()?;
+    let mois = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+        .iter()
+        .position(|m| m.eq_ignore_ascii_case(mois))? as i64
+        + 1;
+    let hms: Vec<i64> = heure.split(':').map(|x| x.parse().ok()).collect::<Option<_>>()?;
+    let [h, mi, se] = hms.as_slice() else { return None };
+    // Jours depuis 1970 (algorithme de H. Hinnant, calendrier grégorien).
+    let (a, m) = if mois <= 2 { (annee - 1, mois + 9) } else { (annee, mois - 3) };
+    let ere = a.div_euclid(400);
+    let ae = a - ere * 400;
+    let jda = (153 * m + 2) / 5 + jour - 1;
+    let jde = ae * 365 + ae / 4 - ae / 100 + jda;
+    let jours = ere * 146097 + jde - 719468;
+    Some(jours * 86400 + h * 3600 + mi * 60 + se)
+}
+
 pub struct WebDav {
     /// URL du dossier distant, sans « / » final, ex. https://cloud.fr/remote.php/dav/files/christian/Romans
     base: String,
@@ -138,8 +163,8 @@ impl WebDav {
     }
 
     /// Liste un dossier (profondeur 1). Renvoie (chemin relatif, est_dossier, etag).
-    fn propfind(&self, chemin: &str) -> Resultat<Option<Vec<(String, bool, String)>>> {
-        const CORPS: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propfind>"#;
+    fn propfind(&self, chemin: &str) -> Resultat<Option<Vec<Entree>>> {
+        const CORPS: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>"#;
         let mut url = self.url(chemin);
         url.push('/');
         let (statut, donnees) = self.requete("PROPFIND", &url, Some("1"), Some(CORPS.as_bytes()))?;
@@ -152,10 +177,11 @@ impl WebDav {
         Ok(Some(self.analyser(&donnees)?))
     }
 
-    fn analyser(&self, xml: &[u8]) -> Resultat<Vec<(String, bool, String)>> {
+    fn analyser(&self, xml: &[u8]) -> Resultat<Vec<Entree>> {
         let mut lecteur = Reader::from_reader(xml);
         let mut sortie = vec![];
         let (mut href, mut etag, mut dossier) = (String::new(), String::new(), false);
+        let mut modifie = String::new();
         let mut balise = String::new();
         let mut tampon = vec![];
         loop {
@@ -165,6 +191,7 @@ impl WebDav {
                     if balise == "response" {
                         href.clear();
                         etag.clear();
+                        modifie.clear();
                         dossier = false;
                     }
                     if balise == "collection" {
@@ -181,6 +208,7 @@ impl WebDav {
                     match balise.as_str() {
                         "href" => href.push_str(&texte),
                         "getetag" => etag.push_str(texte.trim_matches('"')),
+                        "getlastmodified" => modifie.push_str(&texte),
                         _ => {}
                     }
                 }
@@ -192,7 +220,7 @@ impl WebDav {
                             .strip_prefix(&self.chemin_base)
                             .map(|r| r.trim_start_matches('/').to_string());
                         if let Some(rel) = rel {
-                            sortie.push((rel, dossier, etag.clone()));
+                            sortie.push((rel, dossier, etag.clone(), date_http(modifie.trim())));
                         }
                     }
                     balise.clear();
@@ -261,7 +289,7 @@ impl Distant for WebDav {
                 }
                 None => continue,
             };
-            for (rel, est_dossier, etag) in entrees {
+            for (rel, est_dossier, etag, modifie) in entrees {
                 if rel == dossier || rel.is_empty() {
                     continue;
                 }
@@ -269,7 +297,7 @@ impl Distant for WebDav {
                     self.dossiers_connus.borrow_mut().insert(rel.clone());
                     a_voir.push(rel);
                 } else {
-                    sortie.insert(rel, EntreeDistante { etag });
+                    sortie.insert(rel, EntreeDistante { etag, modifie });
                 }
             }
         }
@@ -326,9 +354,18 @@ mod tests {
         let xml = br#"<?xml version="1.0"?>
 <d:multistatus xmlns:d="DAV:"><d:response><d:href>/remote.php/dav/files/u/Romans/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><d:getetag>"r"</d:getetag></d:prop></d:propstat></d:response>
 <d:response><d:href>/remote.php/dav/files/u/Romans/Le%20Port/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>
-<d:response><d:href>https://c.fr/remote.php/dav/files/u/Romans/projet.json</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;abc&quot;</d:getetag></d:prop></d:propstat></d:response>
+<d:response><d:href>https://c.fr/remote.php/dav/files/u/Romans/projet.json</d:href><d:propstat><d:prop><d:resourcetype/><d:getetag>&quot;abc&quot;</d:getetag><d:getlastmodified>Tue, 15 Dec 2026 18:39:07 GMT</d:getlastmodified></d:prop></d:propstat></d:response>
 </d:multistatus>"#;
         let r = w.analyser(xml).unwrap();
-        assert_eq!(r, [("".into(), true, "r".into()), ("Le Port".into(), true, "".into()), ("projet.json".into(), false, "abc".into())]);
+        assert_eq!(
+            r,
+            [
+                ("".into(), true, "r".into(), None),
+                ("Le Port".into(), true, "".into(), None),
+                ("projet.json".into(), false, "abc".into(), Some(1_797_359_947))
+            ]
+        );
+        assert_eq!(date_http("Thu, 01 Jan 1970 00:00:10 GMT"), Some(10));
+        assert_eq!(date_http("n'importe quoi"), None);
     }
 }

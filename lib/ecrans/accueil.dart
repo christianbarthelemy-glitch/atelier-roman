@@ -131,6 +131,8 @@ class _EcranAccueilState extends State<EcranAccueil> {
           }
         case 'dossier':
           await launchUrl(Uri.directory(p.racine));
+        case 'images':
+          await _imagesInutilisees(p);
         case 'retirer':
           await oublierRoman(p.racine);
         case 'corbeille':
@@ -163,6 +165,88 @@ class _EcranAccueilState extends State<EcranAccueil> {
     }
     await _rafraichir();
     if (action != 'ouvrir' && action != 'dossier' && action != 'retirer') await _synchroniser();
+  }
+
+  /// Propose de retirer les images que ni les scènes ni les fiches n'utilisent.
+  Future<void> _imagesInutilisees(ProjetResume p) async {
+    final inutiles = await mediasInutilises(racine: p.racine);
+    if (!mounted) return;
+    if (inutiles.isEmpty) {
+      _info('Aucune image inutilisée dans « ${p.titre} ».');
+      return;
+    }
+    var taille = 0;
+    for (final c in inutiles) {
+      try {
+        taille += await File('${p.racine}${Platform.pathSeparator}$c').length();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(
+          '${inutiles.length} image${inutiles.length > 1 ? 's' : ''} inutilisée${inutiles.length > 1 ? 's' : ''}',
+        ),
+        content: SizedBox(
+          width: 460,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Aucune scène ni aucune fiche de « ${p.titre} » ne les utilise '
+                '(${(taille / 1048576).toStringAsFixed(1).replaceAll('.', ',')} Mo) :',
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 240),
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final i in inutiles)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(4),
+                                child: Image.file(
+                                  File('${p.racine}${Platform.pathSeparator}$i'),
+                                  width: 48,
+                                  height: 48,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox(width: 48, height: 48, child: Icon(Icons.image)),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(child: Text(nomDe(i))),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                "Elles seront rangées dans le dossier de l'application (images-retirees), "
+                'hors du roman : vous pourrez encore les récupérer.',
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Retirer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await retirerMedias(p.racine, inutiles);
+    _info('${inutiles.length} image${inutiles.length > 1 ? 's' : ''} retirée${inutiles.length > 1 ? 's' : ''}.');
   }
 
   Future<void> _restaurer(RomanSupprime r) async {
@@ -370,6 +454,13 @@ class _EcranAccueilState extends State<EcranAccueil> {
                               ),
                             ),
                           ],
+                          const PopupMenuItem(
+                            value: 'images',
+                            child: ListTile(
+                              leading: Icon(Icons.hide_image_outlined),
+                              title: Text('Retirer les images inutilisées…'),
+                            ),
+                          ),
                           if (Reglages.instance.romansAilleurs.contains(p.racine))
                             const PopupMenuItem(
                               value: 'retirer',
