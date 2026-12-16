@@ -506,8 +506,8 @@ class _EcranProjetState extends State<EcranProjet> {
       mainAxisSize: MainAxisSize.min,
       children: [
         ListTile(
-          leading: const Icon(Icons.lightbulb_outline),
-          title: const Text('Boîte à idées'),
+          leading: const Icon(Icons.sticky_note_2_outlined),
+          title: const Text('Notes et idées'),
           selected: _selection?.genre == Genre.idees,
           onTap: () => _choisir(const Selection(Genre.idees, '')),
         ),
@@ -728,6 +728,10 @@ class _EcranProjetState extends State<EcranProjet> {
         chemin: s.chemin,
         onModifie: _recharger,
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+        onFicheCreee: (c) async {
+          await _recharger();
+          _choisir(Selection(Genre.fiche, c));
+        },
       ),
     };
   }
