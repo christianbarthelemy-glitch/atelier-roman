@@ -72,9 +72,26 @@ pub struct InfosProjet {
     pub langue: String,
     #[serde(default)]
     pub format: u32,
-    /// Découpage du manuscrit propre à ce roman (`chapitres` ou `livres`) ; absent : celui de l'application.
+    /// Ancien réglage du découpage (`chapitres` ou `livres`), lu pour les romans
+    /// d'avant la version 0.17 ; remplacé par `niveaux`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decoupage: Option<String>,
+    /// Structure du manuscrit propre à ce roman : noms des niveaux au-dessus du
+    /// chapitre (`[]` : Chapitre > Scène ; `["Tome", "Partie"]` : Tome > Partie >
+    /// Chapitre > Scène). Absent : celle de l'application.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub niveaux: Option<Vec<String>>,
+}
+
+impl InfosProjet {
+    /// Niveaux propres au roman, en tenant compte de l'ancien réglage `decoupage`.
+    pub fn niveaux_du_roman(&self) -> Option<Vec<String>> {
+        self.niveaux.clone().or_else(|| match self.decoupage.as_deref() {
+            Some("livres") => Some(vec!["Livre".into()]),
+            Some("chapitres") => Some(vec![]),
+            _ => None,
+        })
+    }
 }
 
 fn langue_par_defaut() -> String {
@@ -94,7 +111,8 @@ pub struct Scene {
 pub struct Chapitre {
     pub chemin: String,
     pub titre: String,
-    /// Chemin du livre qui contient ce chapitre (aucun : chapitre hors livre).
+    /// Chemin du regroupement (livre, partie…) qui contient directement ce chapitre
+    /// (aucun : chapitre à la racine du manuscrit).
     pub livre: Option<String>,
     pub scenes: Vec<Scene>,
 }
@@ -103,6 +121,10 @@ pub struct Chapitre {
 pub struct Livre {
     pub chemin: String,
     pub titre: String,
+    /// Regroupement qui contient celui-ci (aucun : racine du manuscrit).
+    pub parent: Option<String>,
+    /// Profondeur : 0 à la racine, 1 dans un regroupement, etc.
+    pub niveau: u32,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -127,7 +149,8 @@ pub struct TypeFiche {
 pub struct Projet {
     pub racine: String,
     pub infos: InfosProjet,
-    /// Livres, dans l'ordre (vide si le roman n'est pas découpé en livres).
+    /// Regroupements de chapitres (livres, parties, tomes…), dans l'ordre de lecture
+    /// (un regroupement avant ce qu'il contient).
     pub livres: Vec<Livre>,
     /// Tous les chapitres dans l'ordre de lecture, livres compris.
     pub chapitres: Vec<Chapitre>,
@@ -363,7 +386,7 @@ pub fn creer_projet(racine: &Path, titre: &str) -> Resultat<Projet> {
         return Err(Erreur::DossierNonVide);
     }
     fs::create_dir_all(racine)?;
-    let infos = InfosProjet { titre: titre.into(), langue: "fr".into(), format: VERSION_FORMAT, decoupage: None };
+    let infos = InfosProjet { titre: titre.into(), langue: "fr".into(), format: VERSION_FORMAT, decoupage: None, niveaux: None };
     ecrire_atomique(&racine.join(FICHIER_PROJET), serde_json::to_string_pretty(&infos)?.as_bytes())?;
     for d in [DOSSIER_MANUSCRIT, DOSSIER_FICHES, DOSSIER_MODELES, DOSSIER_MEDIAS] {
         fs::create_dir_all(racine.join(d))?;
@@ -495,24 +518,36 @@ fn lire_chapitre(racine: &Path, dossier: &Path, livre: Option<String>) -> Result
 
 /// Livres et chapitres (dans l'ordre de lecture) du manuscrit.
 fn lister_manuscrit(racine: &Path) -> Resultat<(Vec<Livre>, Vec<Chapitre>)> {
+    fn parcourir(
+        racine: &Path,
+        dossier: &Path,
+        parent: Option<String>,
+        niveau: u32,
+        livres: &mut Vec<Livre>,
+        chapitres: &mut Vec<Chapitre>,
+    ) -> Resultat<()> {
+        for d in entrees_triees(dossier)? {
+            if !d.is_dir() {
+                continue;
+            }
+            if structure::est_livre(&d) {
+                let chemin = relatif(racine, &d);
+                livres.push(Livre {
+                    chemin: chemin.clone(),
+                    titre: titre_de_dossier(racine, &d, structure::FICHIER_LIVRE)?,
+                    parent: parent.clone(),
+                    niveau,
+                });
+                parcourir(racine, &d, Some(chemin), niveau + 1, livres, chapitres)?;
+            } else {
+                chapitres.push(lire_chapitre(racine, &d, parent.clone())?);
+            }
+        }
+        Ok(())
+    }
     let mut livres = vec![];
     let mut chapitres = vec![];
-    for dossier in entrees_triees(&racine.join(DOSSIER_MANUSCRIT))? {
-        if !dossier.is_dir() {
-            continue;
-        }
-        if structure::est_livre(&dossier) {
-            let chemin = relatif(racine, &dossier);
-            livres.push(Livre { chemin: chemin.clone(), titre: titre_de_dossier(racine, &dossier, structure::FICHIER_LIVRE)? });
-            for d in entrees_triees(&dossier)? {
-                if d.is_dir() {
-                    chapitres.push(lire_chapitre(racine, &d, Some(chemin.clone()))?);
-                }
-            }
-        } else {
-            chapitres.push(lire_chapitre(racine, &dossier, None)?);
-        }
-    }
+    parcourir(racine, &racine.join(DOSSIER_MANUSCRIT), None, 0, &mut livres, &mut chapitres)?;
     Ok((livres, chapitres))
 }
 

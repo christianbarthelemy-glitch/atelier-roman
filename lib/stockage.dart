@@ -88,8 +88,8 @@ Future<ProjetInfo> creerRoman(String racine, String titre) async {
   // types de relations, découpage) : les changer plus tard dans l'application
   // n'affecte pas les romans déjà commencés.
   await copierModelesDansRoman(modeles, racine);
-  final decoupage = Reglages.instance.decoupage;
-  await definirDecoupage(racine: racine, decoupage: decoupage, effectif: decoupage);
+  final niveaux = Reglages.instance.niveaux;
+  await definirNiveaux(racine: racine, propres: niveaux, avant: const [], apres: niveaux);
   return ouvrirRoman(racine);
 }
 

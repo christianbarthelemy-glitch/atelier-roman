@@ -24,9 +24,14 @@ pub struct ChapitreInfo {
     pub scenes: Vec<SceneInfo>,
 }
 
+/// Regroupement de chapitres (livre, partie, tome…).
 pub struct LivreInfo {
     pub chemin: String,
     pub titre: String,
+    /// Regroupement qui le contient (aucun : racine du manuscrit).
+    pub parent: Option<String>,
+    /// Profondeur : 0 à la racine.
+    pub niveau: u32,
 }
 
 pub struct FicheInfo {
@@ -46,8 +51,9 @@ pub struct TypeFicheInfo {
 pub struct ProjetInfo {
     pub racine: String,
     pub titre: String,
-    /// Découpage propre au roman (`chapitres` ou `livres`) ; aucun : celui de l'application.
-    pub decoupage: Option<String>,
+    /// Structure propre au roman : noms des niveaux au-dessus du chapitre
+    /// (vide : Chapitre > Scène) ; aucune : celle de l'application.
+    pub niveaux: Option<Vec<String>>,
     pub livres: Vec<LivreInfo>,
     /// Tous les chapitres, dans l'ordre de lecture (livres compris).
     pub chapitres: Vec<ChapitreInfo>,
@@ -65,11 +71,16 @@ fn texte_erreur(e: noyau::Erreur) -> String {
 }
 
 fn convertir(p: noyau::Projet) -> ProjetInfo {
+    let niveaux = p.infos.niveaux_du_roman();
     ProjetInfo {
         racine: p.racine,
         titre: p.infos.titre,
-        decoupage: p.infos.decoupage,
-        livres: p.livres.into_iter().map(|l| LivreInfo { chemin: l.chemin, titre: l.titre }).collect(),
+        niveaux,
+        livres: p
+            .livres
+            .into_iter()
+            .map(|l| LivreInfo { chemin: l.chemin, titre: l.titre, parent: l.parent, niveau: l.niveau })
+            .collect(),
         chapitres: p
             .chapitres
             .into_iter()
@@ -159,6 +170,11 @@ pub fn creer_livre(racine: String, titre: String) -> Result<String, String> {
     noyau::structure::creer_livre(Path::new(&racine), &titre).map_err(texte_erreur)
 }
 
+/// Crée un regroupement à la fin d'un autre (`parent`) ou du manuscrit (`parent` vide).
+pub fn creer_livre_dans(racine: String, parent: String, titre: String) -> Result<String, String> {
+    noyau::structure::creer_livre_dans(Path::new(&racine), &parent, &titre).map_err(texte_erreur)
+}
+
 /// Crée un chapitre à la fin d'un livre (`parent`) ou du manuscrit (`parent` vide).
 pub fn creer_chapitre_dans(racine: String, parent: String, titre: String) -> Result<String, String> {
     noyau::structure::creer_chapitre_dans(Path::new(&racine), &parent, &titre).map_err(texte_erreur)
@@ -189,10 +205,12 @@ pub fn renommer_element(racine: String, element: String, titre: String) -> Resul
     noyau::structure::renommer(Path::new(&racine), &element, &titre).map_err(texte_erreur)
 }
 
-/// Change le découpage du roman (`None` : suivre l'application) ; `effectif` est le découpage
-/// qui s'applique alors (`chapitres` ou `livres`), pour ranger les chapitres en conséquence.
-pub fn definir_decoupage(racine: String, decoupage: Option<String>, effectif: String) -> Result<(), String> {
-    noyau::structure::definir_decoupage(Path::new(&racine), decoupage.as_deref(), &effectif).map_err(texte_erreur)
+/// Change la structure du roman. `propres` : niveaux enregistrés pour le roman (`None` :
+/// suivre l'application) ; `avant` / `apres` : niveaux effectifs avant et après, pour
+/// réorganiser les dossiers (niveau retiré : son contenu remonte ; niveau ajouté :
+/// le contenu est rangé dans un premier regroupement).
+pub fn definir_niveaux(racine: String, propres: Option<Vec<String>>, avant: Vec<String>, apres: Vec<String>) -> Result<(), String> {
+    noyau::structure::definir_niveaux(Path::new(&racine), propres.as_deref(), &avant, &apres).map_err(texte_erreur)
 }
 
 pub fn creer_scene(racine: String, chapitre: String, titre: String) -> Result<String, String> {

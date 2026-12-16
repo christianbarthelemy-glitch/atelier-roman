@@ -1,4 +1,5 @@
-// Panneau de gauche, partie « Manuscrit » : livres, chapitres et scènes,
+// Panneau de gauche, partie « Manuscrit » : regroupements (livres, parties…, à
+// autant de niveaux que la structure du roman en prévoit), chapitres et scènes,
 // pliables, avec glisser-déposer pour changer l'ordre ou le rangement.
 import 'dart:io';
 
@@ -6,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
+import 'structures.dart';
 
 enum GenreElement { livre, chapitre, scene }
 
@@ -29,7 +31,7 @@ class ArbreManuscrit extends StatefulWidget {
     required this.onDeplacer,
     required this.onRenommer,
     required this.onSupprimer,
-    required this.onDecoupage,
+    required this.onStructure,
   });
 
   final ProjetInfo projet;
@@ -42,15 +44,17 @@ class ArbreManuscrit extends StatefulWidget {
   final void Function(String chemin) onChoisirScene;
   final void Function(String chapitre, String choix) onAjouterAuChapitre;
 
-  /// `parent` : livre qui reçoit le chapitre, ou vide (racine du manuscrit).
+  /// `parent` : regroupement qui reçoit le chapitre, ou vide (racine du manuscrit).
   final void Function(String choix, String parent) onAjouterChapitre;
-  final VoidCallback onNouveauLivre;
+
+  /// Nouveau regroupement dans `parent` (vide : racine du manuscrit).
+  final void Function(String parent) onNouveauLivre;
   final void Function(Glisse element, String parent, int position) onDeplacer;
   final void Function(GenreElement genre, String chemin, String titre) onRenommer;
   final void Function(GenreElement genre, String chemin, String titre) onSupprimer;
 
-  /// `null` : suivre le réglage de l'application.
-  final void Function(String? decoupage) onDecoupage;
+  /// Nouvelle structure du roman (`null` : suivre le réglage de l'application).
+  final void Function(Niveaux? niveaux) onStructure;
 
   @override
   State<ArbreManuscrit> createState() => _ArbreManuscritState();
@@ -63,8 +67,13 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
 
   bool get _mobile => Platform.isAndroid || Platform.isIOS;
 
-  String get _effectif => widget.projet.decoupage ?? Reglages.instance.decoupage;
-  bool get _avecLivres => _effectif == 'livres' || widget.projet.livres.isNotEmpty;
+  Niveaux get _niveaux => widget.projet.niveaux ?? Reglages.instance.niveaux;
+
+  /// Nom du niveau d'un regroupement selon sa profondeur (« Livre », « Partie »…).
+  String _nomNiveau(int profondeur) =>
+      profondeur < _niveaux.length ? _niveaux[profondeur] : (_niveaux.lastOrNull ?? 'Regroupement');
+
+  LivreInfo? _livre(String chemin) => widget.projet.livres.where((l) => l.chemin == chemin).firstOrNull;
 
   @override
   void initState() {
@@ -85,34 +94,41 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
     final chap = widget.projet.chapitres.where((c) => c.scenes.any((sc) => sc.chemin == s)).firstOrNull;
     if (chap == null) return;
     _chapitresOuverts.add(chap.chemin);
-    if (chap.livre != null) _livresPlies.remove(chap.livre);
+    for (var l = chap.livre; l != null; l = _livre(l)?.parent) {
+      _livresPlies.remove(l);
+    }
   }
+
+  /// Chapitres contenus dans un regroupement, à toute profondeur.
+  Iterable<ChapitreInfo> _chapitresDe(String livre) =>
+      widget.projet.chapitres.where((c) => c.chemin.startsWith('$livre/'));
 
   int _mots(Iterable<ChapitreInfo> chapitres) =>
       chapitres.expand((c) => c.scenes).fold<int>(0, (n, s) => n + s.mots);
 
-  /// Éléments de la racine du manuscrit, dans l'ordre : livres et chapitres hors livre.
-  List<(GenreElement, String)> get _racine {
+  /// Contenu direct d'un conteneur (vide : racine du manuscrit), dans l'ordre :
+  /// regroupements et chapitres mêlés.
+  List<(GenreElement, String)> _contenu(String parent) {
+    final p = parent.isEmpty ? null : parent;
     final l = [
-      for (final b in widget.projet.livres) (GenreElement.livre, b.chemin),
-      for (final c in widget.projet.chapitres.where((c) => c.livre == null)) (GenreElement.chapitre, c.chemin),
+      for (final b in widget.projet.livres.where((b) => b.parent == p)) (GenreElement.livre, b.chemin),
+      for (final c in widget.projet.chapitres.where((c) => c.livre == p)) (GenreElement.chapitre, c.chemin),
     ];
     l.sort((a, b) => a.$2.compareTo(b.$2));
     return l;
   }
 
-  /// Chemins des éléments de même genre qu'un parent contient (pour calculer une position).
+  /// Chemins des éléments qu'un parent contient (pour calculer une position).
   List<String> _freres(GenreElement genre, String parent) {
-    switch (genre) {
-      case GenreElement.scene:
-        return widget.projet.chapitres.where((c) => c.chemin == parent).firstOrNull?.scenes.map((s) => s.chemin).toList() ??
-            [];
-      case GenreElement.chapitre:
-      case GenreElement.livre:
-        if (parent.isEmpty) return _racine.map((e) => e.$2).toList();
-        return widget.projet.chapitres.where((c) => c.livre == parent).map((c) => c.chemin).toList();
+    if (genre == GenreElement.scene) {
+      return widget.projet.chapitres.where((c) => c.chemin == parent).firstOrNull?.scenes.map((s) => s.chemin).toList() ?? [];
     }
+    return _contenu(parent).map((e) => e.$2).toList();
   }
+
+  /// Un regroupement ne peut pas aller dans lui-même ni dans ce qu'il contient.
+  bool _peutAllerDans(Glisse g, String parent) =>
+      g.genre != GenreElement.livre || (parent != g.chemin && !parent.startsWith('${g.chemin}/'));
 
   /// Dépose `g` dans `parent`, juste avant `avant` (ou à la fin si `avant` est nul).
   void _deposer(Glisse g, String parent, {String? avant}) {
@@ -182,27 +198,50 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
   Widget _ligneLivre(LivreInfo livre) {
     final theme = Theme.of(context);
     final plie = _livresPlies.contains(livre.chemin);
-    final chapitres = widget.projet.chapitres.where((c) => c.livre == livre.chemin).toList();
+    final contenu = _contenu(livre.chemin);
+    final parent = livre.parent ?? '';
+    final retrait = 20.0 * livre.niveau;
+    final sousNiveau = livre.niveau + 1 < _niveaux.length ? _niveaux[livre.niveau + 1] : null;
     final ligne = _cible(
-      accepte: (g) => g.genre == GenreElement.chapitre || (g.genre == GenreElement.livre && g.chemin != livre.chemin),
-      depose: (g) => g.genre == GenreElement.livre ? _deposer(g, '', avant: livre.chemin) : _deposer(g, livre.chemin),
+      // Un chapitre ou un regroupement de niveau inférieur va dedans ; un regroupement
+      // de même niveau (ou plus haut) se place juste avant.
+      accepte: (g) =>
+          g.chemin != livre.chemin &&
+          g.genre != GenreElement.scene &&
+          _peutAllerDans(g, livre.chemin),
+      depose: (g) {
+        final niveauGlisse = g.genre == GenreElement.livre ? (_livre(g.chemin)?.niveau ?? 0) : 1 << 20;
+        niveauGlisse > livre.niveau ? _deposer(g, livre.chemin) : _deposer(g, parent, avant: livre.chemin);
+      },
       child: InkWell(
         onTap: () => setState(() => plie ? _livresPlies.remove(livre.chemin) : _livresPlies.add(livre.chemin)),
         onSecondaryTapDown: (d) => _menuElement(d.globalPosition, GenreElement.livre, livre.chemin, livre.titre),
         child: Padding(
-          padding: const EdgeInsets.only(left: 4, right: 4),
+          padding: EdgeInsets.only(left: 4 + retrait, right: 4),
           child: Row(children: [
             Icon(plie ? Icons.chevron_right : Icons.expand_more, size: 20),
             const SizedBox(width: 4),
-            Icon(Icons.collections_bookmark_outlined, size: 18, color: theme.colorScheme.primary),
+            Tooltip(
+              message: _nomNiveau(livre.niveau),
+              child: Icon(Icons.collections_bookmark_outlined, size: 18, color: theme.colorScheme.primary),
+            ),
             const SizedBox(width: 8),
             Expanded(child: Text(livre.titre, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600))),
-            Text('${_mots(chapitres)}', style: theme.textTheme.bodySmall),
+            Text('${_mots(_chapitresDe(livre.chemin))}', style: theme.textTheme.bodySmall),
             PopupMenuButton<String>(
               icon: const Icon(Icons.add, size: 18),
-              tooltip: 'Nouveau chapitre dans ce livre',
-              onSelected: (v) => widget.onAjouterChapitre(v, livre.chemin),
-              itemBuilder: (_) => widget.menuAjout('Nouveau chapitre vide'),
+              tooltip: sousNiveau == null ? 'Nouveau chapitre ici' : 'Ajouter : $sousNiveau ou chapitre',
+              onSelected: (v) => v == 'groupe' ? widget.onNouveauLivre(livre.chemin) : widget.onAjouterChapitre(v, livre.chemin),
+              itemBuilder: (_) => [
+                if (sousNiveau != null) ...[
+                  PopupMenuItem(
+                    value: 'groupe',
+                    child: ListTile(leading: const Icon(Icons.collections_bookmark_outlined), title: Text('Ajouter : $sousNiveau'), dense: true),
+                  ),
+                  const PopupMenuDivider(),
+                ],
+                ...widget.menuAjout('Nouveau chapitre vide'),
+              ],
             ),
             _boutonMenu(GenreElement.livre, livre.chemin, livre.titre),
           ]),
@@ -211,27 +250,35 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _glissable(Glisse(GenreElement.livre, livre.chemin), livre.titre, ligne),
-      if (!plie)
-        for (final c in chapitres) _blocChapitre(c, retrait: 20),
-      if (!plie && chapitres.isEmpty)
+      if (!plie) ..._elements(contenu),
+      if (!plie && contenu.isEmpty)
         _cible(
-          accepte: (g) => g.genre == GenreElement.chapitre,
+          accepte: (g) => g.genre != GenreElement.scene && _peutAllerDans(g, livre.chemin),
           depose: (g) => _deposer(g, livre.chemin),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(48, 4, 16, 8),
-            child: Text('Livre vide : + pour y créer un chapitre, ou glissez-en un ici.',
+            padding: EdgeInsets.fromLTRB(48 + retrait, 4, 16, 8),
+            child: Text('Vide : + pour y créer ${sousNiveau == null ? 'un chapitre' : 'un élément'}, ou glissez-en un ici.',
                 style: theme.textTheme.bodySmall),
           ),
         ),
     ]);
   }
 
-  Widget _blocChapitre(ChapitreInfo chap, {double retrait = 0}) {
+  List<Widget> _elements(List<(GenreElement, String)> contenu) => [
+        for (final (genre, chemin) in contenu)
+          if (genre == GenreElement.livre)
+            _ligneLivre(_livre(chemin)!)
+          else
+            _blocChapitre(widget.projet.chapitres.firstWhere((c) => c.chemin == chemin)),
+      ];
+
+  Widget _blocChapitre(ChapitreInfo chap) {
     final theme = Theme.of(context);
+    final retrait = chap.livre == null ? 0.0 : 20.0 * ((_livre(chap.livre!)?.niveau ?? 0) + 1);
     final ouvert = _chapitresOuverts.contains(chap.chemin);
     final parent = chap.livre ?? '';
     final ligne = _cible(
-      accepte: (g) => g.genre == GenreElement.scene || (g.genre == GenreElement.chapitre && g.chemin != chap.chemin),
+      accepte: (g) => g.chemin != chap.chemin && _peutAllerDans(g, parent),
       depose: (g) => g.genre == GenreElement.scene
           ? _deposer(g, chap.chemin)
           : _deposer(g, parent, avant: chap.chemin),
@@ -294,8 +341,16 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final p = widget.projet;
-    final dernierLivre = p.livres.lastOrNull?.chemin ?? '';
-    final propre = p.decoupage;
+    final propres = p.niveaux;
+    final niveaux = _niveaux;
+    // Un nouveau chapitre créé depuis l'en-tête va dans le dernier regroupement du niveau le plus bas.
+    final dernier = p.livres.where((l) => l.niveau == niveaux.length - 1).lastOrNull?.chemin ??
+        p.livres.lastOrNull?.chemin ??
+        '';
+    final structures = [
+      for (final s in Reglages.instance.structures) s,
+      if (propres != null && !Reglages.instance.structures.any((s) => memesNiveaux(s, propres))) propres,
+    ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _cible(
         accepte: (g) => g.genre != GenreElement.scene,
@@ -306,46 +361,56 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
             Expanded(child: Text('MANUSCRIT', style: theme.textTheme.labelSmall)),
             PopupMenuButton<String>(
               icon: const Icon(Icons.add, size: 18),
-              tooltip: _avecLivres ? 'Nouveau livre ou chapitre' : 'Nouveau chapitre',
-              onSelected: (v) => v == 'livre' ? widget.onNouveauLivre() : widget.onAjouterChapitre(v, dernierLivre),
+              tooltip: niveaux.isEmpty ? 'Nouveau chapitre' : 'Ajouter : ${niveaux.first} ou chapitre',
+              onSelected: (v) => v == 'groupe' ? widget.onNouveauLivre('') : widget.onAjouterChapitre(v, dernier),
               itemBuilder: (_) => [
-                if (_avecLivres) ...[
-                  const PopupMenuItem(
-                    value: 'livre',
-                    child: ListTile(leading: Icon(Icons.collections_bookmark_outlined), title: Text('Nouveau livre'), dense: true),
+                if (niveaux.isNotEmpty) ...[
+                  PopupMenuItem(
+                    value: 'groupe',
+                    child: ListTile(leading: const Icon(Icons.collections_bookmark_outlined), title: Text('Ajouter : ${niveaux.first}'), dense: true),
                   ),
                   const PopupMenuDivider(),
                 ],
-                ...widget.menuAjout(_avecLivres && dernierLivre.isNotEmpty ? 'Nouveau chapitre (dernier livre)' : 'Nouveau chapitre vide'),
+                ...widget.menuAjout(dernier.isNotEmpty ? 'Nouveau chapitre (à la fin)' : 'Nouveau chapitre vide'),
               ],
             ),
-            PopupMenuButton<String>(
+            PopupMenuButton<int>(
               icon: const Icon(Icons.more_vert, size: 18),
-              tooltip: 'Découpage de ce roman',
-              onSelected: (v) => widget.onDecoupage(v == 'appli' ? null : v),
+              tooltip: 'Structure de ce roman',
+              onSelected: (i) async {
+                if (i == -1) return widget.onStructure(null);
+                if (i == -2) {
+                  final n = await demanderStructure(context, initiale: niveaux);
+                  if (n == null) return;
+                  retenirStructure(n);
+                  return widget.onStructure(n);
+                }
+                widget.onStructure([...structures[i]]);
+              },
               itemBuilder: (_) => [
-                const PopupMenuItem(enabled: false, child: Text('Découpage de ce roman')),
+                const PopupMenuItem(enabled: false, child: Text('Structure de ce roman')),
                 CheckedPopupMenuItem(
-                  value: 'appli',
-                  checked: propre == null,
-                  child: Text('Comme les réglages (${decoupages[Reglages.instance.decoupage]})'),
+                  value: -1,
+                  checked: propres == null,
+                  child: Text('Comme les réglages (${nomStructure(Reglages.instance.niveaux)})'),
                 ),
-                for (final e in decoupages.entries)
-                  CheckedPopupMenuItem(value: e.key, checked: propre == e.key, child: Text(e.value)),
+                for (final (i, s) in structures.indexed)
+                  CheckedPopupMenuItem(value: i, checked: propres != null && memesNiveaux(propres, s), child: Text(nomStructure(s))),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: -2,
+                  child: ListTile(leading: Icon(Icons.add), title: Text('Nouvelle structure…'), dense: true),
+                ),
               ],
             ),
           ]),
         ),
       ),
-      for (final (genre, chemin) in _racine)
-        if (genre == GenreElement.livre)
-          _ligneLivre(p.livres.firstWhere((l) => l.chemin == chemin))
-        else
-          _blocChapitre(p.chapitres.firstWhere((c) => c.chemin == chemin)),
+      ..._elements(_contenu('')),
       if (!_mobile && p.chapitres.isNotEmpty)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Text('Glissez une scène, un chapitre ou un livre pour le déplacer.',
+          child: Text('Glissez une scène, un chapitre ou un regroupement pour le déplacer.',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.outline)),
         ),
     ]);

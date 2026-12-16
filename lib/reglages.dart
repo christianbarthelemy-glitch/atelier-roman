@@ -58,11 +58,30 @@ int pagesEstimees(int mots) {
   return mots == 0 ? 0 : (mots / motsParPage).ceil();
 }
 
-/// Découpage du manuscrit.
-const decoupages = <String, String>{
-  'chapitres': 'Chapitre > Scène',
-  'livres': 'Livre > Chapitre > Scène',
-};
+/// Structure du manuscrit : noms des niveaux au-dessus du chapitre, du plus
+/// grand au plus petit (vide : Chapitre > Scène).
+typedef Niveaux = List<String>;
+
+/// « Tome > Partie > Chapitre > Scène ».
+String nomStructure(Niveaux n) => [...n, 'Chapitre', 'Scène'].join(' > ');
+
+/// Lit « Tome > Partie » (ou « Tome, Partie ») ; Chapitre et Scène, s'ils sont
+/// tapés, sont ignorés car toujours présents.
+Niveaux lireNiveaux(String texte) {
+  final vus = <String>{};
+  return [
+    for (final n in texte.split(RegExp(r'\s*[>,;/]\s*')))
+      if (n.trim().isNotEmpty &&
+          !const {'chapitre', 'chapitres', 'scène', 'scene', 'scènes', 'scenes'}.contains(n.trim().toLowerCase()) &&
+          vus.add(n.trim().toLowerCase()))
+        n.trim()[0].toUpperCase() + n.trim().substring(1),
+  ];
+}
+
+bool memesNiveaux(Niveaux a, Niveaux b) =>
+    a.length == b.length && [for (var i = 0; i < a.length; i++) a[i].toLowerCase() == b[i].toLowerCase()].every((x) => x);
+
+const structuresParDefaut = <Niveaux>[[], ['Livre']];
 
 const alignementsImprime = <String, String>{
   'editeur': "Fidèle à l'éditeur",
@@ -105,8 +124,11 @@ class Reglages extends ChangeNotifier {
   /// Alignement du texte imprimé : « editeur » (fidèle à l'éditeur), « justifie » ou « gauche ».
   String alignementImprime = 'justifie';
 
-  /// Découpage du manuscrit par défaut (`chapitres` ou `livres`) ; chaque roman peut en choisir un autre.
-  String decoupage = 'chapitres';
+  /// Structure du manuscrit par défaut ; chaque roman peut en choisir une autre.
+  Niveaux niveaux = [];
+
+  /// Structures proposées (les deux de base, et celles que l'auteur a créées).
+  List<Niveaux> structures = [for (final s in structuresParDefaut) [...s]];
 
   /// Alinéa de première ligne des paragraphes, en centimètres (0 = aucun).
   double alinea = 0.5;
@@ -232,7 +254,18 @@ class Reglages extends ChangeNotifier {
       tailleApercu = (j['tailleApercu'] as num?)?.toDouble() ?? tailleApercu;
       interligneApercu = (j['interligneApercu'] as num?)?.toDouble() ?? interligneApercu;
       alignementImprime = (j['alignementImprime'] as String?) ?? alignementImprime;
-      decoupage = (j['decoupage'] as String?) ?? decoupage;
+      if (j['niveaux'] is List) {
+        niveaux = [for (final n in j['niveaux'] as List) '$n'];
+      } else if (j['decoupage'] == 'livres') {
+        niveaux = ['Livre'];
+      }
+      if (j['structures'] is List) {
+        structures = [
+          for (final s in j['structures'] as List)
+            if (s is List) [for (final n in s) '$n'],
+        ];
+      }
+      if (!structures.any((s) => memesNiveaux(s, niveaux))) structures.add([...niveaux]);
       alinea = (j['alinea'] as num?)?.toDouble() ?? alinea;
       formatCible = (j['formatCible'] as String?) ?? formatCible;
       auteur = (j['auteur'] as String?) ?? auteur;
@@ -288,7 +321,8 @@ class Reglages extends ChangeNotifier {
         'tailleApercu': tailleApercu,
         'interligneApercu': interligneApercu,
         'alignementImprime': alignementImprime,
-        'decoupage': decoupage,
+        'niveaux': niveaux,
+        'structures': structures,
         'alinea': alinea,
         'formatCible': formatCible,
         'auteur': auteur,

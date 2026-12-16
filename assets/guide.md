@@ -21,25 +21,26 @@ Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitre
 
 ### Livres, chapitres et scènes
 
-Le manuscrit est découpé par défaut en **chapitres**, eux-mêmes découpés en **scènes** (Chapitre > Scène). Un long roman ou une saga peut ajouter un niveau au-dessus : les **livres** (Livre > Chapitre > Scène), par exemple « Livre I », « Livre II. Le large »…
+Le manuscrit est découpé par défaut en **chapitres**, eux-mêmes découpés en **scènes** (Chapitre > Scène). Un long roman ou une saga peut ajouter un ou plusieurs niveaux au-dessus, que vous nommez vous-même : **Livre** > Chapitre > Scène, **Tome > Partie** > Chapitre > Scène, **Acte** > Chapitre > Scène… Ces niveaux s'appellent ici des *regroupements*.
 
-- **+** à droite de « Manuscrit » : nouveau **chapitre**, ou nouveau **livre** si le roman est découpé en livres. **+** à droite d'un livre : nouveau chapitre dans ce livre. **+** à droite d'un chapitre : nouvelle scène.
-- La flèche à gauche d'un livre ou d'un chapitre le **plie ou le déplie**. Les scènes d'un chapitre ne s'affichent que s'il est déplié ; le chapitre de la scène ouverte est déplié tout seul.
-- **Glisser-déposer** : attrapez une scène, un chapitre ou un livre avec la souris (sur tablette ou téléphone : appui long) et lâchez-le à sa nouvelle place. Lâché **sur** un chapitre, une scène va à la fin de ce chapitre ; lâché **sur** un livre, un chapitre va à la fin de ce livre ; lâché **entre** deux éléments, il se range entre eux. Les fichiers sont renumérotés tout seuls.
-- Le bouton **⋮** d'un livre ou d'un chapitre (ou un clic droit) permet de le **renommer** ou de le **supprimer**. Un élément supprimé n'est pas perdu tout de suite : il est rangé dans le dossier de l'application (`elements-supprimes`).
+- **+** à droite de « Manuscrit » : nouveau **chapitre**, ou nouveau regroupement du plus haut niveau (par exemple un nouveau **Tome**). **+** à droite d'un regroupement : un regroupement du niveau en dessous (une **Partie** dans un Tome) ou un chapitre. **+** à droite d'un chapitre : nouvelle scène.
+- La flèche à gauche d'un regroupement ou d'un chapitre le **plie ou le déplie**. Les scènes d'un chapitre ne s'affichent que s'il est déplié ; le chapitre de la scène ouverte est déplié tout seul.
+- **Glisser-déposer** : attrapez une scène, un chapitre ou un regroupement avec la souris (sur tablette ou téléphone : appui long) et lâchez-le à sa nouvelle place. Lâché **sur** un chapitre, une scène va à la fin de ce chapitre ; lâché **sur** un regroupement, un chapitre (ou un regroupement d'un niveau plus bas) va à la fin de celui-ci ; lâché **entre** deux éléments, il se range entre eux. Les fichiers sont renumérotés tout seuls.
+- Le bouton **⋮** d'un regroupement ou d'un chapitre (ou un clic droit) permet de le **renommer** ou de le **supprimer**. Un élément supprimé n'est pas perdu tout de suite : il est rangé dans le dossier de l'application (`elements-supprimes`).
 - Touchez une scène pour l'ouvrir. Son titre se modifie directement en haut de la page.
 - Au-dessus du texte, deux cadres : **Description du chapitre** et **Objectifs du récit**. Le petit bouton ⌃ à droite du titre du chapitre les masque ou les affiche.
 
 ![Glisser une scène vers un autre chapitre](resource:assets/captures/glisser.png)
 
-#### Choisir le découpage
+#### Structure du manuscrit
 
-- **Pour tous les romans** : Réglages → Écriture → **Découpage du manuscrit**. Ce choix vaut pour les nouveaux romans et pour ceux qui n'en ont pas choisi un autre.
-- **Pour un roman en particulier** : bouton **⋮** à droite de « Manuscrit » → **Découpage de ce roman**.
+- **Créer vos structures** : Réglages → Écriture → **Structure du manuscrit** → **Nouvelle structure…**. Tapez les niveaux au-dessus du chapitre, du plus grand au plus petit, séparés par « > » : par exemple `Tome > Partie`. Chapitre et Scène sont toujours ajoutés en dessous. Le crayon modifie une structure, la corbeille la retire de la liste (les romans qui l'utilisent la gardent).
+- **Pour tous les romans** : choisissez la **Structure par défaut** dans la même section. Elle est copiée dans chaque nouveau roman ; les romans déjà commencés ne changent pas.
+- **Pour un roman en particulier** : bouton **⋮** à droite de « Manuscrit » → choisissez une structure de la liste, **Comme les réglages**, ou **Nouvelle structure…**.
 
-![Le découpage d'un roman, menu ⋮ à droite de « Manuscrit »](resource:assets/captures/decoupage.png)
+![La structure d'un roman, menu ⋮ à droite de « Manuscrit »](resource:assets/captures/decoupage.png)
 
-En passant à **Livre > Chapitre > Scène**, vos chapitres sont rangés dans un premier livre, « Livre I », que vous pouvez renommer ; le **+** de « Manuscrit » crée les livres suivants. En revenant à **Chapitre > Scène**, les livres disparaissent et leurs chapitres se suivent dans l'ordre (l'application demande confirmation). Dans l'aperçu et dans les exports, le titre de chaque livre précède son premier chapitre.
+Quand vous changez la structure d'un roman, l'application montre ce qui va changer et demande confirmation ; les textes ne changent jamais. Un **niveau ajouté** range le contenu existant dans un premier élément (« Tome I », « Partie I »…) que vous pouvez renommer. Un **niveau retiré** disparaît et son contenu prend sa place, dans le même ordre. Les niveaux sont reconnus par leur nom : passer de `Livre` à `Tome > Partie` retire les livres puis ajoute les tomes et les parties. Dans l'aperçu et dans les exports, chaque regroupement a sa page de titre avant son premier chapitre (« TOME I », puis « PARTIE I »…).
 
 ![Un roman en deux livres](resource:assets/captures/livres.png)
 
@@ -239,13 +240,13 @@ Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de 
 Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 
 - **Apparence** : thème clair, sombre ou celui du système ; couleurs du fond et de la page ; taille de l'interface.
-- **Écriture** : découpage du manuscrit (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; dictée.
+- **Écriture** : structure du manuscrit (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; dictée.
 - **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.
 - **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, Nextcloud, et **Données de l'application** (voir « Désinstaller »).
 - **Modèles de fiches** : voir « Fiches et Univers ».
 - **Types de relations** : voir « Relations entre fiches ».
 
-![Réglages → Écriture : le découpage par défaut](resource:assets/captures/reglages-decoupage.png)
+![Réglages → Écriture : la structure du manuscrit](resource:assets/captures/reglages-decoupage.png)
 
 ## Raccourcis clavier
 

@@ -218,12 +218,18 @@ class _EcranProjetState extends State<EcranProjet> {
     }
   }
 
-  Future<void> _nouveauLivre() async {
-    final n = _projet.livres.length + 1;
-    final t = await demanderTexte(context, titre: 'Nouveau livre', libelle: 'Titre', valeur: 'Livre ${_romain(n)}');
+  /// Niveaux qui s'appliquent à ce roman (les siens, ou ceux de l'application).
+  Niveaux get _niveaux => _projet.niveaux ?? Reglages.instance.niveaux;
+
+  /// Nouveau regroupement (livre, partie…) dans `parent` (vide : racine du manuscrit).
+  Future<void> _nouveauLivre(String parent) async {
+    final profondeur = parent.isEmpty ? 0 : (_projet.livres.where((l) => l.chemin == parent).firstOrNull?.niveau ?? -1) + 1;
+    final nom = profondeur < _niveaux.length ? _niveaux[profondeur] : (_niveaux.lastOrNull ?? 'Livre');
+    final n = _projet.livres.where((l) => (l.parent ?? '') == parent).length + 1;
+    final t = await demanderTexte(context, titre: 'Nouveau : $nom', libelle: 'Titre', valeur: '$nom ${_romain(n)}');
     if (t == null) return;
     try {
-      await creerLivre(racine: _projet.racine, titre: t);
+      await creerLivreDans(racine: _projet.racine, parent: parent, titre: t);
       await _recharger();
     } catch (e) {
       _erreur(e);
@@ -273,7 +279,7 @@ class _EcranProjetState extends State<EcranProjet> {
     setState(() => _selection = existe ? sel : _projet.chapitres.expand((c) => c.scenes).map((s) => Selection(Genre.scene, s.chemin)).firstOrNull);
   }
 
-  static const _noms = {GenreElement.livre: 'le livre', GenreElement.chapitre: 'le chapitre', GenreElement.scene: 'la scène'};
+  static const _noms = {GenreElement.livre: 'cet élément', GenreElement.chapitre: 'le chapitre', GenreElement.scene: 'la scène'};
 
   Future<void> _renommerElement(GenreElement genre, String chemin, String titre) async {
     final t = await demanderTexte(context, titre: 'Renommer ${_noms[genre]}', libelle: 'Titre', valeur: titre);
@@ -286,7 +292,7 @@ class _EcranProjetState extends State<EcranProjet> {
 
   Future<void> _supprimerElement(GenreElement genre, String chemin, String titre) async {
     final contenu = switch (genre) {
-      GenreElement.livre => ' et tous ses chapitres',
+      GenreElement.livre => ' et tout ce qu\'il contient',
       GenreElement.chapitre => ' et toutes ses scènes',
       GenreElement.scene => '',
     };
@@ -313,18 +319,30 @@ class _EcranProjetState extends State<EcranProjet> {
     });
   }
 
-  Future<void> _changerDecoupage(String? decoupage) async {
-    final effectif = decoupage ?? Reglages.instance.decoupage;
-    final actuel = _projet.decoupage ?? Reglages.instance.decoupage;
-    if (effectif == 'chapitres' && _projet.livres.isNotEmpty) {
+  /// Change la structure du roman (`propres` nul : suivre les réglages de l'application).
+  Future<void> _changerStructure(Niveaux? propres) async {
+    final avant = _niveaux;
+    final apres = propres ?? Reglages.instance.niveaux;
+    String cle(String n) => n.toLowerCase();
+    final retires = [for (final n in avant) if (!apres.map(cle).contains(cle(n))) n];
+    final ajoutes = [for (final n in apres) if (!avant.map(cle).contains(cle(n))) n];
+    final aRetirer = retires.isNotEmpty && _projet.livres.isNotEmpty;
+    if (aRetirer || (ajoutes.isNotEmpty && _projet.chapitres.isNotEmpty)) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('Revenir à « Chapitre > Scène » ?'),
-          content: const SizedBox(
+          title: Text('Passer à « ${nomStructure(apres)} » ?'),
+          content: SizedBox(
             width: 460,
-            child: Text('Les chapitres sortent de leurs livres, dans le même ordre, et les livres disparaissent. '
-                'Les textes ne changent pas.'),
+            child: Text([
+              if (aRetirer)
+                'Niveau${retires.length > 1 ? 'x' : ''} retiré${retires.length > 1 ? 's' : ''} : ${retires.join(', ')}. '
+                    'Leur contenu prend leur place, dans le même ordre.',
+              if (ajoutes.isNotEmpty)
+                'Niveau${ajoutes.length > 1 ? 'x' : ''} ajouté${ajoutes.length > 1 ? 's' : ''} : ${ajoutes.join(', ')}. '
+                    'Le contenu existant est rangé dans un premier élément (« ${ajoutes.first} I »), que vous pourrez renommer.',
+              'Les textes ne changent pas.',
+            ].join('\n\n')),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
@@ -335,19 +353,14 @@ class _EcranProjetState extends State<EcranProjet> {
       if (ok != true) return;
     }
     await _modifierStructure(() async {
-      final avant = await ouvrirRoman(_projet.racine);
-      await definirDecoupage(racine: _projet.racine, decoupage: decoupage, effectif: effectif);
-      final apres = await ouvrirRoman(_projet.racine);
+      final p1 = await ouvrirRoman(_projet.racine);
+      await definirNiveaux(racine: _projet.racine, propres: propres, avant: avant, apres: apres);
+      final p2 = await ouvrirRoman(_projet.racine);
       // Correspondance des scènes : même ordre de lecture avant et après.
-      final a = avant.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
-      final b = apres.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
+      final a = p1.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
+      final b = p2.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
       return [for (var i = 0; i < a.length && i < b.length; i++) (a[i], b[i])];
     });
-    if (mounted && effectif == 'livres' && actuel != 'livres') {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Découpage « Livre > Chapitre > Scène » : vos chapitres sont rangés dans « Livre I ». '
-              'Le + à droite de « Manuscrit » crée un nouveau livre.')));
-    }
   }
 
   List<PopupMenuEntry<String>> _menuAjout(String vide) => [
@@ -416,7 +429,7 @@ class _EcranProjetState extends State<EcranProjet> {
                   .then((d) => [for (var i = 0; i < d.anciens.length; i++) (d.anciens[i], d.nouveaux[i])])),
           onRenommer: _renommerElement,
           onSupprimer: _supprimerElement,
-          onDecoupage: _changerDecoupage,
+          onStructure: _changerStructure,
         ),
         // Univers : les fiches, rangées par type, chaque type fermé par défaut.
         Padding(

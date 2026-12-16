@@ -38,13 +38,14 @@ class BlocLivre {
 }
 
 class ChapitreLivre {
-  ChapitreLivre(this.numero, this.titre, this.blocs, {this.partie});
+  ChapitreLivre(this.numero, this.titre, this.blocs, {this.parties = const []});
   final int numero;
   final String titre;
   final List<BlocLivre> blocs;
 
-  /// Titre du livre (Livre I…) qui commence avec ce chapitre, s'il y en a un.
-  final String? partie;
+  /// Titres des regroupements (Tome I, Partie II…) qui commencent avec ce
+  /// chapitre, du plus large au plus étroit.
+  final List<String> parties;
 }
 
 class Livre {
@@ -122,7 +123,7 @@ List<BlocLivre> blocsDeScene(String markdown) {
 
 /// Assemble un chapitre à partir du Markdown de ses scènes : un séparateur
 /// (⁂) est placé entre deux scènes, sauf si la scène suivante en commence un.
-ChapitreLivre chapitreDepuisScenes(int numero, String titre, List<String> scenes, {String? partie}) {
+ChapitreLivre chapitreDepuisScenes(int numero, String titre, List<String> scenes, {List<String> parties = const []}) {
   final blocs = <BlocLivre>[];
   for (final md in scenes) {
     final b = blocsDeScene(md);
@@ -132,7 +133,7 @@ ChapitreLivre chapitreDepuisScenes(int numero, String titre, List<String> scenes
     }
     blocs.addAll(b);
   }
-  return ChapitreLivre(numero, titre, blocs, partie: partie);
+  return ChapitreLivre(numero, titre, blocs, parties: parties);
 }
 
 /// Largeur et hauteur d'une image PNG, JPEG ou GIF (null si inconnue).
