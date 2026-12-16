@@ -34,7 +34,8 @@ Le manuscrit est découpé par défaut en **chapitres**, eux-mêmes découpés e
 
 #### Structure du manuscrit
 
-- **Créer vos structures** : Réglages → Écriture → **Structure du manuscrit** → **Nouvelle structure…**. Tapez les niveaux au-dessus du chapitre, du plus grand au plus petit, séparés par « > » : par exemple `Tome > Partie`. Chapitre et Scène sont toujours ajoutés en dessous. Le crayon modifie une structure, la corbeille la retire de la liste (les romans qui l'utilisent la gardent).
+- **Créer vos structures** : Réglages → Écriture → **Structure du manuscrit** → **Nouvelle structure…**. Tapez les niveaux au-dessus du chapitre, du plus grand au plus petit, séparés par « > » : par exemple `Tome > Partie` (ou rien, pour commencer au chapitre). Le chapitre est toujours ajouté en dessous ; la case **Les chapitres se divisent en scènes** dit s'il contient des scènes. Le crayon modifie une structure, la corbeille la retire de la liste (les romans qui l'utilisent la gardent).
+- **Chapitre seul** : décochez cette case (ou choisissez la structure « Chapitre »). Chaque chapitre est alors une seule ligne du panneau : touchez-la pour écrire directement dedans. **Ctrl + N** crée alors un nouveau chapitre. Si des chapitres avaient déjà plusieurs scènes, ils les gardent et les affichent ; rien n'est fusionné ni perdu.
 - **Pour tous les romans** : choisissez la **Structure par défaut** dans la même section. Elle est copiée dans chaque nouveau roman ; les romans déjà commencés ne changent pas.
 - **Pour un roman en particulier** : bouton **⋮** à droite de « Manuscrit » → choisissez une structure de la liste, **Comme les réglages**, ou **Nouvelle structure…**.
 
@@ -350,7 +351,7 @@ Sur Windows et Linux, **Ctrl** est la touche Contrôle et **Maj** la touche Maju
 
 | Touches | Action |
 | --- | --- |
-| Ctrl + N | Nouvelle scène dans le chapitre en cours |
+| Ctrl + N | Nouvelle scène dans le chapitre en cours (nouveau chapitre si le roman n'a pas de scènes) |
 | Ctrl + P | Aperçu du livre (mis en pages) |
 | Ctrl + plus / Ctrl + moins | Agrandir / réduire le texte de l'éditeur |
 | Ctrl + 0 | Taille du texte par défaut (AZERTY : Ctrl + à) |

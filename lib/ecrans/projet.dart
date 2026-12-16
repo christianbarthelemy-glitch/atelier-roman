@@ -121,7 +121,7 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   /// Raccourcis valables partout dans le roman : Échap quitte le mode
-  /// concentration ; Ctrl + N nouvelle scène ; Ctrl + P aperçu du livre ;
+  /// concentration ; Ctrl + N nouvelle scène (nouveau chapitre sans scènes) ; Ctrl + P aperçu du livre ;
   /// Ctrl + plus / moins / 0 taille du texte.
   bool _touche(KeyEvent e) {
     if (e is! KeyDownEvent || !mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
@@ -139,7 +139,7 @@ class _EcranProjetState extends State<EcranProjet> {
       final chap = sel?.genre == Genre.scene
           ? chapitres.firstWhere((c) => c.scenes.any((sc) => sc.chemin == sel!.chemin), orElse: () => chapitres.last)
           : chapitres.last;
-      _nouvelleScene(chap.chemin);
+      sansScenes(_niveaux) ? _nouveauChapitre(chap.livre ?? '') : _nouvelleScene(chap.chemin);
       return true;
     }
     if (k == LogicalKeyboardKey.keyP && !clavier.isShiftPressed) {
@@ -196,8 +196,14 @@ class _EcranProjetState extends State<EcranProjet> {
     final t = await demanderTexte(context, titre: 'Nouveau chapitre', libelle: 'Titre', valeur: 'Nouveau chapitre');
     if (t == null) return;
     try {
-      await creerChapitreDans(racine: _projet.racine, parent: parent, titre: t);
+      final ch = await creerChapitreDans(racine: _projet.racine, parent: parent, titre: t);
       await _recharger();
+      final premiere = _projet.chapitres.where((c) => c.chemin == ch).firstOrNull?.scenes.firstOrNull;
+      if (premiere != null) {
+        _choisir(Selection(Genre.scene, premiere.chemin));
+      } else if (sansScenes(_niveaux)) {
+        await _ajouterAuChapitre(ch, 'auto');
+      }
     } catch (e) {
       _erreur(e);
     }
@@ -219,6 +225,16 @@ class _EcranProjetState extends State<EcranProjet> {
   /// Menu « + » d'un chapitre : scène vide, texte importé, ou image lue par l'IA.
   Future<void> _ajouterAuChapitre(String chapitre, String choix) async {
     switch (choix) {
+      case 'auto':
+        // Structure sans scènes : le texte du chapitre, créé à la première ouverture.
+        try {
+          final titre = _projet.chapitres.where((c) => c.chemin == chapitre).firstOrNull?.titre ?? 'Texte';
+          final c = await creerScene(racine: _projet.racine, chapitre: chapitre, titre: titre);
+          await _recharger();
+          _choisir(Selection(Genre.scene, c));
+        } catch (e) {
+          _erreur(e);
+        }
       case 'vide':
         await _nouvelleScene(chapitre);
       case 'texte':
@@ -260,7 +276,8 @@ class _EcranProjetState extends State<EcranProjet> {
   /// Nouveau regroupement (livre, partie…) dans `parent` (vide : racine du manuscrit).
   Future<void> _nouveauLivre(String parent) async {
     final profondeur = parent.isEmpty ? 0 : (_projet.livres.where((l) => l.chemin == parent).firstOrNull?.niveau ?? -1) + 1;
-    final nom = profondeur < _niveaux.length ? _niveaux[profondeur] : (_niveaux.lastOrNull ?? 'Livre');
+    final groupes = regroupements(_niveaux);
+    final nom = profondeur < groupes.length ? groupes[profondeur] : (groupes.lastOrNull ?? 'Livre');
     final n = _projet.livres.where((l) => (l.parent ?? '') == parent).length + 1;
     final t = await demanderTexte(context, titre: 'Nouveau : $nom', libelle: 'Titre', valeur: '$nom ${_romain(n)}');
     if (t == null) return;
@@ -357,17 +374,20 @@ class _EcranProjetState extends State<EcranProjet> {
 
   /// Change la structure du roman (`propres` nul : suivre les réglages de l'application).
   Future<void> _changerStructure(Niveaux? propres) async {
-    final avant = _niveaux;
-    final apres = propres ?? Reglages.instance.niveaux;
+    final structure = propres ?? Reglages.instance.niveaux;
+    final avant = regroupements(_niveaux);
+    final apres = regroupements(structure);
     String cle(String n) => n.toLowerCase();
     final retires = [for (final n in avant) if (!apres.map(cle).contains(cle(n))) n];
     final ajoutes = [for (final n in apres) if (!avant.map(cle).contains(cle(n))) n];
     final aRetirer = retires.isNotEmpty && _projet.livres.isNotEmpty;
-    if (aRetirer || (ajoutes.isNotEmpty && _projet.chapitres.isNotEmpty)) {
+    // Passage à « Chapitre » seul alors que des chapitres ont plusieurs scènes.
+    final plusieurs = sansScenes(structure) && !sansScenes(_niveaux) && _projet.chapitres.any((c) => c.scenes.length > 1);
+    if (aRetirer || plusieurs || (ajoutes.isNotEmpty && _projet.chapitres.isNotEmpty)) {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text('Passer à « ${nomStructure(apres)} » ?'),
+          title: Text('Passer à « ${nomStructure(structure)} » ?'),
           content: SizedBox(
             width: 460,
             child: Text([
@@ -377,6 +397,9 @@ class _EcranProjetState extends State<EcranProjet> {
               if (ajoutes.isNotEmpty)
                 'Niveau${ajoutes.length > 1 ? 'x' : ''} ajouté${ajoutes.length > 1 ? 's' : ''} : ${ajoutes.join(', ')}. '
                     'Le contenu existant est rangé dans un premier élément (« ${ajoutes.first} I »), que vous pourrez renommer.',
+              if (plusieurs)
+                'Les chapitres qui ont déjà plusieurs scènes les gardent et les affichent ; '
+                    'les autres montrent directement leur texte.',
               'Les textes ne changent pas.',
             ].join('\n\n')),
           ),
@@ -731,6 +754,7 @@ class _EcranProjetState extends State<EcranProjet> {
         projet: _projet,
         chapitre: chapitres[iChapitre],
         numeroChapitre: iChapitre + 1,
+        sansTitreScene: sansScenes(_niveaux) && chapitres[iChapitre].scenes.length <= 1,
         onTypographie: () => _reglages(OngletReglages.ecriture),
         concentration: _concentration,
         onConcentration: () => setState(() => _concentration = !_concentration),

@@ -259,7 +259,7 @@ class _EcritureState extends State<_Ecriture> {
             (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
       ]),
       _section(context, 'Structure du manuscrit',
-          aide: "Les niveaux du manuscrit : Chapitre > Scène, ou avec des regroupements au-dessus (Livre, Tome > Partie…). "
+          aide: "Les niveaux du manuscrit : Chapitre > Scène, Chapitre seul, ou avec des regroupements au-dessus (Livre, Tome > Partie…). "
               "Celle par défaut est copiée dans chaque nouveau roman. Pour un roman en particulier : "
               "menu ⋮ à droite de « Manuscrit », dans le panneau de gauche du roman.", [
         const SectionStructures(),

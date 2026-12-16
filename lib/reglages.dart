@@ -59,14 +59,27 @@ int pagesEstimees(int mots) {
 }
 
 /// Structure du manuscrit : noms des niveaux au-dessus du chapitre, du plus
-/// grand au plus petit (vide : Chapitre > Scène).
+/// grand au plus petit (vide : Chapitre > Scène). Si le dernier élément est
+/// « Chapitre » ([marqueSansScene]), le chapitre est le dernier niveau : le texte
+/// s'écrit directement dedans, sans scènes.
 typedef Niveaux = List<String>;
 
-/// « Tome > Partie > Chapitre > Scène ».
-String nomStructure(Niveaux n) => [...n, 'Chapitre', 'Scène'].join(' > ');
+const marqueSansScene = 'Chapitre';
 
-/// Lit « Tome > Partie » (ou « Tome, Partie ») ; Chapitre et Scène, s'ils sont
-/// tapés, sont ignorés car toujours présents.
+/// Vrai si la structure n'a pas de scènes (le texte est dans le chapitre).
+bool sansScenes(Niveaux n) => n.isNotEmpty && n.last.toLowerCase() == 'chapitre';
+
+/// Les seuls regroupements au-dessus du chapitre (sans la marque « sans scènes »).
+Niveaux regroupements(Niveaux n) => sansScenes(n) ? n.sublist(0, n.length - 1) : n;
+
+/// Construit une structure à partir de ses regroupements.
+Niveaux structureDe(Niveaux groupes, {required bool scenes}) => [...groupes, if (!scenes) marqueSansScene];
+
+/// « Tome > Partie > Chapitre > Scène », ou « Chapitre » seul.
+String nomStructure(Niveaux n) => [...regroupements(n), 'Chapitre', if (!sansScenes(n)) 'Scène'].join(' > ');
+
+/// Lit « Tome > Partie » (ou « Tome, Partie ») : les regroupements seuls.
+/// Chapitre et Scène, s'ils sont tapés, sont ignorés.
 Niveaux lireNiveaux(String texte) {
   final vus = <String>{};
   return [
@@ -78,10 +91,16 @@ Niveaux lireNiveaux(String texte) {
   ];
 }
 
+/// Vrai si le texte tapé finit par « Chapitre » sans « Scène » : structure sans scènes.
+bool texteSansScenes(String texte) {
+  final mots = [for (final n in texte.split(RegExp(r'\s*[>,;/]\s*'))) if (n.trim().isNotEmpty) n.trim().toLowerCase()];
+  return mots.isNotEmpty && const {'chapitre', 'chapitres'}.contains(mots.last);
+}
+
 bool memesNiveaux(Niveaux a, Niveaux b) =>
     a.length == b.length && [for (var i = 0; i < a.length; i++) a[i].toLowerCase() == b[i].toLowerCase()].every((x) => x);
 
-const structuresParDefaut = <Niveaux>[[], ['Livre']];
+const structuresParDefaut = <Niveaux>[[], ['Livre'], [marqueSansScene]];
 
 const alignementsImprime = <String, String>{
   'editeur': "Fidèle à l'éditeur",
@@ -280,6 +299,10 @@ class Reglages extends ChangeNotifier {
             if (s is List) [for (final n in s) '$n'],
         ];
       }
+      // Structure « Chapitre » seul (0.18.1) : proposée une fois aux réglages plus anciens.
+      if (j['structureChapitreSeul'] != true && !structures.any((s) => memesNiveaux(s, const [marqueSansScene]))) {
+        structures.add([marqueSansScene]);
+      }
       if (!structures.any((s) => memesNiveaux(s, niveaux))) structures.add([...niveaux]);
       alinea = (j['alinea'] as num?)?.toDouble() ?? alinea;
       formatCible = (j['formatCible'] as String?) ?? formatCible;
@@ -343,6 +366,7 @@ class Reglages extends ChangeNotifier {
         'alignementImprime': alignementImprime,
         'niveaux': niveaux,
         'structures': structures,
+        'structureChapitreSeul': true,
         'alinea': alinea,
         'formatCible': formatCible,
         'auteur': auteur,

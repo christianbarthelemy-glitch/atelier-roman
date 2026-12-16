@@ -44,9 +44,13 @@ class EditeurScene extends StatefulWidget {
     this.onTypographie,
     this.concentration = false,
     this.onConcentration,
+    this.sansTitreScene = false,
   });
 
   final ProjetInfo projet;
+
+  /// Structure sans scènes : le titre de la scène (celui du chapitre) n'est pas affiché.
+  final bool sansTitreScene;
   final String chemin;
   final ChapitreInfo chapitre;
   final int numeroChapitre;
@@ -1225,7 +1229,7 @@ class _EditeurSceneState extends State<EditeurScene> {
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
-        Padding(
+        if (widget.sansTitreScene) const SizedBox(height: 16) else Padding(
           padding: EdgeInsets.fromLTRB(etroit ? 16 : 28, 20, etroit ? 16 : 28, 4),
           child: TextField(
             controller: _titre,
