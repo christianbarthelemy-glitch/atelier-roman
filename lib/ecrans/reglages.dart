@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../dictee_whisper.dart';
 import 'donnees_appli.dart';
+import 'structures.dart';
 import '../orthographe.dart';
 import '../reglages.dart';
 import '../src/rust/api/grammaire.dart' show definirTypographie;
@@ -257,10 +258,11 @@ class _EcritureState extends State<_Ecriture> {
         _Curseur('Aperçu', r.interligneApercu, 1, 2, 20,
             (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
       ]),
-      _section(context, 'Découpage du manuscrit',
-          aide: "Pour les nouveaux romans et ceux qui n'en ont pas choisi un autre. Pour un roman en particulier : "
+      _section(context, 'Structure du manuscrit',
+          aide: "Les niveaux du manuscrit : Chapitre > Scène, ou avec des regroupements au-dessus (Livre, Tome > Partie…). "
+              "Celle par défaut est copiée dans chaque nouveau roman. Pour un roman en particulier : "
               "menu ⋮ à droite de « Manuscrit », dans le panneau de gauche du roman.", [
-        _Choix<String>('Découpage par défaut', r.decoupage, decoupages, (v) => r.modifier((r) => r.decoupage = v)),
+        const SectionStructures(),
       ]),
       _section(context, 'Mise en pages du livre', aide: "Utilisée par l'aperçu (et plus tard par l'export).", [
         _Choix<String>('Alignement du texte imprimé', r.alignementImprime, alignementsImprime,

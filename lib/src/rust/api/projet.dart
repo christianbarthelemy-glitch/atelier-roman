@@ -67,6 +67,17 @@ Future<String> creerChapitre({required String racine, required String titre}) =>
 Future<String> creerLivre({required String racine, required String titre}) =>
     RustLib.instance.api.crateApiProjetCreerLivre(racine: racine, titre: titre);
 
+/// Crée un regroupement à la fin d'un autre (`parent`) ou du manuscrit (`parent` vide).
+Future<String> creerLivreDans({
+  required String racine,
+  required String parent,
+  required String titre,
+}) => RustLib.instance.api.crateApiProjetCreerLivreDans(
+  racine: racine,
+  parent: parent,
+  titre: titre,
+);
+
 /// Crée un chapitre à la fin d'un livre (`parent`) ou du manuscrit (`parent` vide).
 Future<String> creerChapitreDans({
   required String racine,
@@ -103,16 +114,20 @@ Future<String> renommerElement({
   titre: titre,
 );
 
-/// Change le découpage du roman (`None` : suivre l'application) ; `effectif` est le découpage
-/// qui s'applique alors (`chapitres` ou `livres`), pour ranger les chapitres en conséquence.
-Future<void> definirDecoupage({
+/// Change la structure du roman. `propres` : niveaux enregistrés pour le roman (`None` :
+/// suivre l'application) ; `avant` / `apres` : niveaux effectifs avant et après, pour
+/// réorganiser les dossiers (niveau retiré : son contenu remonte ; niveau ajouté :
+/// le contenu est rangé dans un premier regroupement).
+Future<void> definirNiveaux({
   required String racine,
-  String? decoupage,
-  required String effectif,
-}) => RustLib.instance.api.crateApiProjetDefinirDecoupage(
+  List<String>? propres,
+  required List<String> avant,
+  required List<String> apres,
+}) => RustLib.instance.api.crateApiProjetDefinirNiveaux(
   racine: racine,
-  decoupage: decoupage,
-  effectif: effectif,
+  propres: propres,
+  avant: avant,
+  apres: apres,
 );
 
 Future<String> creerScene({
@@ -247,14 +262,27 @@ class FicheInfo {
           nom == other.nom;
 }
 
+/// Regroupement de chapitres (livre, partie, tome…).
 class LivreInfo {
   final String chemin;
   final String titre;
 
-  const LivreInfo({required this.chemin, required this.titre});
+  /// Regroupement qui le contient (aucun : racine du manuscrit).
+  final String? parent;
+
+  /// Profondeur : 0 à la racine.
+  final int niveau;
+
+  const LivreInfo({
+    required this.chemin,
+    required this.titre,
+    this.parent,
+    required this.niveau,
+  });
 
   @override
-  int get hashCode => chemin.hashCode ^ titre.hashCode;
+  int get hashCode =>
+      chemin.hashCode ^ titre.hashCode ^ parent.hashCode ^ niveau.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -262,15 +290,18 @@ class LivreInfo {
       other is LivreInfo &&
           runtimeType == other.runtimeType &&
           chemin == other.chemin &&
-          titre == other.titre;
+          titre == other.titre &&
+          parent == other.parent &&
+          niveau == other.niveau;
 }
 
 class ProjetInfo {
   final String racine;
   final String titre;
 
-  /// Découpage propre au roman (`chapitres` ou `livres`) ; aucun : celui de l'application.
-  final String? decoupage;
+  /// Structure propre au roman : noms des niveaux au-dessus du chapitre
+  /// (vide : Chapitre > Scène) ; aucune : celle de l'application.
+  final List<String>? niveaux;
   final List<LivreInfo> livres;
 
   /// Tous les chapitres, dans l'ordre de lecture (livres compris).
@@ -280,7 +311,7 @@ class ProjetInfo {
   const ProjetInfo({
     required this.racine,
     required this.titre,
-    this.decoupage,
+    this.niveaux,
     required this.livres,
     required this.chapitres,
     required this.typesFiches,
@@ -290,7 +321,7 @@ class ProjetInfo {
   int get hashCode =>
       racine.hashCode ^
       titre.hashCode ^
-      decoupage.hashCode ^
+      niveaux.hashCode ^
       livres.hashCode ^
       chapitres.hashCode ^
       typesFiches.hashCode;
@@ -302,7 +333,7 @@ class ProjetInfo {
           runtimeType == other.runtimeType &&
           racine == other.racine &&
           titre == other.titre &&
-          decoupage == other.decoupage &&
+          niveaux == other.niveaux &&
           livres == other.livres &&
           chapitres == other.chapitres &&
           typesFiches == other.typesFiches;

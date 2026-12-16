@@ -1,6 +1,7 @@
-//! Découpage du manuscrit : livres, chapitres, scènes.
+//! Structure du manuscrit : regroupements (livres, parties, tomes… à autant de
+//! niveaux que l'auteur le souhaite), chapitres, scènes.
 //!
-//! Sur le disque :
+//! Sur le disque (exemple Livre > Chapitre > Scène) :
 //! ```text
 //! manuscrit/
 //!   01-livre-i/            ← un livre : dossier contenant `_livre.md`
@@ -10,12 +11,14 @@
 //!       001-le-quai.md     ← une scène
 //!   02-un-chapitre-hors-livre/
 //! ```
+//! Un regroupement est un dossier qui contient `_livre.md`, quel que soit le nom
+//! de son niveau (Livre, Partie, Tome…) ; il peut contenir d'autres regroupements.
 //! L'ordre vient du numéro en tête de chaque nom. Déplacer un élément renumérote
 //! les dossiers concernés, puis met à jour les chemins cités ailleurs dans le roman
 //! (chronologie, idées, relations…).
 
 use crate::{
-    DOSSIER_MANUSCRIT, Document, Erreur, FICHIER_CHAPITRE, FICHIER_PROJET, InfosProjet, Resultat, ecrire_atomique,
+    DOSSIER_MANUSCRIT, Document, Erreur, FICHIER_CHAPITRE, FICHIER_PROJET, Resultat, ecrire_atomique,
     ecrire_document, entrees_triees, lire_document, prochain_nom, relatif, resoudre, slug,
 };
 use serde_json::{Map, Value};
@@ -24,10 +27,6 @@ use std::path::{Path, PathBuf};
 
 pub const FICHIER_LIVRE: &str = "_livre.md";
 
-/// Découpage « Chapitre > Scène » (par défaut).
-pub const DECOUPAGE_CHAPITRES: &str = "chapitres";
-/// Découpage « Livre > Chapitre > Scène ».
-pub const DECOUPAGE_LIVRES: &str = "livres";
 
 pub(crate) fn est_livre(dossier: &Path) -> bool {
     dossier.is_dir() && dossier.join(FICHIER_LIVRE).is_file()
@@ -38,9 +37,18 @@ fn est_scene(f: &Path) -> bool {
     f.is_file() && nom.ends_with(".md") && !nom.starts_with('_')
 }
 
-/// Crée un livre à la fin du manuscrit.
+/// Crée un regroupement (livre, partie…) à la fin du manuscrit.
 pub fn creer_livre(racine: &Path, titre: &str) -> Resultat<String> {
-    let dossier = prochain_nom(&racine.join(DOSSIER_MANUSCRIT), titre, "", 2)?;
+    creer_livre_dans(racine, "", titre)
+}
+
+/// Crée un regroupement à la fin d'un autre (`parent` = son chemin) ou du manuscrit (`parent` vide).
+pub fn creer_livre_dans(racine: &Path, parent: &str, titre: &str) -> Resultat<String> {
+    let dossier_parent = if parent.is_empty() { racine.join(DOSSIER_MANUSCRIT) } else { resoudre(racine, parent)? };
+    if !parent.is_empty() && !est_livre(&dossier_parent) {
+        return Err(Erreur::Autre("un regroupement se range dans un autre ou à la racine du manuscrit".into()));
+    }
+    let dossier = prochain_nom(&dossier_parent, titre, "", 2)?;
     fs::create_dir_all(&dossier)?;
     let mut meta = Map::new();
     meta.insert("titre".into(), Value::String(titre.into()));
@@ -129,13 +137,13 @@ pub fn deplacer_et_lister(racine: &Path, element: &str, parent: &str, position: 
     if scene && (cible_dossier == racine.join(DOSSIER_MANUSCRIT) || est_livre(&cible_dossier)) {
         return Err(Erreur::Autre("une scène se range dans un chapitre".into()));
     }
-    if !scene && !cible_dossier.join(FICHIER_CHAPITRE).exists() {
-        // Chapitre ou livre : le parent est le manuscrit ou un livre.
-    } else if !scene {
-        return Err(Erreur::Autre("un chapitre se range dans un livre ou à la racine du manuscrit".into()));
-    }
-    if livre && cible_dossier != racine.join(DOSSIER_MANUSCRIT) {
-        return Err(Erreur::Autre("un livre se range à la racine du manuscrit".into()));
+    // Chapitre ou regroupement : le parent est le manuscrit ou un regroupement.
+    if !scene && cible_dossier != racine.join(DOSSIER_MANUSCRIT) && !est_livre(&cible_dossier) {
+        return Err(Erreur::Autre(if livre {
+            "un regroupement se range dans un autre ou à la racine du manuscrit".into()
+        } else {
+            "un chapitre se range dans un regroupement ou à la racine du manuscrit".into()
+        }));
     }
 
     let mut renommes: Vec<(String, String)> = vec![];
@@ -281,74 +289,142 @@ pub fn renommer(racine: &Path, element: &str, titre: &str) -> Resultat<String> {
     Ok(nouveau)
 }
 
-/// Découpage choisi pour ce roman (`None` : celui de l'application).
-pub fn lire_decoupage(racine: &Path) -> Resultat<Option<String>> {
-    let infos: InfosProjet = serde_json::from_str(&fs::read_to_string(racine.join(FICHIER_PROJET))?)?;
-    Ok(infos.decoupage)
+/// Regroupements à une profondeur donnée (0 : racine du manuscrit), dans l'ordre.
+fn regroupements_a(racine: &Path, profondeur: usize) -> Resultat<Vec<PathBuf>> {
+    let mut niveau = vec![racine.join(DOSSIER_MANUSCRIT)];
+    for _ in 0..=profondeur {
+        let mut suivant = vec![];
+        for d in &niveau {
+            suivant.extend(enfants(d, false)?.into_iter().filter(|p| est_livre(p)));
+        }
+        niveau = suivant;
+    }
+    Ok(niveau)
 }
 
-/// Change le découpage du roman (`None` : suivre l'application).
-/// Passer à « livres » range les chapitres hors livre dans un « Livre I » ;
-/// revenir à « chapitres » sort les chapitres de leurs livres (les livres disparaissent).
-/// `effectif` : découpage qui s'applique (celui du roman, ou à défaut de l'application).
-pub fn definir_decoupage(racine: &Path, decoupage: Option<&str>, effectif: &str) -> Resultat<()> {
+/// Conteneurs à une profondeur : le manuscrit (0), ou les regroupements de profondeur - 1.
+fn conteneurs_a(racine: &Path, profondeur: usize) -> Resultat<Vec<PathBuf>> {
+    if profondeur == 0 { Ok(vec![racine.join(DOSSIER_MANUSCRIT)]) } else { regroupements_a(racine, profondeur - 1) }
+}
+
+/// Supprime un regroupement : son contenu prend sa place, dans le même ordre.
+fn dissoudre(racine: &Path, groupe: &Path, renommes: &mut Vec<(String, String)>) -> Resultat<()> {
+    let parent = groupe.parent().unwrap().to_path_buf();
+    let mut ordre = vec![];
+    let mut n = 0;
+    for e in enfants(&parent, false)? {
+        if &e != groupe {
+            ordre.push(e);
+            continue;
+        }
+        for c in enfants(groupe, false)? {
+            n += 1;
+            let nom = c.file_name().unwrap().to_string_lossy().into_owned();
+            let mut cible = parent.join(format!("{}-{}", 9000 + n, sans_numero(&nom)));
+            while cible.exists() {
+                n += 1;
+                cible = parent.join(format!("{}-{}", 9000 + n, sans_numero(&nom)));
+            }
+            fs::rename(&c, &cible)?;
+            renommes.push((relatif(racine, &c), relatif(racine, &cible)));
+            ordre.push(cible);
+        }
+        fs::remove_dir_all(groupe)?;
+    }
+    renumeroter(racine, &parent, &ordre, false, renommes)
+}
+
+/// Range tout le contenu d'un conteneur dans un nouveau regroupement « {nom} I ».
+fn envelopper(racine: &Path, conteneur: &Path, nom: &str, renommes: &mut Vec<(String, String)>) -> Resultat<()> {
+    let contenu = enfants(conteneur, false)?;
+    if contenu.is_empty() {
+        return Ok(());
+    }
+    let titre = format!("{nom} I");
+    let mut groupe = conteneur.join(format!("00-{}", slug(&titre)));
+    let mut n = 2;
+    while groupe.exists() {
+        groupe = conteneur.join(format!("00-{}-{n}", slug(&titre)));
+        n += 1;
+    }
+    fs::create_dir_all(&groupe)?;
+    let mut meta = Map::new();
+    meta.insert("titre".into(), Value::String(titre));
+    ecrire_document(racine, &format!("{}/{FICHIER_LIVRE}", relatif(racine, &groupe)), &Document { meta, corps: String::new() })?;
+    let mut dedans = vec![];
+    for c in &contenu {
+        let cible = groupe.join(c.file_name().unwrap());
+        fs::rename(c, &cible)?;
+        renommes.push((relatif(racine, c), relatif(racine, &cible)));
+        dedans.push(cible);
+    }
+    renumeroter(racine, &groupe, &dedans, false, renommes)?;
+    renumeroter(racine, conteneur, &[groupe], false, renommes)
+}
+
+/// Change la structure du roman. `propres` : niveaux enregistrés pour ce roman
+/// (`None` : suivre l'application). `avant` et `apres` : niveaux effectifs, avant
+/// et après le changement, pour réorganiser les dossiers :
+/// - un niveau qui disparaît (absent de `apres`) : ses regroupements sont supprimés
+///   et leur contenu prend leur place ;
+/// - un niveau qui apparaît : à sa profondeur, tout le contenu est rangé dans un
+///   premier regroupement (« Partie I »…), que l'auteur peut renommer.
+/// Les niveaux sont reconnus par leur nom (sans tenir compte des majuscules).
+pub fn definir_niveaux(racine: &Path, propres: Option<&[String]>, avant: &[String], apres: &[String]) -> Resultat<()> {
     let fichier = racine.join(FICHIER_PROJET);
     let mut j: Value = serde_json::from_str(&fs::read_to_string(&fichier)?)?;
-    match decoupage {
-        Some(d) => j["decoupage"] = Value::String(d.into()),
-        None => {
-            if let Some(o) = j.as_object_mut() {
-                o.remove("decoupage");
+    if let Some(o) = j.as_object_mut() {
+        o.remove("decoupage");
+        match propres {
+            Some(n) => {
+                o.insert("niveaux".into(), serde_json::to_value(n)?);
+            }
+            None => {
+                o.remove("niveaux");
             }
         }
     }
     ecrire_atomique(&fichier, serde_json::to_string_pretty(&j)?.as_bytes())?;
 
-    let manuscrit = racine.join(DOSSIER_MANUSCRIT);
-    let racine_enfants = enfants(&manuscrit, false)?;
-    let a_des_livres = racine_enfants.iter().any(|p| est_livre(p));
-    let hors_livre: Vec<PathBuf> = racine_enfants.iter().filter(|p| !est_livre(p)).cloned().collect();
+    let cle = |n: &String| n.trim().to_lowercase();
     let mut renommes: Vec<(String, String)> = vec![];
-    if effectif == DECOUPAGE_LIVRES && !a_des_livres && !hors_livre.is_empty() {
-        // Un « Livre I » qui reçoit tous les chapitres, tels quels.
-        let livre = manuscrit.join("00-livre-i");
-        fs::create_dir_all(&livre)?;
-        let mut meta = Map::new();
-        meta.insert("titre".into(), Value::String("Livre I".into()));
-        ecrire_document(racine, &format!("{}/{FICHIER_LIVRE}", relatif(racine, &livre)), &Document { meta, corps: String::new() })?;
-        let mut dedans = vec![];
-        for c in &hors_livre {
-            let cible = livre.join(c.file_name().unwrap());
-            fs::rename(c, &cible)?;
-            renommes.push((relatif(racine, c), relatif(racine, &cible)));
-            dedans.push(cible);
+    // 1. Niveaux supprimés, du plus profond au plus haut.
+    let mut courants: Vec<String> = avant.to_vec();
+    for i in (0..avant.len()).rev() {
+        if apres.iter().any(|n| cle(n) == cle(&avant[i])) {
+            continue;
         }
-        renumeroter(racine, &livre, &dedans, false, &mut renommes)?;
-        renumeroter(racine, &manuscrit, &[livre.clone()], false, &mut renommes)?;
-    } else if effectif == DECOUPAGE_CHAPITRES && a_des_livres {
-        // Chaque livre est remplacé par ses chapitres, dans l'ordre.
-        let mut ordre = vec![];
-        let mut n = 0;
-        for e in racine_enfants {
-            if est_livre(&e) {
-                for c in enfants(&e, false)? {
-                    n += 1;
-                    let nom = c.file_name().unwrap().to_string_lossy().into_owned();
-                    let mut cible = manuscrit.join(format!("{}-{}", 9000 + n, sans_numero(&nom)));
-                    while cible.exists() {
-                        n += 1;
-                        cible = manuscrit.join(format!("{}-{}", 9000 + n, sans_numero(&nom)));
+        // Liste prise une fois : le contenu d'un regroupement dissous remonte d'un
+        // niveau et ne doit pas être dissous à son tour. Les chemins des suivants
+        // changent quand leurs voisins sont renumérotés : on les suit.
+        let mut restants: std::collections::VecDeque<PathBuf> = regroupements_a(racine, i)?.into();
+        while let Some(g) = restants.pop_front() {
+            let debut = renommes.len();
+            dissoudre(racine, &g, &mut renommes)?;
+            for (a, n) in renommes[debut..].to_vec() {
+                let (a, n) = (racine.join(&a), racine.join(&n));
+                for r in restants.iter_mut() {
+                    if let Ok(reste) = r.strip_prefix(&a) {
+                        *r = n.join(reste);
                     }
-                    fs::rename(&c, &cible)?;
-                    renommes.push((relatif(racine, &c), relatif(racine, &cible)));
-                    ordre.push(cible);
                 }
-                fs::remove_dir_all(&e)?;
-            } else {
-                ordre.push(e);
             }
         }
-        renumeroter(racine, &manuscrit, &ordre, false, &mut renommes)?;
+        courants.remove(i);
+    }
+    // 2. Niveaux ajoutés, du plus haut au plus profond.
+    for (i, nom) in apres.iter().enumerate() {
+        if courants.iter().any(|n| cle(n) == cle(nom)) {
+            continue;
+        }
+        let mut k = 0;
+        loop {
+            let conteneurs = conteneurs_a(racine, i)?;
+            let Some(c) = conteneurs.get(k) else { break };
+            envelopper(racine, c, nom, &mut renommes)?;
+            k += 1;
+        }
+        courants.insert(i.min(courants.len()), nom.clone());
     }
     mettre_a_jour_references(racine, &composer(&renommes))?;
     Ok(())
@@ -413,8 +489,9 @@ mod tests {
         creer_projet(&r, "R").unwrap();
         creer_chapitre_dans(&r, "", "Deux").unwrap();
         // Passage à « Livre > Chapitre > Scène » : les chapitres vont dans « Livre I ».
-        definir_decoupage(&r, Some(DECOUPAGE_LIVRES), DECOUPAGE_LIVRES).unwrap();
-        assert_eq!(lire_decoupage(&r).unwrap().as_deref(), Some(DECOUPAGE_LIVRES));
+        let livres = vec!["Livre".to_string()];
+        definir_niveaux(&r, Some(&livres), &[], &livres).unwrap();
+        assert_eq!(ouvrir_projet(&r).unwrap().infos.niveaux_du_roman(), Some(livres.clone()));
         let p = ouvrir_projet(&r).unwrap();
         assert_eq!(p.livres.iter().map(|l| l.titre.as_str()).collect::<Vec<_>>(), ["Livre I"]);
         assert_eq!(
@@ -446,12 +523,62 @@ mod tests {
         assert_eq!(n, "manuscrit/02-livre-iii");
         assert_eq!(ouvrir_projet(&r).unwrap().livres[1].titre, "Livre III");
         // Retour à « Chapitre > Scène » : les livres disparaissent, l'ordre est gardé.
-        definir_decoupage(&r, None, DECOUPAGE_CHAPITRES).unwrap();
+        definir_niveaux(&r, None, &livres, &[]).unwrap();
         let p = ouvrir_projet(&r).unwrap();
         assert!(p.livres.is_empty());
         assert_eq!(
             p.chapitres.iter().map(|c| c.chemin.as_str()).collect::<Vec<_>>(),
             ["manuscrit/01-prologue", "manuscrit/02-premier-chapitre", "manuscrit/03-deux"]
         );
+    }
+
+    #[test]
+    fn structures_a_plusieurs_niveaux() {
+        let tmp = tempfile::tempdir().unwrap();
+        let r = tmp.path().join("R");
+        creer_projet(&r, "R").unwrap();
+        creer_chapitre_dans(&r, "", "Deux").unwrap();
+        let v = |n: &[&str]| n.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let chemins = |r: &Path| {
+            let p = ouvrir_projet(r).unwrap();
+            (
+                p.livres.iter().map(|l| format!("{}@{}", l.titre, l.niveau)).collect::<Vec<_>>(),
+                p.chapitres.iter().map(|c| c.chemin.clone()).collect::<Vec<_>>(),
+            )
+        };
+        // Chapitre > Scène → Tome > Partie > Chapitre > Scène.
+        definir_niveaux(&r, Some(&v(&["Tome", "Partie"])), &[], &v(&["Tome", "Partie"])).unwrap();
+        let (l, c) = chemins(&r);
+        assert_eq!(l, ["Tome I@0", "Partie I@1"]);
+        assert_eq!(c, ["manuscrit/01-tome-i/01-partie-i/01-premier-chapitre", "manuscrit/01-tome-i/01-partie-i/02-deux"]);
+        // Une seconde partie dans le tome, et un chapitre déplacé dedans.
+        let p2 = creer_livre_dans(&r, "manuscrit/01-tome-i", "Partie II").unwrap();
+        assert_eq!(p2, "manuscrit/01-tome-i/02-partie-ii");
+        deplacer(&r, "manuscrit/01-tome-i/01-partie-i/02-deux", &p2, 0).unwrap();
+        // Une partie déplacée à la racine, avant le tome.
+        let n = deplacer(&r, &p2, "", 0).unwrap();
+        assert_eq!(n, "manuscrit/01-partie-ii");
+        let (l, c) = chemins(&r);
+        assert_eq!(l, ["Partie II@0", "Tome I@0", "Partie I@1"]);
+        assert_eq!(c, ["manuscrit/01-partie-ii/01-deux", "manuscrit/02-tome-i/01-partie-i/01-premier-chapitre"]);
+        // Un regroupement ne va pas dans un chapitre.
+        assert!(deplacer(&r, "manuscrit/01-partie-ii", "manuscrit/02-tome-i/01-partie-i/01-premier-chapitre", 0).is_err());
+        // Retour en arrière pour la partie, puis on retire le niveau « Tome ».
+        deplacer(&r, "manuscrit/01-partie-ii", "manuscrit/02-tome-i", 1).unwrap();
+        definir_niveaux(&r, Some(&v(&["Partie"])), &v(&["Tome", "Partie"]), &v(&["Partie"])).unwrap();
+        let (l, c) = chemins(&r);
+        assert_eq!(l, ["Partie I@0", "Partie II@0"]);
+        assert_eq!(c, ["manuscrit/01-partie-i/01-premier-chapitre", "manuscrit/02-partie-ii/01-deux"]);
+        // Partie > Livre : chaque partie reçoit un « Livre I ».
+        definir_niveaux(&r, Some(&v(&["Partie", "Livre"])), &v(&["Partie"]), &v(&["Partie", "Livre"])).unwrap();
+        let (l, c) = chemins(&r);
+        assert_eq!(l, ["Partie I@0", "Livre I@1", "Partie II@0", "Livre I@1"]);
+        assert_eq!(c, ["manuscrit/01-partie-i/01-livre-i/01-premier-chapitre", "manuscrit/02-partie-ii/01-livre-i/01-deux"]);
+        // Tout retirer.
+        definir_niveaux(&r, None, &v(&["Partie", "Livre"]), &[]).unwrap();
+        let (l, c) = chemins(&r);
+        assert!(l.is_empty());
+        assert_eq!(c, ["manuscrit/01-premier-chapitre", "manuscrit/02-deux"]);
+        assert_eq!(ouvrir_projet(&r).unwrap().infos.niveaux_du_roman(), None);
     }
 }

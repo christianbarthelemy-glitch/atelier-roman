@@ -78,7 +78,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 
    ```
    Status: install ok installed
-   Version: 0.16.1
+   Version: 0.17.0
    ```
 
 4. Lancez **Graphiarium** depuis le menu des applications (touche **Super**, tapez « Graphiarium »), ou dans le terminal :
@@ -108,7 +108,7 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Nouveau roman** : donnez-lui un titre ; un premier chapitre et une première scène sont créés.
 - **Gérer ses romans** : sur l'écran d'accueil, le bouton ⋮ d'un roman permet de le renommer, le dupliquer, le déplacer, ouvrir son dossier ou le mettre à la corbeille (restaurable en bas de l'écran d'accueil).
 - **Onglets des fiches** : Réglages → **Modèles de fiches** → **Ajouter un onglet**, puis choisissez l'onglet de chaque champ.
-- **Livres, chapitres et scènes** : boutons **+** dans le panneau de gauche (le **+** à droite de « Manuscrit » crée un chapitre, ou un livre). Chaque livre et chaque chapitre se plie et se déplie ; les scènes d'un chapitre n'apparaissent que s'il est déplié. **Glissez-déposez** une scène, un chapitre ou un livre pour le déplacer (appui long sur tablette et téléphone) ; le bouton ⋮ permet de renommer ou de supprimer. Le **découpage** (Chapitre > Scène, ou Livre > Chapitre > Scène) se choisit pour tous les romans dans Réglages → Écriture, ou pour un seul roman avec le bouton ⋮ à droite de « Manuscrit ». Sur téléphone, le panneau s'ouvre avec le bouton ☰ en haut à gauche.
+- **Structure du manuscrit** : Chapitre > Scène par défaut, avec autant de niveaux au-dessus que vous voulez, nommés par vous (Livre, Tome > Partie, Acte…). Créez vos structures et choisissez celle par défaut dans Réglages → Écriture → **Structure du manuscrit** ; pour un seul roman, bouton ⋮ à droite de « Manuscrit ». Boutons **+** dans le panneau de gauche pour créer regroupements, chapitres et scènes ; chaque élément se plie et se déplie. **Glissez-déposez** une scène, un chapitre ou un regroupement pour le déplacer (appui long sur tablette et téléphone) ; le bouton ⋮ permet de renommer ou de supprimer. Sur téléphone, le panneau s'ouvre avec le bouton ☰ en haut à gauche.
 
   ![Un roman découpé en livres](assets/captures/livres.png)
 - **Raccourcis clavier** : les raccourcis habituels (Ctrl+S, Ctrl+Z, Ctrl+Y, Ctrl+B/I/U, Ctrl+L/E/R/J pour les alignements, Ctrl+F, Ctrl+H, F11…) ; la liste complète est dans le guide (menu Aide).

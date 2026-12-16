@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../markdown.dart';
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
+import 'export.dart' show groupesQuiCommencent;
 
 const _pxParCm = 96 / 2.54;
 const _pxParPoint = 96 / 72;
@@ -111,13 +112,11 @@ class _EcranApercuState extends State<EcranApercu> {
 
   Future<void> _charger() async {
     final blocs = <_Bloc>[];
-    String? livrePrecedent;
+    final vus = <String>{};
     for (final (i, chap) in widget.projet.chapitres.indexed) {
-      if (chap.livre != null && chap.livre != livrePrecedent) {
-        final titre = widget.projet.livres.where((l) => l.chemin == chap.livre).firstOrNull?.titre;
-        if (titre != null) blocs.add(_Bloc([(titre.toUpperCase(), const {})], titreChapitre: true));
+      for (final titre in groupesQuiCommencent(widget.projet, chap.livre, vus)) {
+        blocs.add(_Bloc([(titre.toUpperCase(), const {})], titreChapitre: true));
       }
-      livrePrecedent = chap.livre;
       blocs.add(_Bloc([('Chapitre ${i + 1}\n${chap.titre}', const {})], titreChapitre: true));
       for (final (j, sc) in chap.scenes.indexed) {
         try {

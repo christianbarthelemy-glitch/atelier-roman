@@ -30,10 +30,25 @@ const formatsExport = <String, FormatExport>{
   'md': FormatExport('md', 'Markdown', 'Texte brut avec mise en forme légère, les images dans un dossier à côté.', Icons.code),
 };
 
+/// Titres des regroupements (Tome, Partie, Livre…) qui commencent avec un
+/// chapitre rangé dans `groupe`, du plus large au plus étroit. `vus` retient
+/// les regroupements déjà ouverts.
+List<String> groupesQuiCommencent(ProjetInfo projet, String? groupe, Set<String> vus) {
+  final chaine = <LivreInfo>[];
+  var g = groupe;
+  while (g != null) {
+    final l = projet.livres.where((l) => l.chemin == g).firstOrNull;
+    if (l == null) break;
+    chaine.insert(0, l);
+    g = l.parent;
+  }
+  return [for (final l in chaine) if (vus.add(l.chemin)) l.titre];
+}
+
 /// Rassemble le livre entier à partir des fichiers du roman.
 Future<Livre> chargerLivre(ProjetInfo projet, {String auteur = ''}) async {
   final chapitres = <ChapitreLivre>[];
-  String? livrePrecedent;
+  final vus = <String>{};
   for (final (i, chap) in projet.chapitres.indexed) {
     final scenes = <String>[];
     for (final sc in chap.scenes) {
@@ -41,12 +56,7 @@ Future<Livre> chargerLivre(ProjetInfo projet, {String auteur = ''}) async {
         scenes.add((await lireDocument(racine: projet.racine, chemin: sc.chemin)).corps);
       } catch (_) {}
     }
-    // Premier chapitre d'un livre : le titre du livre (Livre I…) le précède.
-    final partie = chap.livre != null && chap.livre != livrePrecedent
-        ? projet.livres.where((l) => l.chemin == chap.livre).firstOrNull?.titre
-        : null;
-    livrePrecedent = chap.livre;
-    chapitres.add(chapitreDepuisScenes(i + 1, chap.titre, scenes, partie: partie));
+    chapitres.add(chapitreDepuisScenes(i + 1, chap.titre, scenes, parties: groupesQuiCommencent(projet, chap.livre, vus)));
   }
   return Livre(titre: projet.titre, auteur: auteur, chapitres: chapitres, racine: projet.racine);
 }
