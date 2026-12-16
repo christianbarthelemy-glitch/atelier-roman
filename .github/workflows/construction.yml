@@ -165,6 +165,23 @@ jobs:
         run: |
           flutter build apk --release --target-platform android-arm64
           mv build/app/outputs/flutter-apk/app-release.apk build/graphiarium-android.apk
+      - name: Vérifier les bibliothèques natives de l'APK
+        run: |
+          # Chaque bibliothèque demandée par le cœur Rust doit être dans l'APK ou
+          # fournie par Android ; sinon l'appli reste bloquée au lancement.
+          mkdir -p "$RUNNER_TEMP/apk" && cd "$RUNNER_TEMP/apk"
+          unzip -q -o "$GITHUB_WORKSPACE/build/graphiarium-android.apk" 'lib/arm64-v8a/*'
+          cd lib/arm64-v8a && ls -l
+          systeme="libc.so libm.so libdl.so liblog.so libandroid.so libEGL.so libGLESv2.so libjnigraphics.so libvulkan.so"
+          manque=0
+          for f in *.so; do
+            for b in $(readelf -d "$f" | sed -n 's/.*NEEDED.*\[\(.*\)\]/\1/p'); do
+              if [ ! -f "$b" ] && ! echo " $systeme " | grep -q " $b "; then
+                echo "::error::$f demande $b, absente de l'APK"; manque=1
+              fi
+            done
+          done
+          exit $manque
       - uses: actions/upload-artifact@v4
         with:
           name: android
