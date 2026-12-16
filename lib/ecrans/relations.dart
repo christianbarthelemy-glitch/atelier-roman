@@ -9,7 +9,8 @@ import '../src/rust/api/idees.dart' show listerRelations, RelationInfo;
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import 'chronologie.dart' show AnnuaireFiches;
-import 'fiche.dart' show DialogueRelation, relationsCourantes;
+import '../types_relations.dart';
+import 'fiche.dart' show DialogueRelation;
 
 class EcranRelations extends StatefulWidget {
   const EcranRelations({super.key, required this.projet, required this.onOuvrirFiche, required this.onModifie});
@@ -42,13 +43,15 @@ class _EcranRelationsState extends State<EcranRelations> {
   }
 
   Future<void> _ajouter() async {
+    final types = await typesRelations(widget.projet.racine);
+    if (!mounted) return;
     final r = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => DialogueRelation(
         projet: widget.projet,
         depuis: null,
         natures: {
-          ...relationsCourantes,
+          for (final t in types) t.nom,
           for (final r in _relations ?? const <RelationInfo>[]) r.nature,
         }.where((n) => n.isNotEmpty).toList(),
         initiale: _fiche == null ? null : {'de': _fiche},

@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../modele.dart';
 import '../src/rust/api/projet.dart';
 import 'analyse.dart';
+import 'apercu.dart';
 import 'chronologie.dart';
 import 'idees.dart';
 import 'aide.dart';
@@ -13,8 +15,9 @@ import 'reglages.dart';
 import '../stockage.dart';
 import '../synchro.dart';
 import 'saisie.dart';
+import 'univers.dart';
 
-enum Genre { scene, fiche, analyse, chronologie, idees, relations }
+enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -35,13 +38,35 @@ class EcranProjet extends StatefulWidget {
 class _EcranProjetState extends State<EcranProjet> {
   late ProjetInfo _projet = widget.projetInitial;
   Selection? _selection;
+
+  /// Section « Univers » du panneau dépliée, et types de fiches dépliés (fermés par défaut).
+  bool _universOuvert = true;
+
+  /// Mode concentration : l'éditeur seul, sans panneau ni barre de titre.
+  bool _concentration = false;
+  final Set<String> _typesOuverts = {};
   final _cleScaffold = GlobalKey<ScaffoldState>();
 
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_touche);
     final premiere = _projet.chapitres.expand((c) => c.scenes).firstOrNull;
     if (premiere != null) _selection = Selection(Genre.scene, premiere.chemin);
+  }
+
+  @override
+  void dispose() {
+    HardwareKeyboard.instance.removeHandler(_touche);
+    super.dispose();
+  }
+
+  /// Échap quitte le mode concentration, où que soit le curseur.
+  bool _touche(KeyEvent e) {
+    if (!_concentration || e is! KeyDownEvent || e.logicalKey != LogicalKeyboardKey.escape) return false;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? false)) return false;
+    setState(() => _concentration = false);
+    return true;
   }
 
   Future<void> _recharger() async {
@@ -58,7 +83,16 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   void _choisir(Selection s) {
-    setState(() => _selection = s);
+    setState(() {
+      _selection = s;
+      if (s.genre == Genre.fiche) {
+        final type = _projet.typesFiches.where((t) => t.fiches.any((f) => f.chemin == s.chemin)).firstOrNull;
+        if (type != null) {
+          _typesOuverts.add(type.id);
+          _universOuvert = true;
+        }
+      }
+    });
     if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
   }
 
@@ -133,17 +167,57 @@ class _EcranProjetState extends State<EcranProjet> {
               onTap: () => _choisir(Selection(Genre.scene, sc.chemin)),
             ),
         ],
-        for (final type in _projet.typesFiches) ...[
-          entete(Modele.depuisJson(type.modeleJson).titre, () => _nouvelleFiche(type), 'Nouvelle fiche'),
-          for (final f in type.fiches)
+        // Univers : les fiches, rangées par type, chaque type fermé par défaut.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+          child: Row(children: [
+            IconButton(
+              icon: Icon(_universOuvert ? Icons.expand_more : Icons.chevron_right, size: 20),
+              tooltip: _universOuvert ? 'Replier' : 'Déplier',
+              onPressed: () => setState(() => _universOuvert = !_universOuvert),
+            ),
+            Expanded(
+              child: InkWell(
+                onTap: () => _choisir(const Selection(Genre.univers, '')),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text('UNIVERS',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                          color: _selection?.genre == Genre.univers ? theme.colorScheme.primary : null)),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.grid_view, size: 18),
+              tooltip: 'Toutes les fiches en cartes',
+              onPressed: () => _choisir(const Selection(Genre.univers, '')),
+            ),
+          ]),
+        ),
+        if (_universOuvert)
+          for (final type in _projet.typesFiches) ...[
             ListTile(
               dense: true,
-              contentPadding: const EdgeInsets.only(left: 32, right: 16),
-              selected: _selection?.chemin == f.chemin,
-              title: Text(f.nom),
-              onTap: () => _choisir(Selection(Genre.fiche, f.chemin)),
+              contentPadding: const EdgeInsets.only(left: 16, right: 4),
+              leading: Icon(_typesOuverts.contains(type.id) ? Icons.expand_more : Icons.chevron_right, size: 20),
+              minLeadingWidth: 20,
+              title: Text(Modele.depuisJson(type.modeleJson).titre, style: theme.textTheme.titleSmall),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('${type.fiches.length}', style: theme.textTheme.bodySmall),
+                IconButton(icon: const Icon(Icons.add, size: 18), tooltip: 'Nouvelle fiche', onPressed: () => _nouvelleFiche(type)),
+              ]),
+              onTap: () => setState(() => _typesOuverts.contains(type.id) ? _typesOuverts.remove(type.id) : _typesOuverts.add(type.id)),
             ),
-        ],
+            if (_typesOuverts.contains(type.id))
+              for (final f in type.fiches)
+                ListTile(
+                  dense: true,
+                  contentPadding: const EdgeInsets.only(left: 52, right: 16),
+                  selected: _selection?.chemin == f.chemin,
+                  title: Text(f.nom),
+                  onTap: () => _choisir(Selection(Genre.fiche, f.chemin)),
+                ),
+          ],
         const SizedBox(height: 24),
       ],
     );
@@ -242,6 +316,9 @@ class _EcranProjetState extends State<EcranProjet> {
           chapitre: chapitres[iChapitre],
           numeroChapitre: iChapitre + 1,
           onTypographie: () => _reglages(OngletReglages.ecriture),
+          concentration: _concentration,
+          onConcentration: () => setState(() => _concentration = !_concentration),
+          onApercu: () => EcranApercu.ouvrir(context, _projet, sceneDepart: s.chemin),
           chemin: s.chemin,
           onModifie: _recharger,
           onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
@@ -263,6 +340,12 @@ class _EcranProjetState extends State<EcranProjet> {
           onModifie: _recharger,
           onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
         ),
+      Genre.univers => EcranUnivers(
+          key: ValueKey(_projet),
+          projet: _projet,
+          onNouvelleFiche: _nouvelleFiche,
+          onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+        ),
       Genre.chronologie => EcranChronologie(
           key: ValueKey(_projet),
           projet: _projet,
@@ -280,11 +363,12 @@ class _EcranProjetState extends State<EcranProjet> {
 
   @override
   Widget build(BuildContext context) {
+    final concentration = _concentration && _selection?.genre == Genre.scene;
     final large = MediaQuery.sizeOf(context).width >= 840;
     return Scaffold(
       key: _cleScaffold,
-      appBar: large ? null : AppBar(title: Text(_projet.titre)),
-      drawer: large
+      appBar: large || concentration ? null : AppBar(title: Text(_projet.titre)),
+      drawer: large || concentration
           ? null
           : Drawer(
               child: SafeArea(
@@ -298,6 +382,7 @@ class _EcranProjetState extends State<EcranProjet> {
       body: SafeArea(
         child: large
             ? Row(children: [
+                if (!concentration) ...[
                 SizedBox(
                   width: 280,
                   child: Material(
@@ -318,7 +403,8 @@ class _EcranProjetState extends State<EcranProjet> {
                   ),
                 ),
                 const VerticalDivider(width: 1),
-                Expanded(child: _contenu()),
+                ],
+                Expanded(key: const ValueKey('contenu'), child: _contenu()),
               ])
             : _contenu(),
       ),

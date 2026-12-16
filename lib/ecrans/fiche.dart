@@ -10,6 +10,7 @@ import '../synchro.dart';
 import '../src/rust/api/projet.dart';
 import '../src/rust/api/idees.dart' show listerRelations, RelationInfo;
 import '../stockage.dart';
+import '../types_relations.dart';
 import 'chronologie.dart' show AnnuaireFiches;
 import 'editeur.dart' show imageDuProjet;
 
@@ -34,6 +35,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
   String? _erreur;
   Timer? _minuterie;
   List<RelationInfo> _toutesRelations = [];
+  List<TypeRelation> _types = typesRelationsParDefaut();
 
   TypeFicheInfo? get _type =>
       widget.projet.typesFiches.where((t) => widget.chemin.startsWith('fiches/${t.id}/')).firstOrNull;
@@ -52,7 +54,13 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
       _notes.text = d.corps;
       setState(() => _charge = true);
       final r = await listerRelations(dossier: widget.projet.racine, modelesAppli: await dossierModelesAppli());
-      if (mounted) setState(() => _toutesRelations = r);
+      final types = await typesRelations(widget.projet.racine);
+      if (mounted) {
+        setState(() {
+          _toutesRelations = r;
+          _types = types;
+        });
+      }
     } catch (e) {
       setState(() => _erreur = '$e');
     }
@@ -241,7 +249,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
         depuis: widget.chemin,
         initiale: indice == null ? null : liste[indice],
         natures: {
-          ...relationsCourantes,
+          for (final t in _types) t.nom,
           for (final r in _toutesRelations) r.nature,
           for (final r in liste) '${r['type'] ?? ''}',
         }.where((n) => n.isNotEmpty).toList(),
@@ -287,12 +295,21 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
         const SizedBox(height: 8),
         Text('Indiquées dans d\'autres fiches', style: theme.textTheme.labelLarge),
         for (final r in entrantes)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(AnnuaireFiches.icone(annuaire.fiches[r.de]?.typeId ?? '')),
-            title: Wrap(spacing: 6, children: [lien(r.de), Text(r.nature), Text(nomIci)]),
-            subtitle: r.note.isEmpty ? null : Text(r.note),
-          ),
+          if (inverseDe(r.nature, _types) case final inverse?)
+            // Inverse connu : « enfant de Jean » plutôt que « Jean parent de Alice ».
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(AnnuaireFiches.icone(annuaire.fiches[r.de]?.typeId ?? '')),
+              title: Wrap(spacing: 6, children: [Text(inverse), lien(r.de)]),
+              subtitle: Text([if (r.note.isNotEmpty) r.note, 'indiqué dans la fiche de ${annuaire.nom(r.de)}'].join(' · ')),
+            )
+          else
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(AnnuaireFiches.icone(annuaire.fiches[r.de]?.typeId ?? '')),
+              title: Wrap(spacing: 6, children: [lien(r.de), Text(r.nature), Text(nomIci)]),
+              subtitle: r.note.isEmpty ? null : Text(r.note),
+            ),
       ],
     ]);
   }
@@ -351,14 +368,6 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     );
   }
 }
-
-/// Natures de relation proposées (on peut en taper d'autres).
-const relationsCourantes = [
-  'père de', 'mère de', 'fils de', 'fille de', 'frère de', 'sœur de', 'époux de', 'épouse de',
-  'amoureux de', 'amoureuse de', 'ami de', 'amie de', 'ennemi de', 'ennemie de', 'rival de', 'rivale de',
-  'collègue de', 'employé de', 'patron de', 'mentor de', 'élève de', 'habite à', 'travaille à', 'né à', 'née à',
-  'possède', 'se trouve à',
-];
 
 /// Fenêtre d'une relation. Sans [depuis], on choisit aussi la fiche de départ ;
 /// elle est alors renvoyée sous la clé `de`.
