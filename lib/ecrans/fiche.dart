@@ -26,6 +26,7 @@ class FormulaireFiche extends StatefulWidget {
     required this.onModifie,
     this.onOuvrirFiche,
     this.onFicheCreee,
+    this.onSupprimer,
   });
   final ProjetInfo projet;
   final String chemin;
@@ -34,6 +35,9 @@ class FormulaireFiche extends StatefulWidget {
 
   /// Une fiche vient d'être créée (clone) : recharger le roman et l'ouvrir.
   final Future<void> Function(String chemin)? onFicheCreee;
+
+  /// Retire la fiche du roman (mise de côté dans le dossier de l'application).
+  final Future<void> Function(String chemin)? onSupprimer;
 
   @override
   State<FormulaireFiche> createState() => _FormulaireFicheState();
@@ -198,7 +202,91 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
           icon: const Icon(Icons.history_toggle_off, size: 18),
           label: const Text('Autre époque…'),
         ),
+        MenuAnchor(
+          builder: (context, c, _) => IconButton(
+            tooltip: 'Plus',
+            icon: const Icon(Icons.more_vert),
+            onPressed: () => c.isOpen ? c.close() : c.open(),
+          ),
+          menuChildren: [
+            MenuItemButton(
+              leadingIcon: const Icon(Icons.edit_calendar_outlined),
+              onPressed: _renommerEpoque,
+              child: const Text('Renommer cette époque…'),
+            ),
+            if (widget.onSupprimer != null)
+              MenuItemButton(
+                leadingIcon: const Icon(Icons.delete_outline),
+                onPressed: _supprimer,
+                child: Text(_epoques.isNotEmpty ? 'Supprimer cette époque…' : 'Supprimer la fiche…'),
+              ),
+          ],
+        ),
       ]);
+
+  /// Change l'époque et le nom de la fiche ensemble.
+  Future<void> _renommerEpoque() async {
+    final r = await showDialog<({String nom, String epoque})>(
+      context: context,
+      builder: (_) => _DialogueEpoque(nom: _nom, epoque: '${_meta['epoque'] ?? ''}'),
+    );
+    if (r == null) return;
+    _controleurTexte('epoque').text = r.epoque;
+    _changer('epoque', r.epoque);
+    if (r.nom.isNotEmpty && r.nom != _nom) {
+      _controleurTexte('nom').text = r.nom;
+      _changer('nom', r.nom);
+    }
+    await _enregistrer();
+    await _chargerEpoques();
+  }
+
+  /// Supprime la fiche. Les autres époques restent reliées entre elles.
+  Future<void> _supprimer() async {
+    final autres = _epoques.where((e) => e.chemin != widget.chemin).toList();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('Supprimer « $_nom » ?'),
+        content: SizedBox(
+          width: 460,
+          child: Text([
+            "La fiche quitte le roman. Une copie est rangée dans le dossier de l'application (elements-supprimes), au cas où.",
+            if (autres.isNotEmpty) 'Les autres époques (${autres.map((e) => e.nom).join(', ')}) sont gardées et restent reliées.',
+          ].join('\n\n')),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Supprimer')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await _enregistrer();
+      // Les fiches copiées depuis celle-ci se rattachent à celle dont elle était la copie,
+      // ou, à défaut, à la première d'entre elles.
+      final parent = _meta['clone_de'] as String?;
+      String? nouvelleRacine = parent;
+      for (final e in autres) {
+        final d = await lireDocument(racine: widget.projet.racine, chemin: e.chemin);
+        final m = (jsonDecode(d.metaJson) as Map).cast<String, dynamic>();
+        if (m['clone_de'] != widget.chemin) continue;
+        if (nouvelleRacine == null) {
+          nouvelleRacine = e.chemin;
+          m.remove('clone_de');
+        } else {
+          m['clone_de'] = nouvelleRacine;
+        }
+        await ecrireDocument(racine: widget.projet.racine, chemin: e.chemin, metaJson: jsonEncode(m), corps: d.corps);
+      }
+      _modifie = false;
+      _minuterie?.cancel();
+      await widget.onSupprimer!(widget.chemin);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = '$e');
+    }
+  }
 
   Widget _champEpoque(ThemeData theme) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         TextField(
@@ -767,6 +855,60 @@ class _DialogueCloneState extends State<_DialogueClone> {
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annuler')),
           FilledButton(onPressed: _valider, child: const Text('Créer la fiche')),
+        ],
+      );
+}
+
+/// Renommer une époque : son libellé et le nom de la fiche.
+class _DialogueEpoque extends StatefulWidget {
+  const _DialogueEpoque({required this.nom, required this.epoque});
+  final String nom;
+  final String epoque;
+
+  @override
+  State<_DialogueEpoque> createState() => _DialogueEpoqueState();
+}
+
+class _DialogueEpoqueState extends State<_DialogueEpoque> {
+  late final _epoque = TextEditingController(text: widget.epoque);
+  late final _nom = TextEditingController(text: widget.nom);
+
+  /// Si le nom contient l'ancienne époque, il suit la nouvelle.
+  void _epoqueChangee(String e) {
+    final ancien = widget.epoque.trim();
+    if (ancien.isEmpty || !widget.nom.contains(ancien)) return;
+    _nom.text = widget.nom.replaceFirst(ancien, e.trim());
+  }
+
+  @override
+  void dispose() {
+    _epoque.dispose();
+    _nom.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Renommer cette époque'),
+        content: SizedBox(
+          width: 440,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              controller: _epoque,
+              autofocus: true,
+              onChanged: _epoqueChangee,
+              decoration: const InputDecoration(labelText: 'Époque', hintText: 'Ex. : 1968, à 28 ans'),
+            ),
+            const SizedBox(height: 12),
+            TextField(controller: _nom, decoration: const InputDecoration(labelText: 'Nom de la fiche')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annuler')),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop((nom: _nom.text.trim(), epoque: _epoque.text.trim())),
+            child: const Text('Renommer'),
+          ),
         ],
       );
 }

@@ -13,6 +13,7 @@ use crate::{
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
@@ -98,6 +99,13 @@ fn resume(corps: &str) -> String {
     }
 }
 
+/// Vrai si une époque commence par une date : « 1968 », « -52 », « 2028-05 »,
+/// mais pas « à 60 ans ».
+fn est_datable(e: &str) -> bool {
+    let e = e.strip_prefix('-').unwrap_or(e);
+    e.chars().next().is_some_and(|c| c.is_ascii_digit())
+}
+
 /// Tous les éléments datés du roman, rangés dans l'ordre de l'histoire.
 pub fn lister_chronologie(projet: &Projet) -> Resultat<Vec<Evenement>> {
     let racine = Path::new(&projet.racine);
@@ -141,21 +149,37 @@ pub fn lister_chronologie(projet: &Projet) -> Resultat<Vec<Evenement>> {
         }
     }
 
-    // Champs de type date des fiches (naissance, fondation…).
+    // Champs de type date des fiches (naissance, fondation…), et époque des
+    // fiches qui décrivent un personnage à un autre moment (`epoque`, `clone_de`).
+    let mut metas: HashMap<String, Map<String, Value>> = HashMap::new();
     for t in &projet.types_fiches {
-        let Some(props) = t.modele.get("properties").and_then(|p| p.as_object()) else { continue };
-        let champs: Vec<(&String, String)> = props
-            .iter()
-            .filter(|(_, p)| p.get("format").and_then(|f| f.as_str()) == Some("date"))
-            .map(|(k, p)| (k, p.get("title").and_then(|x| x.as_str()).unwrap_or(k).to_string()))
-            .collect();
-        if champs.is_empty() {
-            continue;
-        }
         for fiche in &t.fiches {
-            let doc = crate::lire_document(racine, &fiche.chemin)?;
+            metas.insert(fiche.chemin.clone(), crate::lire_document(racine, &fiche.chemin)?.meta);
+        }
+    }
+    for t in &projet.types_fiches {
+        let champs: Vec<(String, String)> = t
+            .modele
+            .get("properties")
+            .and_then(|p| p.as_object())
+            .map(|props| {
+                props
+                    .iter()
+                    .filter(|(_, p)| p.get("format").and_then(|f| f.as_str()) == Some("date"))
+                    .map(|(k, p)| (k.clone(), p.get("title").and_then(|x| x.as_str()).unwrap_or(k).to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
+        for fiche in &t.fiches {
+            let Some(meta) = metas.get(&fiche.chemin) else { continue };
+            // Une copie pour une autre époque garde souvent la même naissance :
+            // la date n'apparaît qu'une fois, sur la fiche d'origine.
+            let origine = texte_meta(meta, "clone_de").and_then(|c| metas.get(&c));
             for (cle, titre_champ) in &champs {
-                let Some(date) = texte_meta(&doc.meta, cle).filter(|d| !d.trim().is_empty()) else { continue };
+                let Some(date) = texte_meta(meta, cle).filter(|d| !d.trim().is_empty()) else { continue };
+                if origine.and_then(|o| texte_meta(o, cle)).as_deref() == Some(date.as_str()) {
+                    continue;
+                }
                 v.push(Evenement {
                     chemin: fiche.chemin.clone(),
                     genre: "fiche".into(),
@@ -164,6 +188,19 @@ pub fn lister_chronologie(projet: &Projet) -> Resultat<Vec<Evenement>> {
                     fin: None,
                     fiches: vec![fiche.chemin.clone()],
                     detail: titre_champ.clone(),
+                    resume: String::new(),
+                });
+            }
+            // L'époque n'est placée sur la frise que si elle commence par une date (1968, 2028-05…).
+            if let Some(epoque) = texte_meta(meta, "epoque").map(|e| e.trim().to_string()).filter(|e| est_datable(e)) {
+                v.push(Evenement {
+                    chemin: fiche.chemin.clone(),
+                    genre: "fiche".into(),
+                    titre: format!("Époque : {}", fiche.nom),
+                    date: epoque,
+                    fin: None,
+                    fiches: vec![fiche.chemin.clone()],
+                    detail: "Époque".into(),
                     resume: String::new(),
                 });
             }
@@ -217,6 +254,34 @@ mod tests {
         assert_eq!(comparer_dates("1892-03-14", "1892-3-2"), Ordering::Greater);
         assert_eq!(comparer_dates("", "1892"), Ordering::Greater);
         assert_eq!(comparer_dates("-52", "12"), Ordering::Less);
+    }
+
+    #[test]
+    fn epoques_des_fiches() {
+        let dir = std::env::temp_dir().join(format!("chrono-epoques-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        crate::creer_projet(&dir, "Essai").unwrap();
+        let mut modele = crate::modele_personnage();
+        modele["properties"]["naissance"] = serde_json::json!({"type": "string", "format": "date", "title": "Naissance"});
+        crate::ecrire_atomique(&dir.join("modeles/personnages.schema.json"), modele.to_string().as_bytes()).unwrap();
+        let jeune = crate::creer_fiche(&dir, "personnages", "Marianne (28 ans)").unwrap();
+        let mut d = crate::lire_document(&dir, &jeune).unwrap();
+        d.meta.insert("naissance".into(), "1940-01-01".into());
+        d.meta.insert("epoque".into(), "1968".into());
+        crate::ecrire_document(&dir, &jeune, &d).unwrap();
+        let agee = crate::creer_fiche(&dir, "personnages", "Marianne (60 ans)").unwrap();
+        let mut d = crate::lire_document(&dir, &agee).unwrap();
+        d.meta.insert("naissance".into(), "1940-01-01".into());
+        d.meta.insert("epoque".into(), "à 60 ans".into());
+        d.meta.insert("clone_de".into(), jeune.clone().into());
+        crate::ecrire_document(&dir, &agee, &d).unwrap();
+
+        let p = crate::ouvrir_projet(&dir).unwrap();
+        let c = lister_chronologie(&p).unwrap();
+        let titres: Vec<_> = c.iter().map(|e| e.titre.as_str()).collect();
+        // Naissance une seule fois ; « à 60 ans » n'est pas une date.
+        assert_eq!(titres, vec!["Naissance : Marianne (28 ans)", "Époque : Marianne (28 ans)"]);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
