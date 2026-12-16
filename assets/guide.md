@@ -159,8 +159,52 @@ Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`,
 
 ## Analyse
 
-Bouton **Analyse** en bas du panneau de gauche. 
+Bouton **Analyse** en bas du panneau de gauche. L'écran a quatre onglets.
+
+### Volumes
+
 Nombre de mots ou de signes par chapitre ou par scène, moyenne, chapitre le plus long, part des dialogues, et répartition estimée entre dialogues, action, narration et description.
+
+### Style (sans IA)
+
+Choisissez **Tout le roman** ou un chapitre, puis **Analyser le style**. Le calcul est instantané, sans intelligence artificielle, et fonctionne aussi sur téléphone :
+
+- **Répétitions** : le même mot (ou son pluriel) à moins de 50 mots d'intervalle. Les petits mots (le, dans, avait…) et les noms propres ne comptent pas.
+- **Tics de langage** : « soudain », « alors », « sembler », « il y avait », « c'était », « commencer à », les adverbes en -ment… comptés pour 10 000 mots et comparés à une fréquence habituelle. En rouge : au-dessus.
+- **Débuts de phrases** : trois phrases de suite ou plus qui commencent par le même mot, et les premiers mots les plus fréquents.
+- **Verbes ternes** : être, avoir, faire, mettre, prendre, aller, voir, donner (sans compter les auxiliaires). Les phrases qui en ont trois ou plus sont relevées.
+- **Phrases très longues** (40 mots ou plus) et **dialogues sans incise** (6 répliques de suite ou plus sans « dit-il », « répondit-elle »… : le lecteur peut perdre qui parle).
+- **Expressions qui reviennent** : groupes de trois mots employés trois fois ou plus.
+
+**Réglages de l'analyse et liste de tics** : distance des répétitions, longueur d'une phrase très longue, nombre de répliques. Dans **Ma liste de tics**, ajoutez les mots ou expressions que vous voulez surveiller (« en effet », « d'ailleurs »…).
+
+**Surligner dans le texte** : après une analyse, et tant que c'est activé, l'éditeur surligne en violet les répétitions proches et souligne en orange pointillé les mots de votre liste de tics. Une pastille **Analyse du style** apparaît en bas de l'éditeur ; sa croix arrête le surlignage. Ce surlignage n'est jamais enregistré dans le texte.
+
+### Relecture par l'IA
+
+Choisissez une relecture :
+
+1. **Structure et objectifs** : le chapitre tient-il ses objectifs (les cadres au-dessus du texte), quelle tension, cohérence des dates.
+2. **Personnages et voix** : réactions qui contredisent la fiche ou l'époque, dialogues trop lisses, personnages qui parlent tous pareil.
+3. **Rythme** : temps morts, enchaînement des scènes, fin de chapitre.
+4. **Univers et cohérence** : contradictions avec les fiches (apparence, lieux, distances, dates), manque d'ancrage sensoriel.
+5. **Analyse complète** : les quatre en un seul passage.
+6. **Fils narratifs** : questions ouvertes, promesses ou objets jamais repris (avec les résumés des chapitres suivants, s'ils existent).
+
+Puis **sur quoi** : **un chapitre** (par défaut), **chaque chapitre l'un après l'autre**, ou **tout le roman d'un seul tenant**. Ce dernier choix n'est possible que si le roman tient dans la mémoire de lecture du modèle (indiquée à côté). Avec un modèle sur l'appareil, c'est rarement le cas pour un roman entier : utilisez alors une IA en ligne à grande mémoire (Réglages → Assistant IA → En ligne).
+
+### Les remarques
+
+Chaque remarque (du style ou de l'IA) est rangée par catégorie, avec le passage concerné :
+
+- la **cible** ouvre la scène et sélectionne le passage ;
+- la **case** marque la remarque comme traitée (**Masquer les traitées** pour ne voir que le reste) ;
+- le bouton **Notes et idées** y copie la remarque, avec l'étiquette `#analyse` ;
+- **Exporter** l'enregistre en Markdown, **Copier** la met dans le presse-papiers.
+
+### Historique
+
+Chaque analyse est **conservée par défaut**, datée, dans le dossier `analyse/historique` du roman. Décochez **Conserver l'analyse (datée)** avant de lancer pour ne pas la garder, ou touchez **Ne pas conserver** ensuite. L'onglet **Historique** liste les analyses conservées ; pour l'analyse du style, l'écart avec la précédente analyse de la même partie du roman montre la progression (en vert : moins de remarques). La corbeille supprime une analyse ; **Supprimer toutes les analyses** les efface toutes (avec l'audit de cohérence de l'assistant IA), sans toucher au texte.
 
 ## Assistant IA
 

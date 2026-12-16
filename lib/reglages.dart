@@ -190,6 +190,16 @@ class Reglages extends ChangeNotifier {
   /// Romans rangés hors du dossier des romans (ouverts ou déplacés ailleurs).
   List<String> romansAilleurs = [];
 
+  /// Analyse du style : tics personnels, distance des répétitions (en mots),
+  /// longueur d'une phrase très longue, répliques de suite sans incise.
+  List<String> ticsPerso = [];
+  int distanceRepetitions = 50;
+  int phraseLongue = 40;
+  int repliquesSansIncise = 6;
+
+  /// Conserver chaque analyse dans l'historique du roman (datée).
+  bool conserverAnalyses = true;
+
   bool sauvegardeAuto = true;
   int intervalleSauvegarde = 0;
 
@@ -242,6 +252,11 @@ class Reglages extends ChangeNotifier {
       tailleInterface = (j['tailleInterface'] as num?)?.toDouble() ?? tailleInterface;
       dossierRomans = j['dossierRomans'] as String?;
       romansAilleurs = ((j['romansAilleurs'] as List?) ?? const []).map((e) => '$e').toList();
+      ticsPerso = ((j['ticsPerso'] as List?) ?? const []).map((e) => '$e').toList();
+      distanceRepetitions = (j['distanceRepetitions'] as int?) ?? distanceRepetitions;
+      phraseLongue = (j['phraseLongue'] as int?) ?? phraseLongue;
+      repliquesSansIncise = (j['repliquesSansIncise'] as int?) ?? repliquesSansIncise;
+      conserverAnalyses = (j['conserverAnalyses'] as bool?) ?? conserverAnalyses;
       sauvegardeAuto = (j['sauvegardeAuto'] as bool?) ?? sauvegardeAuto;
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
@@ -308,6 +323,11 @@ class Reglages extends ChangeNotifier {
         'tailleInterface': tailleInterface,
         'dossierRomans': dossierRomans,
         'romansAilleurs': romansAilleurs,
+        'ticsPerso': ticsPerso,
+        'distanceRepetitions': distanceRepetitions,
+        'phraseLongue': phraseLongue,
+        'repliquesSansIncise': repliquesSansIncise,
+        'conserverAnalyses': conserverAnalyses,
         'sauvegardeAuto': sauvegardeAuto,
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,
@@ -376,3 +396,4 @@ class Reglages extends ChangeNotifier {
     return _fichier = File('$base${Platform.pathSeparator}reglages.json');
   }
 }
+
