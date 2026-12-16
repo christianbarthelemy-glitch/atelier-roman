@@ -341,6 +341,15 @@ class _EcranProjetState extends State<EcranProjet> {
           onTap: () => _choisir(const Selection(Genre.assistant, '')),
         ),
         ListTile(
+          leading: const Icon(Icons.auto_stories_outlined),
+          title: const Text('Aperçu du livre'),
+          onTap: () {
+            if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+            final sel = _selection;
+            EcranApercu.ouvrir(context, _projet, sceneDepart: sel?.genre == Genre.scene ? sel!.chemin : null);
+          },
+        ),
+        ListTile(
           leading: const Icon(Icons.ios_share),
           title: const Text('Exporter le livre'),
           onTap: _exporter,
@@ -434,7 +443,6 @@ class _EcranProjetState extends State<EcranProjet> {
           onTypographie: () => _reglages(OngletReglages.ecriture),
           concentration: _concentration,
           onConcentration: () => setState(() => _concentration = !_concentration),
-          onApercu: () => EcranApercu.ouvrir(context, _projet, sceneDepart: s.chemin),
           chemin: s.chemin,
           onModifie: _recharger,
           onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),

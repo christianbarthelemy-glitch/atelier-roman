@@ -86,4 +86,31 @@ void main() {
       },
     ]);
   });
+
+  test('la recherche surligne par-dessus les fautes, puis disparaît', () {
+    final doc = [
+      {'insert': 'un mott ici\n'},
+    ];
+    final ops = calculerMarquage(doc, [(3, 4)], const [], [(3, 4), (8, 3)], (8, 3));
+    expect(ops, [
+      {'retain': 3},
+      {'retain': 4, 'attributes': {'color': couleurRecherche}},
+      {'retain': 1},
+      {'retain': 3, 'attributes': {'color': couleurRechercheCourante}},
+    ]);
+    final marque = [
+      {'insert': 'un '},
+      {'insert': 'mott', 'attributes': {'color': couleurRecherche}},
+      {'insert': ' '},
+      {'insert': 'ici', 'attributes': {'color': couleurRechercheCourante}},
+      {'insert': '\n'},
+    ];
+    // Recherche fermée : la faute reprend sa marque, le reste est effacé.
+    expect(calculerMarquage(marque, [(3, 4)]), [
+      {'retain': 3},
+      {'retain': 4, 'attributes': {'color': couleurFaute}},
+      {'retain': 1},
+      {'retain': 3, 'attributes': {'color': null}},
+    ]);
+  });
 }
