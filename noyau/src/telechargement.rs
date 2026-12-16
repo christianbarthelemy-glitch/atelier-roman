@@ -144,6 +144,47 @@ pub fn telecharger_fichier(url: &str, destination: &Path, progression: Progressi
     }
 }
 
+/// Télécharge un gros fichier (modèle d'IA de plusieurs Go) vers `destination`.
+/// Un téléchargement interrompu reprend où il s'était arrêté : les octets déjà
+/// reçus sont gardés dans `<destination>.partiel`.
+pub fn telecharger_avec_reprise(url: &str, destination: &Path, progression: Progression) -> Resultat<()> {
+    if let Some(parent) = destination.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let mut provisoire = destination.as_os_str().to_owned();
+    provisoire.push(".partiel");
+    let provisoire = std::path::PathBuf::from(provisoire);
+    let deja = fs::metadata(&provisoire).map(|m| m.len()).unwrap_or(0);
+    let mut requete = agent().get(url);
+    if deja > 0 {
+        requete = requete.header("Range", &format!("bytes={deja}-"));
+    }
+    let reponse = requete.call().map_err(|e| Erreur::Autre(format!("téléchargement impossible : {e}")))?;
+    let reprise = deja > 0 && reponse.status().as_u16() == 206;
+    let longueur: u64 = reponse
+        .headers()
+        .get("content-length")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let depart = if reprise { deja } else { 0 };
+    let total = if longueur > 0 { depart + longueur } else { 0 };
+    let mut compteur = Compteur { interieur: reponse.into_body().into_reader(), recus: depart, total, dernier: Instant::now(), progression };
+    let mut sortie = if reprise {
+        fs::OpenOptions::new().append(true).open(&provisoire)?
+    } else {
+        fs::File::create(&provisoire)?
+    };
+    io::copy(&mut compteur, &mut sortie)?;
+    sortie.flush()?;
+    drop(sortie);
+    if total > 0 && fs::metadata(&provisoire)?.len() != total {
+        return Err(Erreur::Autre("téléchargement incomplet : relancez-le pour le reprendre".into()));
+    }
+    fs::rename(&provisoire, destination)?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

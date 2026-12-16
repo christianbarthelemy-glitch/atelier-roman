@@ -47,6 +47,17 @@ const formatsLivre = <String, FormatLivre>{
   'a4': FormatLivre('A4 (21 × 29,7 cm)', 21, 29.7, 2.5),
 };
 
+/// Nombre de pages estimé pour [mots] au format du livre et avec la typographie de l'aperçu.
+int pagesEstimees(int mots) {
+  final r = Reglages.instance;
+  final f = formatsLivre[r.formatCible] ?? formatsLivre.values.first;
+  const ptParCm = 28.35;
+  final lignes = (f.hauteur - 2 * f.marge) * ptParCm / (r.tailleApercu * r.interligneApercu);
+  final caracteres = (f.largeur - 2 * f.marge) * ptParCm / (r.tailleApercu * 0.48);
+  final motsParPage = (lignes * caracteres / 6.2).clamp(50, 2000);
+  return mots == 0 ? 0 : (mots / motsParPage).ceil();
+}
+
 const alignementsImprime = <String, String>{
   'editeur': "Fidèle à l'éditeur",
   'justifie': 'Justifié',
@@ -99,6 +110,32 @@ class Reglages extends ChangeNotifier {
 
   /// Dernier format d'export choisi.
   String formatExport = 'pdf';
+
+  // ----- Assistant IA (local)
+
+  /// Modèle choisi (voir FichierModele.versJson), null = aucun.
+  Map<String, dynamic>? iaModele;
+
+  /// Modèles téléchargés.
+  List<Map<String, dynamic>> iaInstalles = [];
+
+  /// Mémoire de lecture (contexte), en jetons.
+  int iaContexte = 4096;
+
+  /// Reformulation : style, ton, format ; développement : longueur.
+  String iaStyle = 'litteraire';
+  String iaTon = 'neutre';
+  String iaFormat = 'identique';
+  String iaLongueur = 'moyen';
+
+  /// Donner des extraits du manuscrit en exemple pour imiter le style de l'auteur.
+  bool iaImiterStyle = false;
+
+  /// Longueur maximale d'un résumé de chapitre, en mots.
+  int iaResumeMots = 70;
+
+  /// Nombre de moments clés par chapitre.
+  int iaMomentsCles = 3;
 
   /// Agrandissement de l'interface (menus, boutons) : 1 = normal.
   double tailleInterface = 1;
@@ -177,6 +214,16 @@ class Reglages extends ChangeNotifier {
       formatCible = (j['formatCible'] as String?) ?? formatCible;
       auteur = (j['auteur'] as String?) ?? auteur;
       formatExport = (j['formatExport'] as String?) ?? formatExport;
+      iaModele = (j['iaModele'] as Map?)?.cast<String, dynamic>();
+      iaInstalles = [for (final m in (j['iaInstalles'] as List? ?? const [])) (m as Map).cast<String, dynamic>()];
+      iaContexte = (j['iaContexte'] as int?) ?? iaContexte;
+      iaStyle = (j['iaStyle'] as String?) ?? iaStyle;
+      iaTon = (j['iaTon'] as String?) ?? iaTon;
+      iaFormat = (j['iaFormat'] as String?) ?? iaFormat;
+      iaLongueur = (j['iaLongueur'] as String?) ?? iaLongueur;
+      iaImiterStyle = (j['iaImiterStyle'] as bool?) ?? iaImiterStyle;
+      iaResumeMots = (j['iaResumeMots'] as int?) ?? iaResumeMots;
+      iaMomentsCles = (j['iaMomentsCles'] as int?) ?? iaMomentsCles;
       carteNom = (j['carteNom'] as bool?) ?? carteNom;
       carteType = (j['carteType'] as bool?) ?? carteType;
       carteImage = (j['carteImage'] as bool?) ?? carteImage;
@@ -218,6 +265,16 @@ class Reglages extends ChangeNotifier {
         'formatCible': formatCible,
         'auteur': auteur,
         'formatExport': formatExport,
+        'iaModele': iaModele,
+        'iaInstalles': iaInstalles,
+        'iaContexte': iaContexte,
+        'iaStyle': iaStyle,
+        'iaTon': iaTon,
+        'iaFormat': iaFormat,
+        'iaLongueur': iaLongueur,
+        'iaImiterStyle': iaImiterStyle,
+        'iaResumeMots': iaResumeMots,
+        'iaMomentsCles': iaMomentsCles,
         'carteNom': carteNom,
         'carteType': carteType,
         'carteImage': carteImage,

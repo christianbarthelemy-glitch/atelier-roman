@@ -9,6 +9,7 @@
 import 'api/chronologie.dart';
 import 'api/dictee.dart';
 import 'api/grammaire.dart';
+import 'api/ia.dart';
 import 'api/idees.dart';
 import 'api/orthographe.dart';
 import 'api/projet.dart';
@@ -37,10 +38,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   dco_decode_StreamSink_avancement_installation_Sse(dynamic raw);
 
   @protected
+  RustStreamSink<AvancementModele> dco_decode_StreamSink_avancement_modele_Sse(
+    dynamic raw,
+  );
+
+  @protected
+  RustStreamSink<FragmentIa> dco_decode_StreamSink_fragment_ia_Sse(dynamic raw);
+
+  @protected
   String dco_decode_String(dynamic raw);
 
   @protected
   AvancementInstallation dco_decode_avancement_installation(dynamic raw);
+
+  @protected
+  AvancementModele dco_decode_avancement_modele(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
@@ -55,16 +67,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EvenementInfo dco_decode_evenement_info(dynamic raw);
 
   @protected
+  double dco_decode_f_32(dynamic raw);
+
+  @protected
   FauteGrammaire dco_decode_faute_grammaire(dynamic raw);
 
   @protected
   FicheInfo dco_decode_fiche_info(dynamic raw);
 
   @protected
+  FragmentIa dco_decode_fragment_ia(dynamic raw);
+
+  @protected
   int dco_decode_i_32(dynamic raw);
 
   @protected
   IdeeInfo dco_decode_idee_info(dynamic raw);
+
+  @protected
+  InfosMateriel dco_decode_infos_materiel(dynamic raw);
+
+  @protected
+  InfosModele dco_decode_infos_modele(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -85,6 +109,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<IdeeInfo> dco_decode_list_idee_info(dynamic raw);
 
   @protected
+  List<MessageIa> dco_decode_list_message_ia(dynamic raw);
+
+  @protected
   List<MotInconnu> dco_decode_list_mot_inconnu(dynamic raw);
 
   @protected
@@ -101,6 +128,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TypeFicheInfo> dco_decode_list_type_fiche_info(dynamic raw);
+
+  @protected
+  MessageIa dco_decode_message_ia(dynamic raw);
 
   @protected
   MotInconnu dco_decode_mot_inconnu(dynamic raw);
@@ -148,12 +178,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<AvancementModele> sse_decode_StreamSink_avancement_modele_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<FragmentIa> sse_decode_StreamSink_fragment_ia_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
   AvancementInstallation sse_decode_avancement_installation(
     SseDeserializer deserializer,
   );
+
+  @protected
+  AvancementModele sse_decode_avancement_modele(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -168,16 +211,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EvenementInfo sse_decode_evenement_info(SseDeserializer deserializer);
 
   @protected
+  double sse_decode_f_32(SseDeserializer deserializer);
+
+  @protected
   FauteGrammaire sse_decode_faute_grammaire(SseDeserializer deserializer);
 
   @protected
   FicheInfo sse_decode_fiche_info(SseDeserializer deserializer);
 
   @protected
+  FragmentIa sse_decode_fragment_ia(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_i_32(SseDeserializer deserializer);
 
   @protected
   IdeeInfo sse_decode_idee_info(SseDeserializer deserializer);
+
+  @protected
+  InfosMateriel sse_decode_infos_materiel(SseDeserializer deserializer);
+
+  @protected
+  InfosModele sse_decode_infos_modele(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -204,6 +259,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<IdeeInfo> sse_decode_list_idee_info(SseDeserializer deserializer);
 
   @protected
+  List<MessageIa> sse_decode_list_message_ia(SseDeserializer deserializer);
+
+  @protected
   List<MotInconnu> sse_decode_list_mot_inconnu(SseDeserializer deserializer);
 
   @protected
@@ -226,6 +284,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<TypeFicheInfo> sse_decode_list_type_fiche_info(
     SseDeserializer deserializer,
   );
+
+  @protected
+  MessageIa sse_decode_message_ia(SseDeserializer deserializer);
 
   @protected
   MotInconnu sse_decode_mot_inconnu(SseDeserializer deserializer);
@@ -276,11 +337,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_avancement_modele_Sse(
+    RustStreamSink<AvancementModele> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_fragment_ia_Sse(
+    RustStreamSink<FragmentIa> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
   void sse_encode_avancement_installation(
     AvancementInstallation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_avancement_modele(
+    AvancementModele self,
     SseSerializer serializer,
   );
 
@@ -297,6 +376,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_evenement_info(EvenementInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_f_32(double self, SseSerializer serializer);
+
+  @protected
   void sse_encode_faute_grammaire(
     FauteGrammaire self,
     SseSerializer serializer,
@@ -306,10 +388,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_fiche_info(FicheInfo self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fragment_ia(FragmentIa self, SseSerializer serializer);
+
+  @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_idee_info(IdeeInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_infos_materiel(InfosMateriel self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_infos_modele(InfosModele self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -340,6 +431,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_idee_info(List<IdeeInfo> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_message_ia(
+    List<MessageIa> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_mot_inconnu(
@@ -376,6 +473,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     List<TypeFicheInfo> self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_message_ia(MessageIa self, SseSerializer serializer);
 
   @protected
   void sse_encode_mot_inconnu(MotInconnu self, SseSerializer serializer);
