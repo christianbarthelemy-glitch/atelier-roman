@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 
 import '../ia/fiches_ia.dart';
 import '../modele.dart';
@@ -613,11 +614,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     if (_erreur != null) return Center(child: Text(_erreur!, style: TextStyle(color: theme.colorScheme.error)));
     if (!_charge) return const Center(child: CircularProgressIndicator());
     final modele = _modele;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(
-          padding: const EdgeInsets.all(24),
+    return ListeCentree(largeurMax: 720, padding: const EdgeInsets.all(24),
           children: [
             Row(children: [
               Expanded(child: Text((modele?.titreSingulier ?? 'Fiche').toUpperCase(), style: theme.textTheme.labelMedium)),
@@ -677,9 +674,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
               style: theme.textTheme.bodySmall,
             ),
           ],
-        ),
-      ),
-    );
+        );
   }
 }
 

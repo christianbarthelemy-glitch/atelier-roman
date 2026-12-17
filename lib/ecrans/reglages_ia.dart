@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../ia/assistant.dart';
@@ -102,11 +103,7 @@ class _ReglagesIaState extends State<ReglagesIa> {
     final choisi = AssistantIa.instance.choisi;
     final dl = TelechargementsIa.instance;
     final autresInstalles = _installes.where((m) => !modelesConseilles.any((c) => c.cle == m.cle)).toList();
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(padding: const EdgeInsets.all(20), children: [
+    return ListeCentree(largeurMax: 760, padding: const EdgeInsets.all(20), children: [
           Text('Assistant IA', style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           Text(
@@ -245,9 +242,7 @@ class _ReglagesIaState extends State<ReglagesIa> {
               ),
             ),
           ]),
-        ]),
-      ),
-    );
+        ]);
   }
 }
 

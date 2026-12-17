@@ -20,6 +20,7 @@ import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
 import '../modifications.dart';
 import '../reglages.dart';
 import '../synchro.dart';
+import '../typographie.dart';
 import 'chronologie.dart';
 import 'icone_ia.dart';
 import 'idees.dart' show noterIdeeRapide;
@@ -115,6 +116,9 @@ class _EditeurSceneState extends State<EditeurScene> {
   bool _dicteeActive = false;
   String _provisoire = '';
 
+  /// Défilement du texte, partagé avec l'ascenseur placé au bord droit.
+  final _defilement = ScrollController();
+
   @override
   void initState() {
     super.initState();
@@ -147,7 +151,32 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   static String _etatCorrecteurs() {
     final r = Reglages.instance;
-    return '${r.correcteur} ${r.grammaire} ${r.typographie}';
+    return '${r.correcteur} ${r.grammaire} ${r.typoVerifier}';
+  }
+
+  /// Typographie fine pendant la frappe : une seule lettre insérée est examinée
+  /// (une correction s'annule avec Ctrl+Z, comme toute modification).
+  void _typographieFrappe(DocChange e) {
+    final regles = Reglages.instance.typoCorriger;
+    final c = _controleur;
+    if (c == null || !regles.values.any((v) => v)) return;
+    var position = 0;
+    String? insere;
+    for (final op in e.change.toList()) {
+      if (op.isInsert) {
+        if (insere != null || op.data is! String) return;
+        insere = op.data as String;
+      } else if (op.isRetain && insere == null) {
+        position += op.length ?? 0;
+      }
+    }
+    if (insere == null || insere.length != 1) return;
+    final correction = correctionFrappe(c.document.toPlainText(), position, insere, regles);
+    if (correction == null) return;
+    final (debut, longueur, remplacement) = correction;
+    final curseur = c.selection.baseOffset;
+    final decalage = curseur >= debut ? remplacement.length - longueur : 0;
+    c.replaceText(debut, longueur, remplacement, TextSelection.collapsed(offset: curseur + decalage));
   }
 
   void _reglagesChanges() {
@@ -175,6 +204,7 @@ class _EditeurSceneState extends State<EditeurScene> {
       // Les changements « remote » sont le marquage du correcteur : ils ne modifient pas le texte.
       _abonnement = controleur.document.changes.listen((e) {
         if (e.source == ChangeSource.local) {
+          _typographieFrappe(e);
           _planifier();
           _planifierOrthographe();
           if (_rechercheOuverte) _chercher(garderPosition: true);
@@ -256,6 +286,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     _minuterieOrtho?.cancel();
     _abonnement?.cancel();
     _controleur?.dispose();
+    _defilement.dispose();
     _titre.dispose();
     _focus.dispose();
     _texteRecherche.dispose();
@@ -535,7 +566,11 @@ class _EditeurSceneState extends State<EditeurScene> {
     var grammaire = <FauteGrammaire>[];
     if (Reglages.instance.grammaire) {
       try {
-        grammaire = await verifierGrammaire(texte: texte);
+        final verifiees = Reglages.instance.typoVerifier;
+        grammaire = [
+          for (final f in await verifierGrammaire(texte: texte))
+            if (!verifiees.containsKey(f.categorie) || verifiees[f.categorie] == true) f,
+        ];
       } catch (_) {
         // Grammalecte indisponible : on garde l'orthographe.
       }
@@ -721,7 +756,9 @@ class _EditeurSceneState extends State<EditeurScene> {
     // Majuscule en début de phrase, espace avant si besoin.
     final debutPhrase = avant == '\n' || RegExp(r'[.!?…]\s*$').hasMatch(c.document.getPlainText(index > 3 ? index - 3 : 0, index > 3 ? 3 : index));
     if (debutPhrase && t.isNotEmpty) t = t[0].toUpperCase() + t.substring(1);
-    if (avant != '\n' && avant != ' ' && !t.startsWith(RegExp(r'[,. …]'))) t = ' $t';
+    if (avant != '\n' && avant != ' ' && !t.startsWith(RegExp(r'[,. …;:!?»\u00a0]'))) t = ' $t';
+    // Typographie fine, en tenant compte du caractère qui précède (« mot » + « ? »).
+    t = corrigerTexte(avant + t, Reglages.instance.typoCorriger).substring(1);
     c.replaceText(index, 0, t, TextSelection.collapsed(offset: index + t.length));
   }
 
@@ -1312,6 +1349,15 @@ class _EditeurSceneState extends State<EditeurScene> {
     final etroit = MediaQuery.sizeOf(context).width < 600;
 
     final compacte = widget.compacte && !widget.concentration;
+    Widget centre(Widget enfant) => Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: widget.concentration ? 860 : 1000),
+            child: Padding(
+              padding: compacte ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: etroit ? 6 : 20),
+              child: enfant,
+            ),
+          ),
+        );
     final page = Container(
       decoration: compacte
           ? BoxDecoration(color: couleurPage)
@@ -1354,6 +1400,7 @@ class _EditeurSceneState extends State<EditeurScene> {
           child: QuillEditor.basic(
             controller: c,
             focusNode: _focus,
+            scrollController: _defilement,
             config: QuillEditorConfig(
               padding: EdgeInsets.fromLTRB(etroit ? 16 : 28, 0, etroit ? 16 : 28, 200),
               placeholder: 'Il était une fois…',
@@ -1417,55 +1464,64 @@ class _EditeurSceneState extends State<EditeurScene> {
       bindings: _raccourcis,
       child: Container(
         color: r.couleurFond == null ? theme.colorScheme.surfaceContainerLowest : Color(r.couleurFond!),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: widget.concentration ? 860 : 1000),
-            child: Padding(
-              padding: compacte ? EdgeInsets.zero : EdgeInsets.fromLTRB(etroit ? 6 : 20, 8, etroit ? 6 : 20, 4),
-              child: Column(children: [
-                if (widget.concentration)
-                  _barreConcentration(context)
-                else ...[
-                  DonneesChapitre(
-                    key: ValueKey(widget.chapitre.chemin),
-                    projet: widget.projet,
-                    chapitre: widget.chapitre,
-                    numero: widget.numeroChapitre,
-                    compacte: compacte,
-                    debut: compacte || widget.onConcentration == null
-                        ? null
-                        : IconButton(
-                            icon: const Icon(Icons.fullscreen),
-                            tooltip: 'Mode concentration (Échap pour sortir)',
-                            visualDensity: VisualDensity.compact,
-                            onPressed: widget.onConcentration,
-                          ),
-                  ),
-                  SizedBox(height: compacte ? 0 : 8),
-                  _barre(context),
-                  if (_rechercheOuverte) _barreRecherche(context),
-                ],
-                if (_provisoire.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(top: 6),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.secondaryContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    padding: const EdgeInsets.all(8),
-                    child: Text('🎤 $_provisoire', style: theme.textTheme.bodyMedium),
-                  ),
-                SizedBox(height: compacte ? 0 : 8),
-                Expanded(child: page),
-                if (compacte)
-                  _barreBasCompacte(context)
-                else if (!widget.concentration)
-                  _ligneEtat(context),
-              ]),
+        // Le texte défile sur toute la largeur : l'ascenseur est au bord droit de l'écran
+        // (ou du volet), et non au bord de la page centrée.
+        child: Column(children: [
+          SizedBox(height: compacte ? 0 : 8),
+          centre(Column(mainAxisSize: MainAxisSize.min, children: [
+            if (widget.concentration)
+              _barreConcentration(context)
+            else ...[
+              DonneesChapitre(
+                key: ValueKey(widget.chapitre.chemin),
+                projet: widget.projet,
+                chapitre: widget.chapitre,
+                numero: widget.numeroChapitre,
+                compacte: compacte,
+                debut: compacte || widget.onConcentration == null
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.fullscreen),
+                        tooltip: 'Mode concentration (Échap pour sortir)',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: widget.onConcentration,
+                      ),
+              ),
+              SizedBox(height: compacte ? 0 : 8),
+              _barre(context),
+              if (_rechercheOuverte) _barreRecherche(context),
+            ],
+            if (_provisoire.isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 6),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.secondaryContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                padding: const EdgeInsets.all(8),
+                child: Text('🎤 $_provisoire', style: theme.textTheme.bodyMedium),
+              ),
+            SizedBox(height: compacte ? 0 : 8),
+          ])),
+          Expanded(
+            child: Scrollbar(
+              controller: _defilement,
+              notificationPredicate: (n) => n.metrics.axis == Axis.vertical,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+                child: centre(page),
+              ),
             ),
           ),
-        ),
+          centre(Column(mainAxisSize: MainAxisSize.min, children: [
+            if (compacte)
+              _barreBasCompacte(context)
+            else if (!widget.concentration)
+              _ligneEtat(context),
+          ])),
+          SizedBox(height: compacte ? 0 : 4),
+        ]),
       ),
     );
   }

@@ -2,6 +2,7 @@
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -49,13 +50,11 @@ class _Guide extends StatelessWidget {
       future: rootBundle.loadString('assets/guide.md'),
       builder: (context, s) {
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        return Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Markdown(
+        return LayoutBuilder(
+          builder: (context, c) => Markdown(
               data: s.data!,
               selectable: true,
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 48),
+              padding: margesCentrees(c.maxWidth, 820, const EdgeInsets.fromLTRB(24, 16, 24, 48)),
               onTapLink: (_, href, _) => _ouvrirLien(href),
               imageBuilder: (uri, _, alt) => _Capture(chemin: uri.path, legende: _sansEntites(alt)),
               styleSheet: MarkdownStyleSheet(
@@ -79,7 +78,6 @@ class _Guide extends StatelessWidget {
                 tableHeadAlign: TextAlign.left,
               ),
             ),
-          ),
         );
       },
     );

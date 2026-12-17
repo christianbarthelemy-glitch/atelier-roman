@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
+import 'typographie.dart';
 
 /// Polices proposées pour le texte du roman. Les noms génériques (serif, sans-serif,
 /// monospace) existent partout ; les autres sont utilisées si elles sont installées.
@@ -250,8 +251,13 @@ class Reglages extends ChangeNotifier {
   /// Correcteur de grammaire (Grammalecte).
   bool grammaire = true;
 
-  /// Grammaire : signaler aussi la typographie fine (apostrophe typographique, espaces insécables).
-  bool typographie = false;
+  /// Typographie fine, règle par règle (voir [reglesTypographie]) : signalée par Grammalecte,
+  /// et corrigée automatiquement pendant la frappe et la dictée.
+  final Map<String, bool> typoVerifier = {for (final r in reglesTypographie.keys) r: true};
+  final Map<String, bool> typoCorriger = {for (final r in reglesTypographie.keys) r: true};
+
+  /// Au moins une règle de typographie fine est vérifiée par Grammalecte.
+  bool get typographieVerifiee => typoVerifier.values.any((v) => v);
 
   /// Moteur de dictée sur Android : « systeme » (reconnaissance d'Android) ou « whisper » (hors ligne).
   /// Sur ordinateur, seule la dictée Whisper existe.
@@ -305,7 +311,14 @@ class Reglages extends ChangeNotifier {
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
       correcteur = (j['correcteur'] as bool?) ?? correcteur;
       grammaire = (j['grammaire'] as bool?) ?? grammaire;
-      typographie = (j['typographie'] as bool?) ?? typographie;
+      for (final (cle, table) in [('typoVerifier', typoVerifier), ('typoCorriger', typoCorriger)]) {
+        final m = j[cle];
+        if (m is Map) {
+          for (final r in reglesTypographie.keys) {
+            if (m[r] is bool) table[r] = m[r] as bool;
+          }
+        }
+      }
       moteurDictee = (j['moteurDictee'] as String?) ?? moteurDictee;
       tailleConcentration = (j['tailleConcentration'] as num?)?.toDouble() ?? tailleConcentration;
       interligneConcentration = (j['interligneConcentration'] as num?)?.toDouble() ?? interligneConcentration;
@@ -382,7 +395,8 @@ class Reglages extends ChangeNotifier {
         'donneesChapitreVisibles': donneesChapitreVisibles,
         'correcteur': correcteur,
         'grammaire': grammaire,
-        'typographie': typographie,
+        'typoVerifier': typoVerifier,
+        'typoCorriger': typoCorriger,
         'moteurDictee': moteurDictee,
         'modeleWhisper': modeleWhisper,
         'tailleConcentration': tailleConcentration,

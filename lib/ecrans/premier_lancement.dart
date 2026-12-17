@@ -1,6 +1,7 @@
 // Premier lancement : où ranger les romans, et synchronisation cloud (facultative),
 // avant d'arriver à l'accueil.
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 
 import '../reglages.dart';
 import 'accueil.dart';
@@ -36,10 +37,7 @@ class EcranPremierLancement extends StatelessWidget {
         );
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(padding: const EdgeInsets.fromLTRB(24, 32, 24, 32), children: [
+        child: ListeCentree(largeurMax: 680, padding: const EdgeInsets.fromLTRB(24, 32, 24, 32), children: [
               Row(children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
@@ -74,8 +72,6 @@ class EcranPremierLancement extends StatelessWidget {
                 ),
               ),
             ]),
-          ),
-        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 
 import '../dictee.dart';
 import '../src/rust/api/idees.dart';
@@ -164,10 +165,7 @@ class _EcranIdeesState extends State<EcranIdees> {
         .where((i) => q.isEmpty || '${i.titre}\n${i.texte}\n${i.etiquettes.join(' ')}'.toLowerCase().contains(q))
         .toList();
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1000),
-        child: ListView(padding: const EdgeInsets.all(24), children: [
+    return ListeCentree(largeurMax: 1000, padding: const EdgeInsets.all(24), children: [
           Text('Notes et idées', style: theme.textTheme.headlineSmall),
           const SizedBox(height: 4),
           Text(
@@ -244,9 +242,7 @@ class _EcranIdeesState extends State<EcranIdees> {
               for (final i in visibles) SizedBox(width: largeur, child: _CarteIdee(idee: i, onTap: () => _ouvrir(i))),
             ]);
           }),
-        ]),
-      ),
-    );
+        ]);
   }
 }
 

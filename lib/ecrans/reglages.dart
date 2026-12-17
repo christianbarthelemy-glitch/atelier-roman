@@ -2,6 +2,7 @@
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 
 
 import '../dictee_whisper.dart';
@@ -13,6 +14,7 @@ import '../reglages.dart';
 import '../src/rust/api/grammaire.dart' show definirTypographie;
 import '../src/rust/api/projet.dart';
 import '../synchro.dart';
+import '../typographie.dart';
 import 'modeles.dart';
 import 'reglages_ia.dart';
 import 'types_relations.dart';
@@ -65,8 +67,7 @@ class EcranReglages extends StatelessWidget {
             _Apparence(),
             // ignore: prefer_const_constructors
             _Ecriture(),
-            // ignore: prefer_const_constructors
-            _Univers(),
+            _Univers(projet: projet),
             const ReglagesIa(),
             // ignore: prefer_const_constructors
             _Sauvegarde(),
@@ -78,6 +79,12 @@ class EcranReglages extends StatelessWidget {
     );
   }
 }
+
+/// Case à cocher compacte des règles de typographie fine.
+Widget _caseTypo(String titre, bool valeur, ValueChanged<bool>? changer) => Row(mainAxisSize: MainAxisSize.min, children: [
+      Checkbox(value: valeur, onChanged: changer == null ? null : (v) => changer(v ?? false)),
+      Text(titre),
+    ]);
 
 Widget _section(BuildContext context, String titre, List<Widget> contenu, {String? aide}) {
   final theme = Theme.of(context);
@@ -92,13 +99,7 @@ Widget _section(BuildContext context, String titre, List<Widget> contenu, {Strin
   );
 }
 
-Widget _page(List<Widget> enfants) => Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(padding: const EdgeInsets.all(20), children: enfants),
-      ),
-    );
+Widget _page(List<Widget> enfants) => ListeCentree(largeurMax: 720, padding: const EdgeInsets.all(20), children: enfants);
 
 class _Nuancier extends StatelessWidget {
   const _Nuancier({required this.couleurs, required this.valeur, required this.onChoix});
@@ -307,19 +308,28 @@ class _EcritureState extends State<_Ecriture> {
           value: r.grammaire,
           onChanged: (v) => r.modifier((r) => r.grammaire = v),
         ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Vérifier aussi la typographie fine'),
-          subtitle: const Text('Apostrophe typographique (’ au lieu de \'), espaces insécables avant ; : ! ?'),
-          value: r.typographie,
-          onChanged: r.grammaire
-              ? (v) {
-                  r.modifier((r) => r.typographie = v);
-                  definirTypographie(active: v);
-                }
-              : null,
-        ),
       ]),
+      _section(context, 'Typographie fine',
+          aide: 'Pour chaque règle : la signaler par Grammalecte (soulignement bleu, si le correcteur de grammaire '
+              'est actif) et la corriger d\'elle-même pendant la frappe et la dictée (Ctrl+Z annule une correction).',
+          [
+            for (final MapEntry(key: regle, value: (titre, explication)) in reglesTypographie.entries)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(titre, style: Theme.of(context).textTheme.titleSmall),
+                  Text(explication, style: Theme.of(context).textTheme.bodySmall),
+                  Wrap(spacing: 16, children: [
+                    _caseTypo('Signaler (Grammalecte)', r.typoVerifier[regle]!, r.grammaire ? (v) {
+                      r.modifier((r) => r.typoVerifier[regle] = v);
+                      definirTypographie(active: r.typographieVerifiee);
+                    } : null),
+                    _caseTypo('Corriger pendant la frappe', r.typoCorriger[regle]!,
+                        (v) => r.modifier((r) => r.typoCorriger[regle] = v)),
+                  ]),
+                ]),
+              ),
+          ]),
       // ignore: prefer_const_constructors
       _SectionDictee(), // reconstruit à chaque changement de réglage
       _section(context, 'Aperçu', [
@@ -725,7 +735,9 @@ class _SectionDicteeState extends State<_SectionDictee> {
 
 /// Réglages → Univers : ce qu'affichent les cartes de la vue Univers.
 class _Univers extends StatelessWidget {
-  const _Univers();
+  // ignore: prefer_const_constructors_in_immutables
+  _Univers({this.projet});
+  final ProjetInfo? projet;
 
   @override
   Widget build(BuildContext context) {
@@ -745,8 +757,12 @@ class _Univers extends StatelessWidget {
             aide: 'Le premier champ « image » de la fiche (portrait, photo du lieu…).'),
         bascule('Afficher le rôle', r.carteRole, (r, v) => r.carteRole = v, aide: 'Le champ « Rôle » de la fiche, s\'il existe.'),
         bascule('Afficher le nombre de relations', r.carteRelations, (r, v) => r.carteRelations = v),
-        bascule('Afficher le nombre de scènes', r.carteScenes, (r, v) => r.carteScenes = v,
-            aide: 'Scènes liées à la fiche (bouton 👤+ sous le titre) ou contenant son image.'),
+        if (sansScenes(projet?.niveaux ?? r.niveaux))
+          bascule('Afficher le nombre de chapitres', r.carteScenes, (r, v) => r.carteScenes = v,
+              aide: 'Chapitres liés à la fiche (bouton 👤+ sous le titre) ou contenant son image.')
+        else
+          bascule('Afficher le nombre de scènes', r.carteScenes, (r, v) => r.carteScenes = v,
+              aide: 'Scènes liées à la fiche (bouton 👤+ sous le titre) ou contenant son image.'),
       ]),
       _section(context, 'Taille des cartes : ${r.tailleCartes.round()}', [
         Slider(

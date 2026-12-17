@@ -118,13 +118,20 @@ Les mots inconnus sont soulignés en **rouge** ondulé. **Clic droit** (ou appui
 
 Le correcteur [Grammalecte](https://grammalecte.net) est intégré et fonctionne sans Internet : accords, conjugaisons, participes passés, homophones (a/à, ces/ses…), ponctuation. Les fautes sont soulignées en **bleu** ondulé. **Clic droit** sur une faute : l'explication, les corrections proposées (touchez-en une pour remplacer) et **Ignorer**.
 
-Dans Réglages → Écriture, vous pouvez désactiver la grammaire, ou vérifier aussi la typographie fine (apostrophe typographique ’, espaces insécables avant ; : ! ?).
+Dans Réglages → Écriture, vous pouvez désactiver la grammaire.
+
+### Typographie fine
+
+En français, un roman s'écrit avec l'apostrophe courbe **’** (et non l'apostrophe droite ' de la machine à écrire), et avec une **espace insécable** avant ; : ! ? » et après « (elle empêche le signe de partir seul à la ligne). Réglages → Écriture → **Typographie fine** propose trois règles : **apostrophe typographique**, **espaces en trop** (double espace, espace en début de paragraphe) et **espaces insécables**. Pour chacune, deux cases, cochées par défaut :
+
+- **Signaler (Grammalecte)** : les écarts déjà présents dans le texte sont soulignés en bleu, avec la correction au clic droit (si la grammaire est activée).
+- **Corriger pendant la frappe** : la correction se fait d'elle-même pendant que vous tapez ou dictez (' devient ’, la deuxième espace est ignorée, l'espace devant ? devient insécable, ou est ajoutée si vous l'avez oubliée). **Ctrl+Z** annule une correction dont vous ne voulez pas. Les deux-points ne reçoivent d'espace que si vous en tapez une, pour respecter les heures (10:30) et les adresses.
 
 ## Fiches et Univers
 
 - Dans le panneau de gauche, la section **Univers** regroupe les fiches par type (Personnages, Lieux…). Chaque type est **fermé** par défaut : touchez-le pour l'ouvrir et voir ses fiches, retouchez-le pour le refermer. La flèche à côté d'« Univers » replie toute la section.
 - **+** à côté d'un type : nouvelle fiche.
-- **Vue Univers** : touchez **UNIVERS** (ou le bouton ▦) pour voir toutes les fiches en **cartes**, avec un filtre par type et une recherche. Touchez une carte pour ouvrir la fiche. Ce qu'affichent les cartes (nom, type, image, rôle, nombre de relations et de scènes) et leur taille se règlent dans Réglages → **Univers**.
+- **Vue Univers** : touchez **UNIVERS** (ou le bouton ▦) pour voir toutes les fiches en **cartes**, avec un filtre par type et une recherche. Touchez une carte pour ouvrir la fiche. Ce qu'affichent les cartes (nom, type, image, rôle, nombre de relations et de scènes, ou de chapitres si le roman n'a pas de scènes) et leur taille se règlent dans Réglages → **Univers**.
 - Les champs d'une fiche viennent de son **modèle**. Pour les changer : Réglages → **Modèles de fiches**. Pour chaque champ : son nom, une explication, et son type (texte court, texte long, nombre, date, case à cocher, liste de choix, image, lien vers une autre fiche). **Nouveau type de fiche** crée par exemple « Objets » ou « Époques ».
 - **Onglets** : dans le même écran, « Ajouter un onglet » (Identité, Apparence, Histoire…) range les champs de la fiche en onglets. Chaque champ choisit son onglet dans la liste « Onglet » ; le menu ⋮ d'un onglet le renomme ou le supprime (ses champs vont alors dans un autre onglet), et la flèche ‹ l'avance d'une place. Sans onglet, les champs se suivent comme avant.
 - **Application** : modèles communs à tous vos romans, copiés dans chaque nouveau roman. **Ce roman** : la version propre à ce roman, qui remplace celle de l'application pour lui seul.
@@ -311,7 +318,7 @@ Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de 
 Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 
 - **Apparence** : thème clair, sombre ou celui du système ; couleurs du fond et de la page ; taille de l'interface.
-- **Écriture** : structure du manuscrit (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; dictée.
+- **Écriture** : structure du manuscrit (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée.
 - **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.
 - **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, Nextcloud, et **Données de l'application** (voir « Désinstaller »).
 - **Modèles de fiches** : voir « Fiches et Univers ».
