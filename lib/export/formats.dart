@@ -103,7 +103,7 @@ String exporterMarkdown(Livre livre, {String dossierImages = 'images'}) {
           numero++;
           sb.write('$numero. ${_mdEnLigne(b)}\n');
         case NatureBloc.paragraphe:
-          sb.write('${_mdEnLigne(b)}\n\n');
+          sb.write(b.texte == '\u00a0' ? '&nbsp;\n\n' : '${_mdEnLigne(b)}\n\n');
       }
     }
   }

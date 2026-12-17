@@ -53,6 +53,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   AvancementModele dco_decode_avancement_modele(dynamic raw);
 
   @protected
+  AvancementSynchro dco_decode_avancement_synchro(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
@@ -207,6 +210,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AvancementModele sse_decode_avancement_modele(SseDeserializer deserializer);
+
+  @protected
+  AvancementSynchro sse_decode_avancement_synchro(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
@@ -382,6 +388,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_avancement_modele(
     AvancementModele self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_avancement_synchro(
+    AvancementSynchro self,
     SseSerializer serializer,
   );
 

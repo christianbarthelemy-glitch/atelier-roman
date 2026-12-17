@@ -101,15 +101,31 @@ impl WebDav {
     /// `adresse` : adresse du serveur Nextcloud (https://cloud.exemple.fr) ou adresse
     /// WebDAV complète (contenant « remote.php » ou se terminant par « / »).
     pub fn nouveau(adresse: &str, utilisateur: &str, mot_de_passe: &str, dossier: &str) -> Resultat<WebDav> {
-        let adresse = adresse.trim().trim_end_matches('/');
-        if !(adresse.starts_with("https://") || adresse.starts_with("http://")) {
-            return Err(Erreur::Autre("l'adresse du serveur doit commencer par https://".into()));
-        }
+        let adresse = Self::verifier_adresse(adresse)?;
         let racine = if adresse.contains("/remote.php/") || adresse.contains("/dav") {
             adresse.to_string()
         } else {
             format!("{adresse}/remote.php/dav/files/{}", encoder(utilisateur.trim()))
         };
+        Self::construire(racine, utilisateur, mot_de_passe, dossier)
+    }
+
+    /// Serveur WebDAV quelconque (pCloud, Koofr, kDrive, Synology, ownCloud…) :
+    /// `adresse` est l'adresse WebDAV complète donnée par le service, utilisée telle quelle.
+    pub fn direct(adresse: &str, utilisateur: &str, mot_de_passe: &str, dossier: &str) -> Resultat<WebDav> {
+        let racine = Self::verifier_adresse(adresse)?.to_string();
+        Self::construire(racine, utilisateur, mot_de_passe, dossier)
+    }
+
+    fn verifier_adresse(adresse: &str) -> Resultat<&str> {
+        let adresse = adresse.trim().trim_end_matches('/');
+        if !(adresse.starts_with("https://") || adresse.starts_with("http://")) {
+            return Err(Erreur::Autre("l'adresse du serveur doit commencer par https://".into()));
+        }
+        Ok(adresse)
+    }
+
+    fn construire(racine: String, utilisateur: &str, mot_de_passe: &str, dossier: &str) -> Resultat<WebDav> {
         let dossier = encoder_chemin(dossier.trim());
         let base = if dossier.is_empty() { racine.clone() } else { format!("{racine}/{dossier}") };
         let chemin_base = decoder(&chemin_url(&base)).trim_end_matches('/').to_string();
@@ -164,7 +180,7 @@ impl WebDav {
 
     /// Liste un dossier (profondeur 1). Renvoie (chemin relatif, est_dossier, etag).
     fn propfind(&self, chemin: &str) -> Resultat<Option<Vec<Entree>>> {
-        const CORPS: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/></d:prop></d:propfind>"#;
+        const CORPS: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>"#;
         let mut url = self.url(chemin);
         url.push('/');
         let (statut, donnees) = self.requete("PROPFIND", &url, Some("1"), Some(CORPS.as_bytes()))?;
@@ -182,6 +198,7 @@ impl WebDav {
         let mut sortie = vec![];
         let (mut href, mut etag, mut dossier) = (String::new(), String::new(), false);
         let mut modifie = String::new();
+        let mut taille = String::new();
         let mut balise = String::new();
         let mut tampon = vec![];
         loop {
@@ -192,6 +209,7 @@ impl WebDav {
                         href.clear();
                         etag.clear();
                         modifie.clear();
+                        taille.clear();
                         dossier = false;
                     }
                     if balise == "collection" {
@@ -209,6 +227,7 @@ impl WebDav {
                         "href" => href.push_str(&texte),
                         "getetag" => etag.push_str(texte.trim_matches('"')),
                         "getlastmodified" => modifie.push_str(&texte),
+                        "getcontentlength" => taille.push_str(texte.trim()),
                         _ => {}
                     }
                 }
@@ -220,7 +239,13 @@ impl WebDav {
                             .strip_prefix(&self.chemin_base)
                             .map(|r| r.trim_start_matches('/').to_string());
                         if let Some(rel) = rel {
-                            sortie.push((rel, dossier, etag.clone(), date_http(modifie.trim())));
+                            // Serveur sans étiquette (etag) : la date et la taille en tiennent lieu.
+                            let etiquette = if etag.is_empty() && !dossier && !modifie.trim().is_empty() {
+                                format!("{}/{}", modifie.trim(), taille)
+                            } else {
+                                etag.clone()
+                            };
+                            sortie.push((rel, dossier, etiquette, date_http(modifie.trim())));
                         }
                     }
                     balise.clear();
@@ -346,6 +371,12 @@ mod tests {
         assert_eq!(w.url("Le Port/manuscrit/001-é.md"), format!("{}/Le%20Port/manuscrit/001-%C3%A9.md", w.base));
         assert_eq!(decoder("Le%20Port%C3%A9"), "Le Porté");
         assert!(WebDav::nouveau("cloud.fr", "a", "b", "R").is_err());
+        // WebDAV quelconque : l'adresse est prise telle quelle.
+        let d = WebDav::direct("https://webdav.pcloud.com/", "moi@x.fr", "p", "Graphiarium").unwrap();
+        assert_eq!(d.base, "https://webdav.pcloud.com/Graphiarium");
+        assert_eq!(d.chemin_base, "/Graphiarium");
+        let xml = br#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>/Graphiarium/a.md</d:href><d:propstat><d:prop><d:resourcetype/><d:getlastmodified>Thu, 01 Jan 1970 00:00:10 GMT</d:getlastmodified><d:getcontentlength>42</d:getcontentlength></d:prop></d:propstat></d:response></d:multistatus>"#;
+        assert_eq!(d.analyser(xml).unwrap(), [("a.md".into(), false, "Thu, 01 Jan 1970 00:00:10 GMT/42".into(), Some(10))]);
     }
 
     #[test]

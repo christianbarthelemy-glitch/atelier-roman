@@ -71,6 +71,7 @@ class Livre {
 List<BlocLivre> blocsDeScene(String markdown) {
   final blocs = <BlocLivre>[];
   var courant = <Segment>[];
+  var finEmbed = false; // le « \n » qui suit une image ou un séparateur
   for (final op in markdownVersDelta(markdown)) {
     final insert = op['insert'];
     final attrs = (op['attributes'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
@@ -80,6 +81,7 @@ List<BlocLivre> blocsDeScene(String markdown) {
         final img = ImageFiche.depuisJson(insert[typeImageFiche] as String);
         blocs.add(BlocLivre(NatureBloc.image, image: img.src, legende: img.alt));
       }
+      finEmbed = true;
       continue;
     }
     final morceaux = '$insert'.split('\n');
@@ -96,8 +98,13 @@ List<BlocLivre> blocsDeScene(String markdown) {
       }
       if (i < morceaux.length - 1) {
         // Fin de paragraphe : les attributs du bloc sont portés par ce « \n ».
-        if (courant.any((s) => s.texte.trim().isNotEmpty)) {
-          final header = (attrs['header'] as int?) ?? 0;
+        final header = (attrs['header'] as int?) ?? 0;
+        if (finEmbed) {
+          finEmbed = false;
+        } else if (courant.isEmpty && header == 0 && attrs['list'] == null) {
+          // Ligne laissée vide exprès : un paragraphe d'une espace insécable.
+          blocs.add(BlocLivre(NatureBloc.paragraphe, segments: const [Segment('\u00a0')]));
+        } else if (courant.any((s) => s.texte.trim().isNotEmpty)) {
           final liste = attrs['list'] as String?;
           blocs.add(BlocLivre(
             header > 0
@@ -117,6 +124,14 @@ List<BlocLivre> blocsDeScene(String markdown) {
         courant = [];
       }
     }
+  }
+  // Une ligne vide au début ou à la fin d'une scène ne sert à rien.
+  bool vide(BlocLivre b) => b.nature == NatureBloc.paragraphe && b.texte == '\u00a0';
+  while (blocs.isNotEmpty && vide(blocs.first)) {
+    blocs.removeAt(0);
+  }
+  while (blocs.isNotEmpty && vide(blocs.last)) {
+    blocs.removeLast();
   }
   return blocs;
 }

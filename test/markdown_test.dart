@@ -1,4 +1,5 @@
 import 'package:atelier_roman/markdown.dart';
+import 'package:atelier_roman/export/livre.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -112,5 +113,26 @@ void main() {
 
   test('compte les mots sans les marques', () {
     expect(compterMots('- un\n1. deux trois\nquatre {align=center}\n~~cinq~~ <u>six</u> ==sept=='), 7);
+  });
+
+  test('lignes vides voulues gardées (exergue, chute)', () {
+    final ops = [
+      {'insert': 'Exergue'},
+      {'insert': '\n', 'attributes': {'blockquote': true}},
+      {'insert': '\n\nDébut du chapitre.\n\n\n'},
+      {'insert': {typeSeparateur: '⁂'}},
+      {'insert': '\nFin.\n\n'},
+    ];
+    final md = deltaVersMarkdown(ops);
+    expect(md, '> Exergue\n\n&nbsp;\n\n&nbsp;\n\nDébut du chapitre.\n\n&nbsp;\n\n&nbsp;\n\n---\n\nFin.\n');
+    final retour = markdownVersDelta(md);
+    expect(deltaVersMarkdown(retour), md);
+    // Le texte « &nbsp; » tapé tel quel reste du texte.
+    expect(deltaVersMarkdown([{'insert': '&nbsp;\n'}]), '\\&nbsp;\n');
+    expect(deltaVersMarkdown(markdownVersDelta('\\&nbsp;\n')), '\\&nbsp;\n');
+    // Livre : une ligne vide devient un paragraphe insécable, pas après une image ou un séparateur.
+    final blocs = blocsDeScene(md);
+    expect(blocs.map((b) => b.texte).toList(),
+        ['Exergue', '\u00a0', '\u00a0', 'Début du chapitre.', '\u00a0', '\u00a0', '', 'Fin.']);
   });
 }

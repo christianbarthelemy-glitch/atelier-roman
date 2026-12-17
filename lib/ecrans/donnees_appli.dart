@@ -32,7 +32,7 @@ const _categories = [
   ),
   _Categorie(
     'Réglages, comptes et dictionnaire',
-    'Vos réglages, le compte Nextcloud, les clés des IA en ligne et votre dictionnaire personnel.',
+    'Vos réglages, le compte du cloud (Nextcloud ou WebDAV), les clés des IA en ligne et votre dictionnaire personnel.',
     [],
     autres: true,
   ),

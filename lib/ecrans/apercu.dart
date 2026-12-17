@@ -43,11 +43,13 @@ class _Page {
 List<_Bloc> _blocsDeScene(String markdown) {
   final blocs = <_Bloc>[];
   var courant = <(String, Map<String, dynamic>)>[];
+  var finEmbed = false; // le « \n » qui suit une image ou un séparateur
   for (final op in markdownVersDelta(markdown)) {
     final insert = op['insert'];
     final attrs = (op['attributes'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     if (insert is Map) {
       if (insert.containsKey(typeSeparateur)) blocs.add(_Bloc([('⁂', const {})], separateur: true));
+      finEmbed = true;
       continue; // les images ne sont pas reprises dans l'aperçu
     }
     final morceaux = '$insert'.split('\n');
@@ -55,7 +57,11 @@ List<_Bloc> _blocsDeScene(String markdown) {
       if (morceaux[i].isNotEmpty) courant.add((morceaux[i], attrs));
       if (i < morceaux.length - 1) {
         // Fin de paragraphe : les attributs du bloc sont portés par ce « \n ».
-        if (courant.any((s) => s.$1.trim().isNotEmpty)) {
+        if (finEmbed) {
+          finEmbed = false;
+        } else if (courant.isEmpty && attrs['header'] == null && attrs['list'] == null) {
+          blocs.add(_Bloc([('\u00a0', const {})])); // ligne laissée vide exprès
+        } else if (courant.any((s) => s.$1.trim().isNotEmpty)) {
           blocs.add(_Bloc(
             courant,
             align: attrs['align'] as String?,
@@ -66,6 +72,13 @@ List<_Bloc> _blocsDeScene(String markdown) {
         courant = [];
       }
     }
+  }
+  bool vide(_Bloc b) => b.texte == '\u00a0';
+  while (blocs.isNotEmpty && vide(blocs.first)) {
+    blocs.removeAt(0);
+  }
+  while (blocs.isNotEmpty && vide(blocs.last)) {
+    blocs.removeLast();
   }
   return blocs;
 }
