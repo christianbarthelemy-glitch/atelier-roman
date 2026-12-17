@@ -48,6 +48,7 @@ List<_Bloc> _blocsDeScene(String markdown) {
     final insert = op['insert'];
     final attrs = (op['attributes'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     if (insert is Map) {
+      if (insert.containsKey(typeNote)) continue; // les notes ne sont pas reprises dans l'aperçu
       if (insert.containsKey(typeSeparateur)) blocs.add(_Bloc([('⁂', const {})], separateur: true));
       finEmbed = true;
       continue; // les images ne sont pas reprises dans l'aperçu

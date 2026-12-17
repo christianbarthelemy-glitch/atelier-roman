@@ -737,6 +737,67 @@ class _EditeurSceneState extends State<EditeurScene> {
     _focus.requestFocus();
   }
 
+  /// Fenêtre de saisie d'une note ; renvoie null si annulée, '' pour la supprimer.
+  Future<String?> _demanderNote({String texte = '', bool existante = false}) {
+    final champ = TextEditingController(text: texte);
+    return showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(existante ? 'Note' : 'Nouvelle note'),
+        content: SizedBox(
+          width: 480,
+          child: TextField(
+            controller: champ,
+            autofocus: true,
+            minLines: 3,
+            maxLines: 10,
+            decoration: const InputDecoration(
+              hintText: 'Texte de la note',
+              helperText: 'Bas de page, fin de chapitre ou fin du livre : à choisir au moment de l\'export.',
+              helperMaxLines: 2,
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          if (existante)
+            TextButton.icon(
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Supprimer la note'),
+              onPressed: () => Navigator.of(context).pop(''),
+            ),
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Annuler')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(champ.text.trim()), child: const Text('OK')),
+        ],
+      ),
+    ).whenComplete(champ.dispose);
+  }
+
+  /// Ajoute une note à l'endroit du curseur (après le mot ou la phrase qu'elle commente).
+  Future<void> _ajouterNote() async {
+    final c = _controleur;
+    if (c == null) return;
+    final sel = c.selection;
+    final position = sel.isValid ? sel.end : c.document.length - 1;
+    final texte = await _demanderNote();
+    if (texte == null || texte.isEmpty || !mounted) return;
+    c.replaceText(position, 0, Embeddable(typeNote, texte), TextSelection.collapsed(offset: position + 1));
+    _focus.requestFocus();
+  }
+
+  Future<void> _modifierNote(int position, String ancien) async {
+    final c = _controleur;
+    if (c == null) return;
+    final texte = await _demanderNote(texte: ancien, existante: true);
+    if (texte == null || texte == ancien || !mounted) return;
+    if (texte.isEmpty) {
+      c.replaceText(position, 1, '', TextSelection.collapsed(offset: position));
+    } else {
+      c.replaceText(position, 1, Embeddable(typeNote, texte), TextSelection.collapsed(offset: position + 1));
+    }
+    _focus.requestFocus();
+  }
+
   void _insererEmbed(BlockEmbed embed) {
     final c = _controleur;
     if (c == null) return;
@@ -814,6 +875,60 @@ class _EditeurSceneState extends State<EditeurScene> {
     _focus.requestFocus();
   }
 
+  /// Pinceau (reproduire la mise en forme) : styles copiés, null quand il est inactif.
+  /// Un clic : appliqué à la prochaine sélection. Double clic : reste actif (Échap pour finir).
+  Map<String, Attribute>? _pinceau;
+  bool _pinceauGarde = false;
+  DateTime? _dernierClicPinceau;
+
+  void _clicPinceau() {
+    final c = _controleur;
+    if (c == null) return;
+    final maintenant = DateTime.now();
+    final doubleClic =
+        _dernierClicPinceau != null && maintenant.difference(_dernierClicPinceau!) < const Duration(milliseconds: 450);
+    _dernierClicPinceau = maintenant;
+    setState(() {
+      if (doubleClic && _pinceau != null) {
+        _pinceauGarde = true;
+      } else if (_pinceau != null) {
+        _arreterPinceau();
+      } else {
+        // Les couleurs servent aux soulignements du correcteur : elles ne sont pas copiées.
+        _pinceau = Map.of(c.getSelectionStyle().attributes)..remove('color');
+        _pinceauGarde = false;
+      }
+    });
+    _focus.requestFocus();
+  }
+
+  void _arreterPinceau() {
+    _pinceau = null;
+    _pinceauGarde = false;
+  }
+
+  /// Applique la mise en forme copiée au texte sélectionné.
+  void _appliquerPinceau() {
+    final p = _pinceau;
+    final c = _controleur;
+    if (p == null || c == null || c.selection.isCollapsed || !mounted) return;
+    final vides = <Attribute>[
+      Attribute.clone(Attribute.bold, null),
+      Attribute.clone(Attribute.italic, null),
+      Attribute.clone(Attribute.underline, null),
+      Attribute.clone(Attribute.strikeThrough, null),
+      const BackgroundAttribute(null),
+      Attribute.clone(Attribute.header, null),
+      Attribute.clone(Attribute.blockQuote, null),
+      Attribute.clone(Attribute.ul, null),
+      Attribute.clone(Attribute.leftAlignment, null),
+    ];
+    for (final vide in vides) {
+      c.formatSelection(p[vide.key] ?? vide);
+    }
+    if (!_pinceauGarde) setState(_arreterPinceau);
+  }
+
   void _effacerFormat() {
     final c = _controleur;
     if (c == null) return;
@@ -856,6 +971,7 @@ class _EditeurSceneState extends State<EditeurScene> {
         ctrl(LogicalKeyboardKey.backslash): _effacerFormat,
       },
       if (widget.onConcentration != null) const SingleActivator(LogicalKeyboardKey.f11): widget.onConcentration!,
+      if (_pinceau != null) const SingleActivator(LogicalKeyboardKey.escape): () => setState(_arreterPinceau),
     };
   }
 
@@ -936,10 +1052,26 @@ class _EditeurSceneState extends State<EditeurScene> {
               onPressed: () => _insererEmbed(const BlockEmbed(typeSeparateur, '⁂')),
             ),
             IconButton(
+              icon: const Icon(Icons.sticky_note_2_outlined),
+              tooltip: 'Ajouter une note (bas de page ou fin de chapitre)',
+              onPressed: _ajouterNote,
+            ),
+            IconButton(
               icon: const Icon(Icons.border_color_outlined),
               tooltip: 'Surligner',
               isSelected: _surligne(),
               onPressed: _basculerSurligneur,
+            ),
+            IconButton(
+              icon: const Icon(Icons.format_paint_outlined),
+              tooltip: _pinceau == null
+                  ? 'Reproduire la mise en forme : cliquez dans le texte modèle, puis ici, puis sélectionnez '
+                      'le texte à mettre en forme (double clic : pour plusieurs passages, Échap pour finir)'
+                  : _pinceauGarde
+                      ? 'Pinceau actif pour plusieurs passages (cliquez ou Échap pour finir)'
+                      : 'Pinceau actif : sélectionnez le texte à mettre en forme',
+              isSelected: _pinceau != null,
+              onPressed: _clicPinceau,
             ),
             IconButton(
               icon: const Icon(Icons.format_clear),
@@ -1388,6 +1520,7 @@ class _EditeurSceneState extends State<EditeurScene> {
             child: BandeauChronologie(
               projet: widget.projet,
               meta: _meta,
+              texte: () => c.document.toPlainText(),
               couleur: encre,
               onModifie: () {
                 setState(() {});
@@ -1397,7 +1530,12 @@ class _EditeurSceneState extends State<EditeurScene> {
           ),
         ),
         Expanded(
-          child: QuillEditor.basic(
+          // Pinceau : appliqué quand la sélection à la souris (ou au doigt) est terminée.
+          child: Listener(
+            onPointerUp: (_) {
+              if (_pinceau != null) Future.delayed(const Duration(milliseconds: 80), _appliquerPinceau);
+            },
+            child: QuillEditor.basic(
             controller: c,
             focusNode: _focus,
             scrollController: _defilement,
@@ -1453,8 +1591,10 @@ class _EditeurSceneState extends State<EditeurScene> {
                   ouvrirFiche: widget.onOuvrirFiche,
                 ),
                 _ConstructeurSeparateur(),
+                _ConstructeurNote(onModifier: _modifierNote),
               ],
             ),
+          ),
           ),
         ),
       ]),
@@ -1807,6 +1947,54 @@ class _ConstructeurImageFiche extends EmbedBuilder {
           ),
         ]),
       ]),
+    );
+  }
+}
+
+/// Appel de note dans le texte : son numéro en exposant ; un clic pour lire ou modifier la note.
+class _ConstructeurNote extends EmbedBuilder {
+  _ConstructeurNote({required this.onModifier});
+  final void Function(int position, String texte) onModifier;
+
+  @override
+  String get key => typeNote;
+
+  @override
+  bool get expanded => false;
+
+  @override
+  Widget build(BuildContext context, EmbedContext embedContext) {
+    final position = embedContext.node.documentOffset;
+    // Numéro : rang de la note dans la scène.
+    var numero = 1;
+    var i = 0;
+    for (final op in embedContext.controller.document.toDelta().toList()) {
+      if (i >= position) break;
+      if (op.data is Map && (op.data as Map).containsKey(typeNote)) numero++;
+      i += op.length ?? 0;
+    }
+    final texte = '${(embedContext.node.value.data)}';
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: texte,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () => onModifier(position, texte),
+          child: Transform.translate(
+            offset: Offset(0, -(embedContext.textStyle.fontSize ?? 16) * 0.35),
+            child: Text(
+              '$numero',
+              style: embedContext.textStyle.copyWith(
+                fontSize: (embedContext.textStyle.fontSize ?? 16) * 0.65,
+                color: theme.colorScheme.primary,
+                fontWeight: FontWeight.w600,
+                decoration: TextDecoration.none,
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

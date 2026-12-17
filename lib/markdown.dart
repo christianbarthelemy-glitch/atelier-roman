@@ -8,10 +8,18 @@
 //   alignement en fin de paragraphe : {align=center}, {align=right}, {align=justify}
 //   image liée à une fiche : ![légende](medias/x.png){fiche=fiches/personnages/alice.md}
 //   ligne vide voulue (paragraphe vide) : &nbsp; seul sur sa ligne
+//   note (bas de page ou fin de chapitre, choisi à l'export) : ^[texte de la note]
 import 'dart:convert';
 
 /// Type d'embed de l'éditeur pour une image liée à une fiche.
 const String typeImageFiche = 'imageFiche';
+
+/// Type d'embed (dans la ligne) de l'éditeur pour une note : la donnée est le texte de la note.
+const String typeNote = 'note';
+
+/// Note au format Markdown (syntaxe des notes « en ligne » de Pandoc).
+String noteVersMarkdown(String texte) =>
+    '^[${texte.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim().replaceAllMapped(RegExp(r'([\\\[\]])'), (m) => '\\${m[1]}')}]';
 
 /// Type d'embed de l'éditeur pour un séparateur de scène (⁂).
 const String typeSeparateur = 'separateur';
@@ -180,7 +188,36 @@ void _ajouterEnLigne(List<Map<String, dynamic>> ops, String texte) {
   var i = 0;
   while (i < texte.length) {
     final c = texte[i];
-    if (c == '\\' && i + 1 < texte.length && r'\*_#>[]-~=<.+&'.contains(texte[i + 1])) {
+    if (texte.startsWith('^[', i)) {
+      // Note : jusqu'au crochet fermant (les crochets du texte de la note sont protégés par \).
+      final note = StringBuffer();
+      var j = i + 2;
+      var fermee = false;
+      var profondeur = 0; // crochets non protégés, appariés
+      while (j < texte.length) {
+        if (texte[j] == '\\' && j + 1 < texte.length) {
+          note.write(texte[j + 1]);
+          j += 2;
+          continue;
+        }
+        if (texte[j] == '[') profondeur++;
+        if (texte[j] == ']' && profondeur-- == 0) {
+          fermee = true;
+          break;
+        }
+        note.write(texte[j]);
+        j++;
+      }
+      if (fermee) {
+        emettre();
+        ops.add({
+          'insert': {typeNote: note.toString()},
+        });
+        i = j + 1;
+        continue;
+      }
+    }
+    if (c == '\\' && i + 1 < texte.length && r'\*_#>[]-~=<.+&^'.contains(texte[i + 1])) {
       tampon.write(texte[i + 1]);
       i += 2;
       continue;
@@ -267,6 +304,11 @@ String deltaVersMarkdown(List<dynamic> ops) {
     if (insert is Map) {
       final type = insert.keys.first as String;
       final donnees = insert.values.first;
+      if (type == typeNote) {
+        // Note : dans la ligne, avec la mise en forme du texte qui l'entoure.
+        ligne.write(noteVersMarkdown('$donnees'));
+        continue;
+      }
       if (type == typeImageFiche) {
         embedEnCours = ImageFiche.depuisJson(donnees as String).versMarkdown();
       } else if (type == typeSeparateur) {
@@ -351,7 +393,8 @@ String _enLigneVersMarkdown(String texte, Map attributs) {
       .replaceAllMapped(RegExp(r'([\\*_])'), (m) => '\\${m[1]}')
       .replaceAll('~~', r'\~\~')
       .replaceAll('==', r'\=\=')
-      .replaceAllMapped(RegExp(r'<(/?u>)'), (m) => '\\<${m[1]}');
+      .replaceAllMapped(RegExp(r'<(/?u>)'), (m) => '\\<${m[1]}')
+      .replaceAll('^[', r'\^[');
   final gras = attributs['bold'] == true;
   final italique = attributs['italic'] == true;
   final souligne = attributs['underline'] == true;

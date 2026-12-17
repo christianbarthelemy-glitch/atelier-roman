@@ -323,10 +323,53 @@ pub fn compter_mots(corps: &str) -> usize {
         .lines()
         // Une image liée à une fiche n'est pas du texte du roman.
         .filter(|l| !(l.trim_start().starts_with("![") && l.contains("){fiche=")))
-        .map(texte_de_ligne)
-        .flat_map(str::split_whitespace)
-        .filter(|m| m.chars().any(|c| c.is_alphanumeric()))
-        .count()
+        .map(|l| {
+            sans_notes(texte_de_ligne(l))
+                .split_whitespace()
+                .filter(|m| m.chars().any(|c| c.is_alphanumeric()))
+                .count()
+        })
+        .sum()
+}
+
+/// Retire les notes `^[…]` (crochets imbriqués et caractères échappés compris) :
+/// elles ne comptent pas dans le texte du roman.
+fn sans_notes(ligne: &str) -> std::borrow::Cow<'_, str> {
+    if !ligne.contains("^[") {
+        return ligne.into();
+    }
+    let mut sortie = String::with_capacity(ligne.len());
+    let mut c = ligne.chars().peekable();
+    while let Some(x) = c.next() {
+        if x == '\\' {
+            sortie.push(x);
+            if let Some(y) = c.next() {
+                sortie.push(y);
+            }
+        } else if x == '^' && c.peek() == Some(&'[') {
+            c.next();
+            let mut profondeur = 1;
+            while let Some(y) = c.next() {
+                match y {
+                    '\\' => {
+                        c.next();
+                    }
+                    '[' => profondeur += 1,
+                    ']' => {
+                        profondeur -= 1;
+                        if profondeur == 0 {
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            sortie.push(' ');
+        } else {
+            sortie.push(x);
+        }
+    }
+    sortie.into()
 }
 
 /// Retire d'une ligne les marques qui ne sont pas du texte :
@@ -758,6 +801,7 @@ mod tests {
         assert_eq!(compter_mots(""), 0);
         assert_eq!(compter_mots("- un\n1. deux trois\nquatre {align=center}\n~~cinq~~ <u>six</u> ==sept=="), 7);
         assert_eq!(compter_mots("Un deux.\n\n![Alice sur le quai](medias/a.png){fiche=fiches/personnages/a.md}\n"), 2);
+        assert_eq!(compter_mots("Le phare.^[Note [imbriquée] \\] longue] Fin \\^[pas une note]"), 6);
     }
 
     #[test]

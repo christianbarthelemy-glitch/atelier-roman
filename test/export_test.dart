@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -75,5 +76,56 @@ void main() {
     ByteData.sublistView(png).setUint32(16, 640);
     ByteData.sublistView(png).setUint32(20, 480);
     expect(tailleImage(png), (640, 480));
+  });
+
+  group('notes, sommaire et belle page', () {
+    Livre livreNotes() => Livre(titre: 'Notes', auteur: 'C. B.', racine: '', chapitres: [
+          chapitreDepuisScenes(1, 'Un', ['Premier appel^[Note un.] et second^[Note deux.].\n\n${'Du texte. ' * 400}^[Note trois, loin.]'],
+              parties: ['Tome I']),
+          chapitreDepuisScenes(2, 'Deux', ['Encore^[Note quatre.] une phrase.']),
+        ]);
+    ByteData lire(String n) => ByteData.sublistView(File('assets/polices/PT_Serif-Web-$n.ttf').readAsBytesSync());
+    final polices = PolicesPdf(normal: lire('Regular'), italique: lire('Italic'), gras: lire('Bold'), grasItalique: lire('BoldItalic'));
+
+    test('Markdown : notes et sommaire', () {
+      final md = exporterMarkdown(livreNotes(), mp: const MiseEnPage(sommaire: 'debut', notes: 'chapitre'));
+      expect(md, contains('Premier appel[^1-1] et second[^1-2]'));
+      expect(md, contains('[^2-1]: Note quatre.'));
+      expect(md, contains('## Table des matières\n\n- **Tome I**\n- Chapitre 1. Un\n- Chapitre 2. Deux'));
+      final continu = exporterMarkdown(livreNotes(), mp: const MiseEnPage(notes: 'livre'));
+      expect(continu, contains('Encore[^4]'));
+      expect(continu, contains('## Notes\n\n[^1]: Note un.'));
+    });
+
+    test('PDF : pages du sommaire, belle page', () async {
+      final mp = const MiseEnPage(sommaire: 'debut', bellePage: true, notes: 'bas');
+      final pages = await pagesDuSommaire(livreNotes(), mp, polices);
+      // Titre (1), sommaire (3, après une page blanche), Tome I (5), chapitre 1 (7)…
+      expect(pages.length, 3);
+      expect(pages.every((p) => p.isOdd), isTrue, reason: '$pages');
+      final octets = await exporterPdf(livreNotes(), mp, polices);
+      File('${_sortie.path}/notes.pdf').writeAsBytesSync(octets);
+      for (final notes in ['chapitre', 'livre']) {
+        final o = await exporterPdf(livreNotes(), MiseEnPage(sommaire: 'fin', notes: notes), polices);
+        File('${_sortie.path}/notes-$notes.pdf').writeAsBytesSync(o);
+      }
+    });
+
+    test('DOCX, ODT, ePub', () {
+      for (final notes in ['bas', 'chapitre', 'livre']) {
+        final mp = MiseEnPage(sommaire: 'debut', bellePage: true, notes: notes);
+        File('${_sortie.path}/notes-$notes.docx').writeAsBytesSync(exporterDocx(livreNotes(), mp, pagesSommaire: [5, 7, 13]));
+        File('${_sortie.path}/notes-$notes.odt').writeAsBytesSync(exporterOdt(livreNotes(), mp, pagesSommaire: [5, 7, 13]));
+        final epub = ZipDecoder().decodeBytes(exporterEpub(livreNotes(), mp));
+        final c1 = utf8.decode(epub.findFile('OEBPS/chapitre1.xhtml')!.content as List<int>);
+        expect(c1, contains('epub:type="noteref"'));
+        if (notes == 'livre') expect(epub.findFile('OEBPS/notes.xhtml'), isNotNull);
+      }
+      final docx = ZipDecoder().decodeBytes(exporterDocx(livreNotes(), const MiseEnPage(notes: 'bas', sommaire: 'fin')));
+      final notesXml = utf8.decode(docx.findFile('word/footnotes.xml')!.content as List<int>);
+      expect(notesXml, contains('Note trois, loin.'));
+      // ignore: avoid_print
+      print('Exports dans ${_sortie.path}');
+    });
   });
 }
