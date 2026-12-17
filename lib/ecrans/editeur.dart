@@ -27,6 +27,7 @@ import 'idees.dart' show noterIdeeRapide;
 import 'dialogue_ia.dart';
 import 'dialogue_synonymes.dart';
 import '../src/rust/api/projet.dart';
+import 'recherche_manuscrit.dart';
 
 const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']);
 
@@ -48,6 +49,7 @@ class EditeurScene extends StatefulWidget {
     this.onTypographie,
     this.concentration = false,
     this.onConcentration,
+    this.onRechercheManuscrit,
     this.sansTitreScene = false,
     this.compacte = false,
   });
@@ -74,6 +76,9 @@ class EditeurScene extends StatefulWidget {
 
   /// Entre dans le mode concentration ou en sort.
   final VoidCallback? onConcentration;
+
+  /// Ouvre la recherche dans tout le manuscrit avec le texte et les options en cours.
+  final void Function(RequeteRecherche requete)? onRechercheManuscrit;
 
 
   @override
@@ -327,6 +332,18 @@ class _EditeurSceneState extends State<EditeurScene> {
     _chercher();
   }
 
+  void _rechercheManuscrit() {
+    final f = widget.onRechercheManuscrit;
+    if (f == null) return;
+    var t = _texteRecherche.text;
+    final c = _controleur;
+    if (c != null && !c.selection.isCollapsed) {
+      final choisi = c.document.toPlainText().substring(c.selection.start, c.selection.end);
+      if (!choisi.contains('\n')) t = choisi;
+    }
+    f(RequeteRecherche(texte: t, remplacement: _texteRemplacement.text, casse: _casse, motEntier: _motEntier));
+  }
+
   void _fermerRecherche() {
     setState(() {
       _rechercheOuverte = false;
@@ -509,6 +526,12 @@ class _EditeurSceneState extends State<EditeurScene> {
               const SizedBox(width: 4),
               option('Mot entier', 'Mots entiers seulement', _motEntier, (v) => _motEntier = v),
             ],
+            if (widget.onRechercheManuscrit != null)
+              IconButton(
+                tooltip: 'Dans tout le manuscrit (Ctrl+Maj+F)',
+                icon: const Icon(Icons.manage_search),
+                onPressed: _rechercheManuscrit,
+              ),
             IconButton(tooltip: 'Fermer (Échap)', icon: const Icon(Icons.close), onPressed: _fermerRecherche),
           ]),
           if (etroit)
@@ -947,6 +970,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     return {
       ctrl(LogicalKeyboardKey.keyS): () => _enregistrer(force: true),
       ctrl(LogicalKeyboardKey.keyF): () => _ouvrirRecherche(),
+      ctrl(LogicalKeyboardKey.keyF, maj: true): _rechercheManuscrit,
       ctrl(LogicalKeyboardKey.keyH): () => _ouvrirRecherche(remplacer: true),
       if (c != null) ...{
         ctrl(LogicalKeyboardKey.keyY): () => c.hasRedo ? c.redo() : null,

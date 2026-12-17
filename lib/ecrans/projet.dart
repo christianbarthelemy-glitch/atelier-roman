@@ -25,6 +25,9 @@ import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
 import '../synchro.dart';
+import '../analyses.dart' show PassageDemande;
+import '../modifications.dart';
+import 'recherche_manuscrit.dart';
 import 'saisie.dart';
 import 'univers.dart';
 import 'icone_ia.dart';
@@ -575,10 +578,33 @@ class _EcranProjetState extends State<EcranProjet> {
     );
   }
 
-  Future<void> _reglages([OngletReglages onglet = OngletReglages.apparence]) async {
+  Future<void> _reglages([OngletReglages onglet = OngletReglages.roman]) async {
     if (_tiroirOuvert) Navigator.of(context).pop();
-    await EcranReglages.ouvrir(context, projet: _projet, onglet: onglet);
+    await EcranReglages.ouvrir(context, projet: _projet, onglet: onglet, onStructure: _changerStructure);
     await _recharger(); // les modèles de fiches ont pu changer
+  }
+
+  /// Recherche (et remplacement) dans toutes les scènes du roman.
+  Future<void> _rechercheManuscrit([RequeteRecherche? requete]) async {
+    if (_tiroirOuvert) Navigator.of(context).pop();
+    await Modifications.instance.toutEnregistrer();
+    await enregistrementsTermines();
+    if (!mounted) return;
+    final r = await rechercherDansManuscrit(context,
+        projet: _projet, requete: requete ?? RequeteRecherche(), sansScenes: sansScenes(_niveaux));
+    if (!mounted || (!r.modifie && r.scene == null)) return;
+    final avant = _selection;
+    // L'éditeur est refermé puis rouvert : il relit la scène modifiée et cherche le passage.
+    setState(() => _selection = null);
+    await WidgetsBinding.instance.endOfFrame;
+    if (r.modifie) await _recharger();
+    if (!mounted) return;
+    if (r.scene != null) {
+      PassageDemande.instance.demander(r.scene!, r.texte ?? '');
+      setState(() => _selection = Selection(Genre.scene, r.scene!));
+    } else {
+      setState(() => _selection = avant);
+    }
   }
 
   Future<void> _exporter() async {
@@ -774,6 +800,7 @@ class _EcranProjetState extends State<EcranProjet> {
         onTypographie: () => _reglages(OngletReglages.ecriture),
         concentration: _concentration,
         onConcentration: () => setState(() => _concentration = !_concentration),
+        onRechercheManuscrit: _rechercheManuscrit,
         chemin: s.chemin,
         onModifie: _recharger,
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),

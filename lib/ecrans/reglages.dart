@@ -11,6 +11,7 @@ import 'donnees_appli.dart';
 import 'structures.dart';
 import '../orthographe.dart';
 import '../reglages.dart';
+import '../stockage.dart' show ouvrirRoman;
 import '../src/rust/api/grammaire.dart' show definirTypographie;
 import '../src/rust/api/projet.dart';
 import '../synchro.dart';
@@ -23,37 +24,47 @@ import 'icone_ia.dart';
 const _fonds = <int?>[null, 0xFFF3EDE4, 0xFFE9E3D8, 0xFFDDE6DA, 0xFFDCE3EC, 0xFFEDE0E6, 0xFF2B2724, 0xFF1E2228];
 const _pages = <int?>[null, 0xFFFFFFFF, 0xFFFFFDF7, 0xFFFAF3E3, 0xFFF1F4F0, 0xFFF4F1EA, 0xFF2A2A2A, 0xFF1F1B16];
 
-enum OngletReglages { apparence, ecriture, univers, assistant, sauvegarde, modeles, relations }
+enum OngletReglages { roman, apparence, ecriture, univers, assistant, sauvegarde, modeles, relations }
 
 class EcranReglages extends StatelessWidget {
-  const EcranReglages({super.key, this.projet, this.onglet = OngletReglages.apparence});
+  const EcranReglages({super.key, this.projet, this.onglet = OngletReglages.apparence, this.onStructure});
 
   /// Roman ouvert (pour ses modèles de fiches propres), ou null depuis l'accueil.
   final ProjetInfo? projet;
   final OngletReglages onglet;
 
-  static Future<void> ouvrir(BuildContext context, {ProjetInfo? projet, OngletReglages onglet = OngletReglages.apparence}) =>
-      Navigator.of(context).push(MaterialPageRoute(builder: (_) => EcranReglages(projet: projet, onglet: onglet)));
+  /// Change la structure du roman ouvert (`null` : suivre les réglages de l'application).
+  final Future<void> Function(Niveaux? propres)? onStructure;
+
+  static Future<void> ouvrir(BuildContext context,
+          {ProjetInfo? projet, OngletReglages onglet = OngletReglages.apparence, Future<void> Function(Niveaux?)? onStructure}) =>
+      Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => EcranReglages(projet: projet, onglet: onglet, onStructure: onStructure)));
 
   @override
   Widget build(BuildContext context) {
+    final p = projet;
+    // Depuis un roman, un premier onglet montre ce qui est propre à ce roman ;
+    // les autres onglets sont communs à toute l'application.
+    final decalage = p == null ? 1 : 0;
     return DefaultTabController(
-      length: OngletReglages.values.length,
-      initialIndex: onglet.index,
+      length: OngletReglages.values.length - decalage,
+      initialIndex: (onglet.index - decalage).clamp(0, OngletReglages.values.length - 1 - decalage),
       child: Scaffold(
         appBar: AppBar(
           title: const Text('Réglages'),
-          bottom: const TabBar(
+          bottom: TabBar(
             isScrollable: true,
             tabAlignment: TabAlignment.start,
             tabs: [
-              Tab(icon: Icon(Icons.palette_outlined), text: 'Apparence'),
-              Tab(icon: Icon(Icons.text_fields), text: 'Écriture'),
-              Tab(icon: Icon(Icons.public), text: 'Univers'),
-              Tab(icon: IconeIa(), text: 'Assistant IA'),
-              Tab(icon: Icon(Icons.save_outlined), text: 'Sauvegarde'),
-              Tab(icon: Icon(Icons.badge_outlined), text: 'Modèles de fiches'),
-              Tab(icon: Icon(Icons.hub_outlined), text: 'Types de relations'),
+              if (p != null) const Tab(icon: Icon(Icons.menu_book_outlined), text: 'Ce roman'),
+              const Tab(icon: Icon(Icons.palette_outlined), text: 'Apparence'),
+              const Tab(icon: Icon(Icons.text_fields), text: 'Écriture'),
+              const Tab(icon: Icon(Icons.public), text: 'Univers'),
+              const Tab(icon: IconeIa(), text: 'Assistant IA'),
+              const Tab(icon: Icon(Icons.save_outlined), text: 'Sauvegarde'),
+              const Tab(icon: Icon(Icons.badge_outlined), text: 'Modèles de fiches'),
+              const Tab(icon: Icon(Icons.hub_outlined), text: 'Types de relations'),
             ],
           ),
         ),
@@ -63,6 +74,7 @@ class EcranReglages extends StatelessWidget {
           // et les interrupteurs ne suivraient pas les réglages modifiés.
           // ignore: prefer_const_constructors
           builder: (context, _) => TabBarView(children: [
+            if (p != null) _CeRoman(projet: p, onStructure: onStructure),
             // ignore: prefer_const_constructors
             _Apparence(),
             // ignore: prefer_const_constructors
@@ -272,10 +284,11 @@ class _EcritureState extends State<_Ecriture> {
         _Curseur('Aperçu', r.interligneApercu, 1, 2, 20,
             (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
       ]),
-      _section(context, 'Structure du manuscrit',
+      _section(context, 'Structure des nouveaux romans',
           aide: "Les niveaux du manuscrit : Chapitre > Scène, Chapitre seul, ou avec des regroupements au-dessus (Livre, Tome > Partie…). "
-              "Celle par défaut est copiée dans chaque nouveau roman. Pour un roman en particulier : "
-              "menu ⋮ à droite de « Manuscrit », dans le panneau de gauche du roman.", [
+              "Celle par défaut est copiée dans chaque nouveau roman. La structure d'un roman déjà commencé se voit "
+              "et se change dans l'onglet « Ce roman » des réglages ouverts depuis ce roman "
+              "(ou menu ⋮ à droite de « Manuscrit », dans le panneau de gauche).", [
         const SectionStructures(),
       ]),
       _section(context, 'Mise en pages du livre', aide: "Utilisée par l'aperçu (et plus tard par l'export).", [
@@ -864,4 +877,90 @@ class _Choix<T> extends StatelessWidget {
           if (v != null) onChanged(v);
         },
       );
+}
+
+
+/// Onglet « Ce roman » : les réglages propres au roman ouvert. Les autres onglets
+/// sont communs à tous les romans.
+class _CeRoman extends StatefulWidget {
+  const _CeRoman({required this.projet, this.onStructure});
+  final ProjetInfo projet;
+  final Future<void> Function(Niveaux? propres)? onStructure;
+
+  @override
+  State<_CeRoman> createState() => _CeRomanState();
+}
+
+class _CeRomanState extends State<_CeRoman> {
+  late Niveaux? _propres = widget.projet.niveaux;
+  bool _enCours = false;
+
+  Future<void> _changer(Niveaux? propres) async {
+    final changer = widget.onStructure;
+    if (changer == null) return;
+    setState(() => _enCours = true);
+    try {
+      await changer(propres);
+      final p = await ouvrirRoman(widget.projet.racine);
+      if (mounted) setState(() => _propres = p.niveaux);
+    } finally {
+      if (mounted) setState(() => _enCours = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final r = Reglages.instance;
+    final propres = _propres;
+    final effective = propres ?? r.niveaux;
+    return _page([
+      Text(widget.projet.titre, style: theme.textTheme.headlineSmall),
+      Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 20),
+        child: Text(
+          "Réglages propres à ce roman. Les autres onglets (Apparence, Écriture…) sont communs à tous les romans ; "
+          "« Modèles de fiches » et « Types de relations » montrent ceux de ce roman.",
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
+      _section(context, 'Structure du manuscrit', aide: 'Les niveaux de ce roman, du plus grand au plus petit.', [
+        Text(nomStructure(effective), style: theme.textTheme.titleMedium),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 10),
+          child: Text(
+            propres == null ? 'Celle des réglages de l\'application (structure des nouveaux romans).' : 'Choisie pour ce roman.',
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+        if (widget.onStructure != null)
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final s in r.structures)
+              ChoiceChip(
+                label: Text(nomStructure(s)),
+                selected: propres != null && memesNiveaux(propres, s),
+                onSelected: _enCours ? null : (_) => _changer([...s]),
+              ),
+            ChoiceChip(
+              label: Text('Comme les réglages (${nomStructure(r.niveaux)})'),
+              selected: propres == null,
+              onSelected: _enCours ? null : (_) => _changer(null),
+            ),
+            ActionChip(
+              avatar: const Icon(Icons.add, size: 18),
+              label: const Text('Nouvelle structure…'),
+              onPressed: _enCours
+                  ? null
+                  : () async {
+                      final n = await demanderStructure(context, initiale: effective);
+                      if (n == null) return;
+                      retenirStructure(n);
+                      await _changer(n);
+                    },
+            ),
+          ]),
+      ]),
+      _section(context, 'Dossier du roman', [SelectableText(widget.projet.racine)]),
+    ]);
+  }
 }
