@@ -153,6 +153,20 @@ class _Apparence extends StatelessWidget {
           onSelectionChanged: (s) => r.modifier((r) => r.theme = s.first),
         ),
       ], aide: '« Système » suit le réglage clair/sombre de votre ordinateur ou téléphone.'),
+      _section(context, 'Interface', [
+        DropdownButtonFormField<String>(
+          initialValue: interfacesProposees.containsKey(r.interface) ? r.interface : 'auto',
+          isExpanded: true,
+          decoration: const InputDecoration(border: OutlineInputBorder()),
+          items: [
+            for (final e in interfacesProposees.entries)
+              DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (v) => r.modifier((r) => r.interface = v ?? 'auto'),
+        ),
+      ], aide: "La compacte, pensée pour le téléphone : une barre d'icônes en haut (manuscrit et fiches, écriture, "
+          "aperçu, réglages, menu), la mise en forme sur une ligne, et en bas le nombre de mots, un gros bouton de "
+          "dictée et une idée à noter. Elle s'applique en rouvrant le roman."),
       _section(context, 'Couleur du fond', [
         _Nuancier(couleurs: _fonds, valeur: r.couleurFond, onChoix: (c) => r.modifier((r) => r.couleurFond = c)),
       ], aide: "Autour de la page d'écriture."),

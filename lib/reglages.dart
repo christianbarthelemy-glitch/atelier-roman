@@ -100,6 +100,21 @@ bool texteSansScenes(String texte) {
 bool memesNiveaux(Niveaux a, Niveaux b) =>
     a.length == b.length && [for (var i = 0; i < a.length; i++) a[i].toLowerCase() == b[i].toLowerCase()].every((x) => x);
 
+/// Choix de l'interface (Réglages → Apparence).
+const interfacesProposees = <String, String>{
+  'auto': 'Automatique : compacte sur téléphone, complète sur tablette et ordinateur',
+  'compacte': 'Compacte (petit écran)',
+  'complete': 'Complète (panneau de gauche)',
+};
+
+/// Vrai si l'écran du roman doit utiliser l'interface compacte : une barre en haut,
+/// la mise en forme sur une ligne et la dictée en bas, sans panneau de gauche.
+bool interfaceCompacte(BuildContext context) => switch (Reglages.instance.interface) {
+      'compacte' => true,
+      'complete' => false,
+      _ => (Platform.isAndroid || Platform.isIOS) && MediaQuery.sizeOf(context).shortestSide < 600,
+    };
+
 const structuresParDefaut = <Niveaux>[[], ['Livre'], [marqueSansScene]];
 
 const alignementsImprime = <String, String>{
@@ -223,6 +238,9 @@ class Reglages extends ChangeNotifier {
   /// n'a pas été validé.
   bool premierLancement = true;
 
+  /// Interface : 'auto' (compacte sur téléphone, complète ailleurs), 'compacte' ou 'complete'.
+  String interface = 'auto';
+
   bool sauvegardeAuto = true;
   int intervalleSauvegarde = 0;
 
@@ -281,6 +299,7 @@ class Reglages extends ChangeNotifier {
       repliquesSansIncise = (j['repliquesSansIncise'] as int?) ?? repliquesSansIncise;
       conserverAnalyses = (j['conserverAnalyses'] as bool?) ?? conserverAnalyses;
       premierLancement = j['premierLancementFait'] != true;
+      interface = (j['interface'] as String?) ?? interface;
       sauvegardeAuto = (j['sauvegardeAuto'] as bool?) ?? sauvegardeAuto;
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
@@ -357,6 +376,7 @@ class Reglages extends ChangeNotifier {
         'repliquesSansIncise': repliquesSansIncise,
         'conserverAnalyses': conserverAnalyses,
         'premierLancementFait': !premierLancement,
+        'interface': interface,
         'sauvegardeAuto': sauvegardeAuto,
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,

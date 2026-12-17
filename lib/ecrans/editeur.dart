@@ -21,6 +21,8 @@ import '../modifications.dart';
 import '../reglages.dart';
 import '../synchro.dart';
 import 'chronologie.dart';
+import 'icone_ia.dart';
+import 'idees.dart' show noterIdeeRapide;
 import 'dialogue_ia.dart';
 import 'dialogue_synonymes.dart';
 import '../src/rust/api/projet.dart';
@@ -46,12 +48,17 @@ class EditeurScene extends StatefulWidget {
     this.concentration = false,
     this.onConcentration,
     this.sansTitreScene = false,
+    this.compacte = false,
   });
 
   final ProjetInfo projet;
 
   /// Structure sans scènes : le titre de la scène (celui du chapitre) n'est pas affiché.
   final bool sansTitreScene;
+
+  /// Interface compacte (téléphone) : mise en forme sur une ligne pleine largeur,
+  /// page sans marges, et en bas le nombre de mots, la dictée et une idée à noter.
+  final bool compacte;
   final String chemin;
   final ChapitreInfo chapitre;
   final int numeroChapitre;
@@ -842,7 +849,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHigh.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: widget.compacte ? null : BorderRadius.circular(14),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       child: IconButtonTheme(
@@ -927,7 +934,8 @@ class _EditeurSceneState extends State<EditeurScene> {
               isSelected: _rechercheOuverte,
               onPressed: () => _rechercheOuverte ? _fermerRecherche() : _ouvrirRecherche(),
             ),
-            if (_boutonMicro() case final micro?) ...[trait, micro],
+            if (!widget.compacte)
+              if (_boutonMicro() case final micro?) ...[trait, micro],
           ],
         ),
       ),
@@ -1164,6 +1172,81 @@ class _EditeurSceneState extends State<EditeurScene> {
     ]);
   }
 
+  /// Bas de l'écran en interface compacte : mots, gros bouton de dictée, outils et idée.
+  Widget _barreBasCompacte(BuildContext context) {
+    final theme = Theme.of(context);
+    final auto = Reglages.instance.sauvegardeAuto;
+    final totalMots = widget.projet.chapitres.expand((ch) => ch.scenes).fold<int>(0, (n, sc) => n + (sc.chemin == widget.chemin ? _mots : sc.mots));
+    final etat = switch (_etat) {
+      _Etat.enregistre => 'Enregistré',
+      _Etat.modifie => auto ? 'Modifié…' : 'Non enregistré',
+      _Etat.erreur => "Erreur d'enregistrement",
+    };
+    final micro = Dictee.disponibleSurCettePlateforme
+        ? IconButton.filledTonal(
+            iconSize: 30,
+            style: IconButton.styleFrom(fixedSize: const Size(64, 64), shape: const CircleBorder()),
+            icon: Icon(_dicteeActive ? Icons.mic : Icons.mic_none),
+            tooltip: _dicteeActive ? 'Arrêter la dictée' : 'Dicter',
+            isSelected: _dicteeActive,
+            onPressed: _dictee.basculer,
+          )
+        : null;
+    return SizedBox(
+      height: 76,
+      child: Stack(alignment: Alignment.center, children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$_mots / $totalMots mots', style: theme.textTheme.labelLarge),
+              Text(etat, style: theme.textTheme.bodySmall?.copyWith(color: _etat == _Etat.erreur ? theme.colorScheme.error : null)),
+            ]),
+          ),
+        ),
+        ?micro,
+        Align(
+          alignment: Alignment.centerRight,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            PopupMenuButton<String>(
+              tooltip: 'Outils',
+              icon: const IconeIa(),
+              onSelected: (v) => switch (v) {
+                'synonymes' => _synonymes(),
+                'reformuler' => _actionIa(ActionIa.reformuler),
+                'corriger' => _actionIa(ActionIa.corriger),
+                'developper' => _actionIa(ActionIa.developper),
+                'concentration' => widget.onConcentration?.call(),
+                'enregistrer' => _enregistrer(force: true),
+                _ => null,
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'synonymes', child: ListTile(leading: Icon(Icons.swap_horiz), title: Text('Synonymes'), dense: true)),
+                const PopupMenuItem(value: 'reformuler', child: ListTile(leading: Icon(Icons.autorenew), title: Text('Reformuler'), dense: true)),
+                const PopupMenuItem(value: 'corriger', child: ListTile(leading: Icon(Icons.spellcheck), title: Text('Corriger'), dense: true)),
+                const PopupMenuItem(value: 'developper', child: ListTile(leading: Icon(Icons.unfold_more), title: Text('Développer'), dense: true)),
+                const PopupMenuDivider(),
+                if (widget.onConcentration != null)
+                  const PopupMenuItem(value: 'concentration', child: ListTile(leading: Icon(Icons.fullscreen), title: Text('Mode concentration'), dense: true)),
+                if (!auto || _etat == _Etat.erreur)
+                  const PopupMenuItem(value: 'enregistrer', child: ListTile(leading: Icon(Icons.save_outlined), title: Text('Enregistrer'), dense: true)),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton.outlined(
+                icon: const Icon(Icons.lightbulb_outline),
+                tooltip: 'Noter une idée',
+                onPressed: () => noterIdeeRapide(context, widget.projet.racine),
+              ),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   Widget _ligneEtat(BuildContext context) {
     final theme = Theme.of(context);
     final r = Reglages.instance;
@@ -1228,12 +1311,15 @@ class _EditeurSceneState extends State<EditeurScene> {
         DefaultTextBlockStyle(st, const HorizontalSpacing(0, 0), VerticalSpacing(avant, apres), const VerticalSpacing(0, 0), null);
     final etroit = MediaQuery.sizeOf(context).width < 600;
 
+    final compacte = widget.compacte && !widget.concentration;
     final page = Container(
-      decoration: BoxDecoration(
-        color: couleurPage,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 2))],
-      ),
+      decoration: compacte
+          ? BoxDecoration(color: couleurPage)
+          : BoxDecoration(
+              color: couleurPage,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.08), blurRadius: 12, offset: const Offset(0, 2))],
+            ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
         if (widget.sansTitreScene) const SizedBox(height: 16) else Padding(
@@ -1335,7 +1421,7 @@ class _EditeurSceneState extends State<EditeurScene> {
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: widget.concentration ? 860 : 1000),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(etroit ? 6 : 20, 8, etroit ? 6 : 20, 4),
+              padding: compacte ? EdgeInsets.zero : EdgeInsets.fromLTRB(etroit ? 6 : 20, 8, etroit ? 6 : 20, 4),
               child: Column(children: [
                 if (widget.concentration)
                   _barreConcentration(context)
@@ -1345,7 +1431,8 @@ class _EditeurSceneState extends State<EditeurScene> {
                     projet: widget.projet,
                     chapitre: widget.chapitre,
                     numero: widget.numeroChapitre,
-                    debut: widget.onConcentration == null
+                    compacte: compacte,
+                    debut: compacte || widget.onConcentration == null
                         ? null
                         : IconButton(
                             icon: const Icon(Icons.fullscreen),
@@ -1354,7 +1441,7 @@ class _EditeurSceneState extends State<EditeurScene> {
                             onPressed: widget.onConcentration,
                           ),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: compacte ? 0 : 8),
                   _barre(context),
                   if (_rechercheOuverte) _barreRecherche(context),
                 ],
@@ -1369,9 +1456,12 @@ class _EditeurSceneState extends State<EditeurScene> {
                     padding: const EdgeInsets.all(8),
                     child: Text('🎤 $_provisoire', style: theme.textTheme.bodyMedium),
                   ),
-                const SizedBox(height: 8),
+                SizedBox(height: compacte ? 0 : 8),
                 Expanded(child: page),
-                if (!widget.concentration) _ligneEtat(context),
+                if (compacte)
+                  _barreBasCompacte(context)
+                else if (!widget.concentration)
+                  _ligneEtat(context),
               ]),
             ),
           ),
@@ -1384,7 +1474,17 @@ class _EditeurSceneState extends State<EditeurScene> {
 /// En-tête du chapitre : titre, et données repliables (description, objectifs du récit),
 /// enregistrées dans l'en-tête du fichier `_chapitre.md`.
 class DonneesChapitre extends StatefulWidget {
-  const DonneesChapitre({super.key, required this.projet, required this.chapitre, required this.numero, this.debut});
+  const DonneesChapitre({
+    super.key,
+    required this.projet,
+    required this.chapitre,
+    required this.numero,
+    this.debut,
+    this.compacte = false,
+  });
+
+  /// Interface compacte : une ligne (titre et bouton des réglages du chapitre), repliée par défaut.
+  final bool compacte;
   final ProjetInfo projet;
   final ChapitreInfo chapitre;
   final int numero;
@@ -1404,6 +1504,9 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
   bool _charge = false;
   bool _modifie = false;
   Timer? _minuterie;
+
+  /// Interface compacte : description et objectifs affichés.
+  bool _ouvertCompact = false;
 
   String get _fichier => '${widget.chapitre.chemin}/_chapitre.md';
 
@@ -1517,6 +1620,39 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
     final mots = widget.chapitre.scenes.fold<int>(0, (n, s) => n + s.mots);
     final description = _panneau(context, Icons.notes, 'Description du chapitre', "Résumé de ce qu'il se passe…", _description);
     final objectifs = _panneau(context, Icons.flag_outlined, 'Objectifs du récit', "Enjeux, évolution de l'intrigue…", _objectifs);
+    if (widget.compacte) {
+      return Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+            child: Row(children: [
+              Icon(Icons.menu_book_outlined, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Chapitre ${widget.numero}. ${widget.chapitre.titre}',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text('$mots', style: theme.textTheme.labelSmall),
+              IconButton(
+                icon: const Icon(Icons.tune),
+                tooltip: _ouvertCompact ? 'Masquer description et objectifs' : 'Description et objectifs du chapitre',
+                isSelected: _ouvertCompact,
+                onPressed: () => setState(() => _ouvertCompact = !_ouvertCompact),
+              ),
+            ]),
+          ),
+          if (_ouvertCompact)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+              child: Column(children: [description, const SizedBox(height: 8), objectifs]),
+            ),
+        ]),
+      );
+    }
     return Column(children: [
       Row(children: [
         // Même largeur des deux côtés : le titre reste centré.

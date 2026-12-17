@@ -19,6 +19,49 @@ String _maintenant() {
 /// Les mots précédés de # dans le texte deviennent des étiquettes.
 final _diese = RegExp(r'#([\p{L}\p{N}_-]+)', unicode: true);
 
+/// Note une idée sans quitter l'écran en cours (bouton ampoule de l'interface compacte).
+Future<void> noterIdeeRapide(BuildContext context, String racine) async {
+  final saisie = TextEditingController();
+  final texte = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(c).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Une note, une idée', style: Theme.of(c).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextField(
+          controller: saisie,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 6,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(
+            hintText: 'Un mot précédé de # devient une étiquette (#intrigue)',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            icon: const Icon(Icons.lightbulb_outline),
+            label: const Text('Noter'),
+            onPressed: () => Navigator.pop(c, saisie.text.trim()),
+          ),
+        ),
+      ]),
+    ),
+  );
+  saisie.dispose();
+  if (texte == null || texte.isEmpty) return;
+  await creerIdee(racine: racine, titre: '', texte: texte, etiquettes: etiquettesDe(texte), cree: _maintenant());
+  if (context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Idée notée dans « Notes et idées ».')));
+  }
+}
+
 List<String> etiquettesDe(String texte) => {for (final m in _diese.allMatches(texte)) m.group(1)!.toLowerCase()}.toList();
 
 class EcranIdees extends StatefulWidget {
