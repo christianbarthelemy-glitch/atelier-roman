@@ -163,6 +163,14 @@ En haut d'une fiche, **Générer / compléter** (le cercle « IA »). Décrivez 
 
 L'IA propose une valeur pour chaque champ ; l'ancienne valeur est affichée barrée. **Cochez ce que vous gardez**, puis **Remplir la fiche**. Les images et les liens vers d'autres fiches ne sont jamais touchés. L'IA utilisée est celle choisie dans Réglages → Assistant IA (sur l'appareil ou en ligne).
 
+### Décrire une image avec l'IA
+
+![Décrire le portrait d'une fiche : la demande et les cinq réglages](resource:assets/captures/decrire-image.png)
+
+Sous l'image d'une fiche (un portrait, un lieu…), **Décrire avec l'IA**. Écrivez si vous voulez ce que vous attendez dans **Votre demande**, par exemple « décris juste le visage de la personne » ; laissé vide, l'IA décrit toute l'image. Confirmez ou changez les cinq réglages (style, ton, format, longueur, imiter mon style), puis **Lancer**.
+
+La description s'écrit au fur et à mesure ; retouchez-la si besoin. Choisissez le champ qui la reçoit dans **Mettre la description dans** (un champ comme « Apparence » est proposé d'office, sinon les notes), puis **Ajouter au champ** (à la suite de ce qui y est déjà) ou **Remplacer le champ**. Il faut un modèle qui lit les images : les modèles Gemma 4 conseillés et les services en ligne le font.
+
 ### Q&A avec un personnage
 
 Sur une fiche de personnage, **Q&A** ouvre une discussion : le personnage répond à la première personne, d'après sa fiche, vos notes et le manuscrit. **Situation** (facultatif) plante le décor : « le soir, dans son atelier ». Des questions sont proposées pour commencer.
@@ -289,7 +297,11 @@ Attention : en ligne, le passage ou le chapitre traité est envoyé au service c
 
 Sous le texte, **Synonymes** propose une liste de synonymes pour le mot ou l'expression sélectionné (ou pour le mot sous le curseur), adaptés à la phrase : touchez-en un, retouchez-le si besoin, puis **Remplacer** (ou **Copier**, **Recommencer**, **Fermer**).
 
-**Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection. La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. Le style, le ton, le format de la reformulation et la longueur du développement se règlent dans Réglages → Assistant IA. **Imiter mon style** donne à l'IA des extraits de votre manuscrit comme modèle.
+**Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection.
+
+Avant de lancer **Reformuler** ou **Développer**, la fenêtre montre les cinq réglages de la demande : **Style**, **Ton**, **Format** (longueur identique, plus court, plus long, en dialogue, en narration), **Longueur** (du développement) et **Imiter mon style** (l'IA reçoit des extraits de votre manuscrit comme modèle). Gardez-les ou changez-les, puis **Lancer**. Avec **Proposer ces choix la prochaine fois** coché, vos choix deviennent ceux proposés par défaut ; sinon ils ne valent que pour cette demande. Les choix de départ se règlent dans Réglages → Assistant IA.
+
+La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. **Modifier les réglages** revient aux cinq réglages, **Recommencer** relance avec les mêmes. **Corriger** se lance tout de suite : il ne touche qu'aux fautes.
 
 En bas à droite, le nombre de pages estimé de la scène et du livre, au format choisi dans Réglages → Impression.
 

@@ -38,4 +38,21 @@ void main() {
       ['brume', 'vapeur', 'nappe de brouillard', 'frimas'],
     );
   });
+
+  test('les cinq réglages choisis dans la fenêtre passent dans les consignes', () {
+    final o = OptionsIa(style: 'poetique', ton: 'tendu', format: 'dialogue', longueur: 'long', imiter: true);
+    final ref = consigneReformuler('Il pleut.', options: o).last.contenu;
+    expect(ref, contains('poétique'));
+    expect(ref, contains('tendu'));
+    expect(ref, contains('dialoguée'));
+    final dev = consigneDevelopper('Il pleut.', options: o, extraits: 'Mon style à moi.');
+    expect(dev.last.contenu, contains('trois fois'));
+    expect(dev.last.contenu, contains('dialoguée'));
+    expect(dev.first.contenu, contains('Mon style à moi.'));
+    final img = consigneDecrireImage(demande: 'décris juste le visage', sujet: 'Alice', options: o).last.contenu;
+    expect(img, contains('décris juste le visage'));
+    expect(img, contains('« Alice »'));
+    expect(img, contains('250 mots'));
+    expect(consigneDecrireImage(options: o..longueur = 'court').last.contenu, allOf(contains('Décris ce que montre'), contains('60 mots')));
+  });
 }

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'liste_centree.dart';
+import 'options_ia.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../ia/assistant.dart';
@@ -198,22 +199,10 @@ class _ReglagesIaState extends State<ReglagesIa> {
             ],
           ],
           const SizedBox(height: 24),
-          Text('Reformuler et développer', style: theme.textTheme.titleSmall),
+          Text('Reformuler, développer, décrire une image', style: theme.textTheme.titleSmall),
+          Text('Choix proposés par défaut : vous les confirmez ou les changez à chaque demande.', style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
-          _Liste('Style', r.iaStyle, stylesIa, (v) => r.modifier((r) => r.iaStyle = v)),
-          const SizedBox(height: 10),
-          _Liste('Ton', r.iaTon, tonsIa, (v) => r.modifier((r) => r.iaTon = v)),
-          const SizedBox(height: 10),
-          _Liste('Format de la reformulation', r.iaFormat, formatsIa, (v) => r.modifier((r) => r.iaFormat = v)),
-          const SizedBox(height: 10),
-          _Liste('Longueur du développement', r.iaLongueur, longueursIa, (v) => r.modifier((r) => r.iaLongueur = v)),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Imiter mon style'),
-            subtitle: const Text("Des extraits de votre manuscrit sont donnés en exemple à l'IA (cela prend de la mémoire de lecture)."),
-            value: r.iaImiterStyle,
-            onChanged: (v) => r.modifier((r) => r.iaImiterStyle = v),
-          ),
+          ReglagesRedactionIa(options: OptionsIa.depuisReglages(), onChanged: (o) => o.memoriser()),
           const SizedBox(height: 16),
           Text('Analyse des chapitres', style: theme.textTheme.titleSmall),
           Row(children: [
@@ -244,25 +233,6 @@ class _ReglagesIaState extends State<ReglagesIa> {
           ]),
         ]);
   }
-}
-
-class _Liste extends StatelessWidget {
-  const _Liste(this.libelle, this.valeur, this.options, this.onChanged);
-  final String libelle;
-  final String valeur;
-  final Map<String, String> options;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) => DropdownButtonFormField<String>(
-        key: ValueKey('$libelle$valeur'),
-        initialValue: options.containsKey(valeur) ? valeur : options.keys.first,
-        decoration: InputDecoration(labelText: libelle, border: const OutlineInputBorder()),
-        items: [for (final e in options.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-        onChanged: (v) {
-          if (v != null) onChanged(v);
-        },
-      );
 }
 
 class _LigneVerdict extends StatelessWidget {
