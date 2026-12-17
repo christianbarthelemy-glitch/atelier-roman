@@ -219,6 +219,10 @@ class Reglages extends ChangeNotifier {
   /// Conserver chaque analyse dans l'historique du roman (datée).
   bool conserverAnalyses = true;
 
+  /// Vrai tant que l'écran de premier lancement (emplacement des romans, cloud)
+  /// n'a pas été validé.
+  bool premierLancement = true;
+
   bool sauvegardeAuto = true;
   int intervalleSauvegarde = 0;
 
@@ -276,6 +280,7 @@ class Reglages extends ChangeNotifier {
       phraseLongue = (j['phraseLongue'] as int?) ?? phraseLongue;
       repliquesSansIncise = (j['repliquesSansIncise'] as int?) ?? repliquesSansIncise;
       conserverAnalyses = (j['conserverAnalyses'] as bool?) ?? conserverAnalyses;
+      premierLancement = j['premierLancementFait'] != true;
       sauvegardeAuto = (j['sauvegardeAuto'] as bool?) ?? sauvegardeAuto;
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
@@ -351,6 +356,7 @@ class Reglages extends ChangeNotifier {
         'phraseLongue': phraseLongue,
         'repliquesSansIncise': repliquesSansIncise,
         'conserverAnalyses': conserverAnalyses,
+        'premierLancementFait': !premierLancement,
         'sauvegardeAuto': sauvegardeAuto,
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,

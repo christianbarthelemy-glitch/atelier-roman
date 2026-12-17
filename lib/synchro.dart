@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'ecrans/conflits.dart';
+import 'modifications.dart';
 import 'src/rust/api/synchro.dart' as rust;
 import 'stockage.dart';
 
@@ -47,6 +48,9 @@ void suivreEnregistrement(Future<void> f) {
   _enregistrements.add(f);
   f.whenComplete(() => _enregistrements.remove(f));
 }
+
+/// Attend la fin des écritures lancées sans attendre.
+Future<void> enregistrementsTermines() => Future.wait([..._enregistrements]);
 
 class Synchro extends ChangeNotifier {
   Synchro._();
@@ -133,6 +137,7 @@ class Synchro extends ChangeNotifier {
       );
       derniere = DateTime.now();
       etat = EtatSynchro.reussie;
+      Modifications.instance.synchronise();
       final parties = [
         if (r.envoyes > 0) '${r.envoyes} envoyé${r.envoyes > 1 ? 's' : ''}',
         if (r.recus > 0) '${r.recus} reçu${r.recus > 1 ? 's' : ''}',

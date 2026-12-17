@@ -135,6 +135,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          # Garde les dépendances Gradle d'une construction à l'autre : moins de
+          # téléchargements, donc moins de refus « 429 Too Many Requests » de Maven Central.
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
