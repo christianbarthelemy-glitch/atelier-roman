@@ -22,6 +22,17 @@ Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitre
 
 ![Un roman ouvert : le panneau de gauche et l'éditeur](resource:assets/captures/editeur.png)
 
+### Interface compacte (téléphone)
+
+Sur téléphone, Graphiarium utilise une interface pensée pour les petits écrans (Réglages → Apparence → **Interface** : automatique, compacte ou complète) :
+
+- **en haut**, le titre du roman et cinq icônes : 📁 **manuscrit et fiches** (le panneau glisse depuis la gauche), ✎ **écrire** (revient à la dernière scène ouverte), 📖 **aperçu du livre**, ⚙ **réglages**, ☰ **le reste** (notes et idées, relations, chronologie, analyse, assistant IA, export, synchronisation, aide) ;
+- à droite du titre du chapitre, le bouton à curseurs affiche sa description et ses objectifs ;
+- la **mise en forme** tient sur une ligne qui défile au doigt ;
+- **en bas** : les mots de la scène et du roman, un **gros bouton de dictée** au centre, le cercle « IA » (synonymes, reformuler, corriger, développer, mode concentration) et l'**ampoule**, pour noter une idée sans quitter le texte.
+
+![L'interface compacte sur téléphone](resource:assets/captures/compacte.png)
+
 ## Écrire
 
 ### Livres, chapitres et scènes

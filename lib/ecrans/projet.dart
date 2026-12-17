@@ -91,7 +91,7 @@ class _EcranProjetState extends State<EcranProjet> {
 
   /// Ouvre l'écran des conflits (l'éditeur est fermé avant, pour enregistrer), puis relit le roman.
   Future<void> _ouvrirConflits({String? premier}) async {
-    if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+    if (_tiroirOuvert) Navigator.of(context).pop();
     final avant = _selection;
     setState(() => _selection = null);
     final dossier = await _dossierConflits();
@@ -178,7 +178,22 @@ class _EcranProjetState extends State<EcranProjet> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
   }
 
+  /// Un des panneaux coulissants (manuscrit à gauche, menu à droite) est ouvert.
+  bool get _tiroirOuvert =>
+      (_cleScaffold.currentState?.isDrawerOpen ?? false) || (_cleScaffold.currentState?.isEndDrawerOpen ?? false);
+
+  /// Dernière scène ouverte (bouton « Écrire » de l'interface compacte).
+  String? _derniereScene;
+
+  /// Revient à l'écriture : la dernière scène ouverte, sinon la première.
+  void _ecrire() {
+    final scenes = _projet.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
+    final c = scenes.contains(_derniereScene) ? _derniereScene : scenes.firstOrNull;
+    if (c != null) _choisir(Selection(Genre.scene, c));
+  }
+
   void _choisir(Selection s) {
+    if (s.genre == Genre.scene) _derniereScene = s.chemin;
     setState(() {
       _selection = s;
       if (s.genre == Genre.fiche) {
@@ -189,7 +204,7 @@ class _EcranProjetState extends State<EcranProjet> {
         }
       }
     });
-    if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+    if (_tiroirOuvert) Navigator.of(context).pop();
   }
 
   Future<void> _nouveauChapitre([String parent = '']) async {
@@ -561,13 +576,13 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   Future<void> _reglages([OngletReglages onglet = OngletReglages.apparence]) async {
-    if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+    if (_tiroirOuvert) Navigator.of(context).pop();
     await EcranReglages.ouvrir(context, projet: _projet, onglet: onglet);
     await _recharger(); // les modèles de fiches ont pu changer
   }
 
   Future<void> _exporter() async {
-    if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+    if (_tiroirOuvert) Navigator.of(context).pop();
     await DialogueExport.ouvrir(context, _projet, onReglages: () => _reglages(OngletReglages.ecriture));
   }
 
@@ -611,7 +626,7 @@ class _EcranProjetState extends State<EcranProjet> {
           leading: const Icon(Icons.auto_stories_outlined),
           title: const Text('Aperçu du livre'),
           onTap: () {
-            if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+            if (_tiroirOuvert) Navigator.of(context).pop();
             final sel = _selection;
             EcranApercu.ouvrir(context, _projet, sceneDepart: sel?.genre == Genre.scene ? sel!.chemin : null);
           },
@@ -652,7 +667,7 @@ class _EcranProjetState extends State<EcranProjet> {
               tooltip: 'Aide : guide utilisateur et version',
               icon: const Icon(Icons.help_outline),
               onPressed: () {
-                if (_cleScaffold.currentState?.isDrawerOpen ?? false) Navigator.of(context).pop();
+                if (_tiroirOuvert) Navigator.of(context).pop();
                 EcranAide.ouvrir(context);
               },
             ),
@@ -755,6 +770,7 @@ class _EcranProjetState extends State<EcranProjet> {
         chapitre: chapitres[iChapitre],
         numeroChapitre: iChapitre + 1,
         sansTitreScene: sansScenes(_niveaux) && chapitres[iChapitre].scenes.length <= 1,
+        compacte: interfaceCompacte(context),
         onTypographie: () => _reglages(OngletReglages.ecriture),
         concentration: _concentration,
         onConcentration: () => setState(() => _concentration = !_concentration),
@@ -817,6 +833,7 @@ class _EcranProjetState extends State<EcranProjet> {
   Widget build(BuildContext context) {
     final concentration = _concentration && _selection?.genre == Genre.scene;
     final large = MediaQuery.sizeOf(context).width >= 840;
+    if (interfaceCompacte(context)) return _ecranCompact(context, concentration);
     return Scaffold(
       key: _cleScaffold,
       appBar: large || concentration ? null : AppBar(title: Text(_projet.titre)),
@@ -866,6 +883,57 @@ class _EcranProjetState extends State<EcranProjet> {
               )
             : _contenu(),
       ),
+    );
+  }
+
+  /// Interface compacte (téléphone) : une barre en haut avec le titre et des icônes ;
+  /// le manuscrit et les fiches glissent depuis la gauche, le reste du menu depuis la droite.
+  Widget _ecranCompact(BuildContext context, bool concentration) {
+    final enScene = _selection?.genre == Genre.scene;
+    return Scaffold(
+      key: _cleScaffold,
+      appBar: concentration
+          ? null
+          : AppBar(
+              automaticallyImplyLeading: false,
+              leading: IconButton(
+                icon: const Icon(Icons.arrow_back),
+                tooltip: 'Mes romans',
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
+              titleSpacing: 0,
+              title: Text(_projet.titre, overflow: TextOverflow.ellipsis),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.folder_outlined),
+                  tooltip: 'Manuscrit et fiches',
+                  onPressed: () => _cleScaffold.currentState?.openDrawer(),
+                ),
+                if (enScene)
+                  IconButton.filledTonal(icon: const Icon(Icons.edit_note), tooltip: 'Écrire', onPressed: () {})
+                else
+                  IconButton(icon: const Icon(Icons.edit_note), tooltip: 'Écrire', onPressed: _ecrire),
+                IconButton(
+                  icon: const Icon(Icons.auto_stories_outlined),
+                  tooltip: 'Aperçu du livre',
+                  onPressed: () {
+                    final sel = _selection;
+                    EcranApercu.ouvrir(context, _projet, sceneDepart: sel?.genre == Genre.scene ? sel!.chemin : null);
+                  },
+                ),
+                IconButton(icon: const Icon(Icons.settings_outlined), tooltip: 'Réglages', onPressed: _reglages),
+                IconButton(
+                  icon: const Icon(Icons.menu),
+                  tooltip: 'Notes, chronologie, analyse, export…',
+                  onPressed: () => _cleScaffold.currentState?.openEndDrawer(),
+                ),
+              ],
+            ),
+      drawer: concentration ? null : Drawer(child: SafeArea(child: _arborescence(context))),
+      endDrawer: concentration
+          ? null
+          : Drawer(child: SafeArea(child: SingleChildScrollView(child: _piedPanneau(context)))),
+      body: SafeArea(child: _contenu()),
     );
   }
 }
