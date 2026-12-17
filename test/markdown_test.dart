@@ -147,4 +147,13 @@ void main() {
     expect(deltaVersMarkdown([{'insert': 'a ^[b]\n'}]), 'a \\^[b]\n');
     expect(markdownVersDelta('a \\^[b]\n').first['insert'], 'a ^[b]');
   });
+
+  test('un ⁂ seul sur sa ligne est un séparateur, sans antislash', () {
+    // Anciens fichiers : « \⁂ » (centré ou non) redevient un séparateur.
+    for (final ancien in ['Un.\n\n\\⁂ {align=center}\n\nDeux.\n', 'Un.\n\n\\⁂\n\nDeux.\n']) {
+      expect(deltaVersMarkdown(markdownVersDelta(ancien)), 'Un.\n\n⁂\n\nDeux.\n');
+    }
+    expect(deltaVersMarkdown([{'insert': 'Un.\n⁂\nDeux.\n'}]), 'Un.\n\n⁂\n\nDeux.\n');
+    expect(markdownVersDelta('⁂\n').first['insert'], {typeSeparateur: '⁂'});
+  });
 }

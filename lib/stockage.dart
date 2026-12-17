@@ -25,17 +25,44 @@ Future<Directory> dossierRomans() async {
 }
 
 Future<Directory> dossierRomansParDefaut() async {
-  String base;
+  final sep = Platform.pathSeparator;
+  final candidats = <String>[];
+  String? documents;
   try {
-    base = (await getApplicationDocumentsDirectory()).path;
+    documents = (await getApplicationDocumentsDirectory()).path;
   } catch (_) {
     // Certains Linux n'ont pas de dossier « Documents » déclaré (xdg-user-dirs absent).
-    final maison = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '.';
-    base = '$maison${Platform.pathSeparator}Documents';
   }
-  final d = Directory('$base${Platform.pathSeparator}Romans');
-  if (!await d.exists()) await d.create(recursive: true);
-  return d;
+  final maison = Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+  if (Platform.isWindows && maison != null) {
+    // Windows peut rediriger « Documents » vers OneDrive (parfois vers un dossier
+    // OneDrive qui n'existe pas) : les romans restent sur le PC, hors OneDrive.
+    final local = '$maison${sep}Documents';
+    // Des romans déjà rangés sous OneDrive y restent.
+    final dejaSurOneDrive = documents != null && await Directory('$documents${sep}Romans').exists();
+    if (documents == null || (documents.toLowerCase().contains('${sep}onedrive') && !dejaSurOneDrive)) {
+      candidats.add(local);
+    }
+  }
+  if (documents != null) candidats.add(documents);
+  if (maison != null) candidats.addAll(['$maison${sep}Documents', maison]);
+  Object? derniere;
+  for (final base in candidats) {
+    final d = Directory('$base${sep}Romans');
+    try {
+      if (!await d.exists()) await d.create(recursive: true);
+      return d;
+    } catch (e) {
+      derniere = e;
+    }
+  }
+  final secours = Directory('${(await getApplicationSupportDirectory()).path}${sep}Romans');
+  try {
+    if (!await secours.exists()) await secours.create(recursive: true);
+  } catch (_) {
+    throw derniere ?? FileSystemException('Dossier des romans introuvable');
+  }
+  return secours;
 }
 
 /// Copie « Le Port des Brumes », livré avec l'application, dans le dossier des romans.

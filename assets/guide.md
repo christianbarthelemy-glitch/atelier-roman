@@ -20,6 +20,8 @@ Au **premier lancement**, deux réglages vous sont demandés avant d'arriver à 
 
 Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Notes et idées, Relations, Chronologie, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
 
+**Ce guide** : sur grand écran, le sommaire est à gauche ; sur téléphone, bouton **Sommaire**. Touchez un titre pour y aller. Le champ **Chercher dans le guide** n'affiche que les parties qui contiennent tous les mots tapés (sans tenir compte des accents ni des majuscules), mots surlignés.
+
 ![Un roman ouvert : le panneau de gauche et l'éditeur](resource:assets/captures/editeur.png)
 
 ### Interface compacte (téléphone)
@@ -50,10 +52,10 @@ Le manuscrit est découpé par défaut en **chapitres**, eux-mêmes découpés e
 
 #### Structure du manuscrit
 
-- **Créer vos structures** : Réglages → Écriture → **Structure du manuscrit** → **Nouvelle structure…**. Tapez les niveaux au-dessus du chapitre, du plus grand au plus petit, séparés par « > » : par exemple `Tome > Partie` (ou rien, pour commencer au chapitre). Le chapitre est toujours ajouté en dessous ; la case **Les chapitres se divisent en scènes** dit s'il contient des scènes. Le crayon modifie une structure, la corbeille la retire de la liste (les romans qui l'utilisent la gardent).
+- **Créer vos structures** : Réglages → Écriture → **Structure des nouveaux romans** → **Nouvelle structure…**. Tapez les niveaux au-dessus du chapitre, du plus grand au plus petit, séparés par « > » : par exemple `Tome > Partie` (ou rien, pour commencer au chapitre). Le chapitre est toujours ajouté en dessous ; la case **Les chapitres se divisent en scènes** dit s'il contient des scènes. Le crayon modifie une structure, la corbeille la retire de la liste (les romans qui l'utilisent la gardent).
 - **Chapitre seul** : décochez cette case (ou choisissez la structure « Chapitre »). Chaque chapitre est alors une seule ligne du panneau : touchez-la pour écrire directement dedans. **Ctrl + N** crée alors un nouveau chapitre. Si des chapitres avaient déjà plusieurs scènes, ils les gardent et les affichent ; rien n'est fusionné ni perdu.
 - **Pour tous les romans** : choisissez la **Structure par défaut** dans la même section. Elle est copiée dans chaque nouveau roman ; les romans déjà commencés ne changent pas.
-- **Pour un roman en particulier** : bouton **⋮** à droite de « Manuscrit » → choisissez une structure de la liste, **Comme les réglages**, ou **Nouvelle structure…**.
+- **Pour un roman en particulier** : ouvrez les Réglages depuis ce roman, onglet **Ce roman** (la structure du roman y est affichée), ou bouton **⋮** à droite de « Manuscrit » ; choisissez une structure de la liste, **Comme les réglages**, ou **Nouvelle structure…**.
 
 ![La structure d'un roman, menu ⋮ à droite de « Manuscrit »](resource:assets/captures/decoupage.png)
 
@@ -67,6 +69,8 @@ Annuler et rétablir, gras, italique, souligné, barré, alignements, style du p
 
 **Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
 
+Un **⁂** tapé seul sur sa ligne devient un séparateur de scène, comme celui du bouton ⁂ de la barre.
+
 **Pinceau** (reproduire la mise en forme) : placez le curseur dans un texte dont la mise en forme vous plaît (gras, italique, titre, citation, alignement…), touchez le pinceau, puis sélectionnez le texte à mettre pareil. Un **double clic** sur le pinceau le garde actif pour plusieurs passages ; **Échap** ou un nouveau clic l'arrête.
 
 Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** (plein écran) est à gauche du titre du chapitre ; l'**Aperçu du livre** est dans le panneau de gauche.
@@ -74,6 +78,8 @@ Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** 
 ### Rechercher et remplacer
 
 Le bouton 🔍 de la barre (ou **Ctrl + F**) ouvre la recherche sous la barre d'outils. Toutes les occurrences sont surlignées en **jaune**, celle en cours en **orange**, avec leur nombre (« 2 sur 7 »). **Entrée** passe à la suivante, **Maj + Entrée** à la précédente. **Aa** respecte les majuscules, **Mot entier** ignore les mots qui ne font que contenir le texte cherché. La flèche ⌄ à gauche (ou **Ctrl + H**) affiche **Remplacer par** : **Remplacer** change l'occurrence en cours, **Tout remplacer** les change toutes d'un coup (un seul **Ctrl + Z** annule tout). **Échap** ferme la recherche.
+
+**Dans tout le manuscrit** : le bouton à loupe et lignes de la barre de recherche (ou **Ctrl + Maj + F**) ouvre une fenêtre qui cherche dans **toutes les scènes**, dans l'ordre de lecture, avec les mêmes options (Aa, Mot entier). Les passages trouvés sont listés par chapitre et par scène : touchez-en un pour ouvrir sa scène, l'occurrence sélectionnée. **Tout remplacer** change toutes les occurrences du manuscrit, après confirmation. Ce remplacement ne s'annule pas par Ctrl + Z : une copie de chaque scène modifiée est gardée dans le dossier de l'application (`versions-ecartees`). La mise en forme (gras, italique…) est conservée ; une occurrence à moitié mise en forme est signalée, à remplacer dans sa scène. Les notes ne sont pas modifiées.
 
 Si la fenêtre est trop étroite (téléphone, tablette), **faites défiler la barre du doigt** vers la gauche pour voir les autres boutons.
 
@@ -338,10 +344,12 @@ Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de 
 
 Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 
+Ouverts depuis un roman, les réglages commencent par l'onglet **Ce roman** : ce qui est propre au roman ouvert (sa **structure**, son dossier). Les autres onglets sont communs à tous les romans, sauf **Modèles de fiches** et **Types de relations**, qui montrent ceux du roman ouvert.
+
 - **Apparence** : thème clair, sombre ou celui du système ; couleurs du fond et de la page ; taille de l'interface.
-- **Écriture** : structure du manuscrit (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée.
+- **Écriture** : structure des nouveaux romans (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée.
 - **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.
-- **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, synchronisation (Nextcloud ou WebDAV), et **Données de l'application** (voir « Désinstaller »).
+- **Sauvegarde** : dossier des romans (sous Windows, par défaut `Documents\Romans` sur le PC, jamais dans OneDrive sans le demander ; « Changer… » choisit n'importe quel dossier), sauvegarde automatique et sa fréquence, synchronisation (Nextcloud ou WebDAV), et **Données de l'application** (voir « Désinstaller »).
 - **Modèles de fiches** : voir « Fiches et Univers ».
 - **Types de relations** : voir « Relations entre fiches ».
 
@@ -390,6 +398,7 @@ Sur Windows et Linux, **Ctrl** est la touche Contrôle et **Maj** la touche Maju
 | --- | --- |
 | Ctrl + F | Rechercher dans la scène |
 | Ctrl + H | Rechercher et remplacer |
+| Ctrl + Maj + F | Rechercher dans tout le manuscrit |
 | Entrée / Maj + Entrée | Occurrence suivante / précédente |
 | Échap | Fermer la recherche |
 

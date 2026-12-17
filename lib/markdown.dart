@@ -217,7 +217,7 @@ void _ajouterEnLigne(List<Map<String, dynamic>> ops, String texte) {
         continue;
       }
     }
-    if (c == '\\' && i + 1 < texte.length && r'\*_#>[]-~=<.+&^'.contains(texte[i + 1])) {
+    if (c == '\\' && i + 1 < texte.length && r'\*_#>[]-~=<.+&^⁂'.contains(texte[i + 1])) {
       tampon.write(texte[i + 1]);
       i += 2;
       continue;
@@ -345,6 +345,9 @@ String deltaVersMarkdown(List<dynamic> ops) {
             final precedent = blocs.isEmpty ? null : _motifNumero.firstMatch(blocs.last);
             final n = precedent == null ? 1 : int.parse(blocs.last.split('.').first) + 1;
             blocs.add('$n. $contenu$suffixe');
+          } else if (contenu == '⁂' || contenu == r'\⁂') {
+            // Un « ⁂ » tapé seul sur sa ligne est un séparateur de scène.
+            blocs.add('⁂');
           } else {
             blocs.add('${_protegerDebut(contenu)}$suffixe');
           }

@@ -1,6 +1,7 @@
 // Aide : guide utilisateur (assets/guide.md) et « À propos » (version, licences).
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
+import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 import 'liste_centree.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -40,45 +41,326 @@ Future<void> _ouvrirLien(String? url) async {
   if (u != null && (u.scheme == 'https' || u.scheme == 'http')) await launchUrl(u);
 }
 
-class _Guide extends StatelessWidget {
+/// Une partie du guide : un titre « ## » ou « ### » et son texte.
+class PartieGuide {
+  PartieGuide(this.niveau, this.titre, this.texte, this.parent);
+  final int niveau;
+  final String titre;
+  final String texte;
+
+  /// Titre de la partie « ## » qui contient cette sous-partie.
+  final String? parent;
+  final cle = GlobalKey();
+}
+
+/// Découpe le guide en parties, à chaque titre de niveau 2 ou 3.
+List<PartieGuide> decouperGuide(String guide) {
+  final parties = <PartieGuide>[];
+  var niveau = 1;
+  var titre = '';
+  String? parent;
+  String? parentCourant;
+  final lignes = <String>[];
+  void fermer() {
+    if (lignes.join().trim().isNotEmpty || titre.isNotEmpty) {
+      parties.add(PartieGuide(niveau, titre, lignes.join('\n').trim(), parent));
+    }
+    lignes.clear();
+  }
+
+  for (final l in guide.split('\n')) {
+    final m = RegExp(r'^(#{1,3}) (.+)$').firstMatch(l);
+    if (m != null && m[1]!.length >= 2) {
+      fermer();
+      niveau = m[1]!.length;
+      titre = m[2]!.trim();
+      if (niveau == 2) parentCourant = titre;
+      parent = niveau == 3 ? parentCourant : null;
+    }
+    lignes.add(l);
+  }
+  fermer();
+  return parties;
+}
+
+/// Minuscules sans accents, caractère pour caractère (les positions ne bougent pas).
+String normaliserRecherche(String s) {
+  const avec = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ’';
+  const sans = "aaaaaaceeeeiiiinooooouuuuyyoa'";
+  final b = StringBuffer();
+  for (final c in s.split('')) {
+    final m = c.toLowerCase();
+    final i = avec.indexOf(m);
+    b.write(i < 0 ? (m.length == c.length ? m : c) : sans[i]);
+  }
+  return b.toString();
+}
+
+const _debutMarque = '\uE000';
+const _finMarque = '\uE001';
+
+/// Encadre les mots cherchés pour les surligner, sauf dans les lignes d'images
+/// et les adresses de liens.
+String marquerRecherche(String texte, List<String> mots) {
+  if (mots.isEmpty) return texte;
+  return texte.split('\n').map((ligne) {
+    if (ligne.trimLeft().startsWith('![') || ligne.contains('](')) return ligne;
+    final n = normaliserRecherche(ligne);
+    final plages = <(int, int)>[];
+    for (final m in mots) {
+      var i = n.indexOf(m);
+      while (i >= 0) {
+        plages.add((i, i + m.length));
+        i = n.indexOf(m, i + m.length);
+      }
+    }
+    if (plages.isEmpty) return ligne;
+    plages.sort((a, b) => a.$1.compareTo(b.$1));
+    final b = StringBuffer();
+    var pos = 0;
+    for (final (d, f) in plages) {
+      if (d < pos) continue;
+      b
+        ..write(ligne.substring(pos, d))
+        ..write(_debutMarque)
+        ..write(ligne.substring(d, f))
+        ..write(_finMarque);
+      pos = f;
+    }
+    b.write(ligne.substring(pos));
+    return b.toString();
+  }).join('\n');
+}
+
+class _SyntaxeSurligne extends md.InlineSyntax {
+  _SyntaxeSurligne() : super('$_debutMarque([^$_finMarque]*)$_finMarque');
+
+  @override
+  bool onMatch(md.InlineParser parser, Match match) {
+    parser.addNode(md.Element.text('surligne', match[1]!));
+    return true;
+  }
+}
+
+class _ConstructeurSurligne extends MarkdownElementBuilder {
+  _ConstructeurSurligne(this.couleur);
+  final Color couleur;
+
+  @override
+  Widget? visitElementAfterWithContext(BuildContext context, md.Element element, TextStyle? preferredStyle, TextStyle? parentStyle) =>
+      Text.rich(TextSpan(text: element.textContent, style: (parentStyle ?? preferredStyle)?.copyWith(backgroundColor: couleur) ??
+          TextStyle(backgroundColor: couleur)));
+}
+
+class _Guide extends StatefulWidget {
   const _Guide();
+
+  @override
+  State<_Guide> createState() => _GuideState();
+}
+
+class _GuideState extends State<_Guide> {
+  late final Future<List<PartieGuide>> _parties =
+      rootBundle.loadString('assets/guide.md').then(decouperGuide);
+  final _recherche = TextEditingController();
+  final _defilement = ScrollController();
+  List<String> _mots = const [];
+
+  @override
+  void dispose() {
+    _recherche.dispose();
+    _defilement.dispose();
+    super.dispose();
+  }
+
+  void _chercher(String t) {
+    setState(() => _mots = normaliserRecherche(t).split(RegExp(r'\s+')).where((m) => m.length >= 2).toList());
+    if (_defilement.hasClients) _defilement.jumpTo(0);
+  }
+
+  bool _correspond(PartieGuide p) {
+    if (_mots.isEmpty) return true;
+    final n = normaliserRecherche(p.texte);
+    return _mots.every(n.contains);
+  }
+
+  Future<void> _allerA(PartieGuide p) async {
+    if (_mots.isNotEmpty) {
+      _recherche.clear();
+      _chercher('');
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    final c = p.cle.currentContext;
+    if (c != null && c.mounted) {
+      await Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+    }
+  }
+
+  /// Lien interne du guide (« #titre ») : va à la partie qui porte ce titre.
+  void _lien(List<PartieGuide> parties, String? href) {
+    if (href == null) return;
+    if (!href.startsWith('#')) {
+      _ouvrirLien(href);
+      return;
+    }
+    final cible = normaliserRecherche(Uri.decodeComponent(href.substring(1))).replaceAll('-', ' ');
+    for (final p in parties) {
+      if (normaliserRecherche(p.titre).replaceAll(RegExp(r'[^a-z0-9 ]'), '').trim() == cible.trim()) {
+        _allerA(p);
+        return;
+      }
+    }
+  }
+
+  MarkdownStyleSheet _style(ThemeData theme) => MarkdownStyleSheet(
+        a: TextStyle(color: theme.colorScheme.primary, decoration: TextDecoration.underline),
+        code: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
+        strong: const TextStyle(fontWeight: FontWeight.w700),
+        em: const TextStyle(fontStyle: FontStyle.italic),
+        h1: theme.textTheme.headlineMedium,
+        h2: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary),
+        h3: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        h4: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+        h2Padding: const EdgeInsets.only(top: 16),
+        h3Padding: const EdgeInsets.only(top: 8),
+        p: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+        listBullet: theme.textTheme.bodyLarge,
+        blockSpacing: 12,
+        tableHead: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
+        tableBody: theme.textTheme.bodyLarge,
+        tableColumnWidth: const FlexColumnWidth(),
+        tableCellsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        tableBorder: TableBorder.all(color: theme.colorScheme.outlineVariant),
+        tableHeadAlign: TextAlign.left,
+      );
+
+  Widget _sommaire(ThemeData theme, List<PartieGuide> parties, {VoidCallback? apres}) => ListView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: [
+          for (final p in parties)
+            if (p.niveau >= 2)
+              InkWell(
+                onTap: () {
+                  apres?.call();
+                  _allerA(p);
+                },
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(p.niveau == 2 ? 16 : 32, p.niveau == 2 ? 8 : 4, 12, p.niveau == 2 ? 4 : 4),
+                  child: Text(
+                    p.titre,
+                    style: p.niveau == 2
+                        ? theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700, color: theme.colorScheme.primary)
+                        : theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ),
+        ],
+      );
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return FutureBuilder<String>(
-      future: rootBundle.loadString('assets/guide.md'),
+    return FutureBuilder<List<PartieGuide>>(
+      future: _parties,
       builder: (context, s) {
         if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        return LayoutBuilder(
-          builder: (context, c) => Markdown(
-              data: s.data!,
-              selectable: true,
-              padding: margesCentrees(c.maxWidth, 820, const EdgeInsets.fromLTRB(24, 16, 24, 48)),
-              onTapLink: (_, href, _) => _ouvrirLien(href),
-              imageBuilder: (uri, _, alt) => _Capture(chemin: uri.path, legende: _sansEntites(alt)),
-              styleSheet: MarkdownStyleSheet(
-                a: TextStyle(color: theme.colorScheme.primary, decoration: TextDecoration.underline),
-                code: theme.textTheme.bodyMedium?.copyWith(fontFamily: 'monospace'),
-                strong: const TextStyle(fontWeight: FontWeight.w700),
-                em: const TextStyle(fontStyle: FontStyle.italic),
-                h1: theme.textTheme.headlineMedium,
-                h2: theme.textTheme.titleLarge?.copyWith(color: theme.colorScheme.primary),
-                h3: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                h4: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                h3Padding: const EdgeInsets.only(top: 8),
-                p: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
-                listBullet: theme.textTheme.bodyLarge,
-                blockSpacing: 12,
-                tableHead: theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
-                tableBody: theme.textTheme.bodyLarge,
-                tableColumnWidth: const FlexColumnWidth(),
-                tableCellsPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                tableBorder: TableBorder.all(color: theme.colorScheme.outlineVariant),
-                tableHeadAlign: TextAlign.left,
+        final parties = s.data!;
+        final visibles = parties.where(_correspond).toList();
+        final style = _style(theme);
+        final surligne = theme.colorScheme.tertiaryContainer;
+        return LayoutBuilder(builder: (context, c) {
+          final large = c.maxWidth >= 1000;
+          final contenuLargeur = large ? c.maxWidth - 280 : c.maxWidth;
+          final barre = Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(children: [
+              Expanded(
+                child: TextField(
+                  controller: _recherche,
+                  onChanged: _chercher,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: 'Chercher dans le guide',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: _recherche.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Effacer',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              _recherche.clear();
+                              _chercher('');
+                            },
+                          ),
+                  ),
+                ),
+              ),
+              if (!large) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.toc),
+                  label: const Text('Sommaire'),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (f) => SizedBox(
+                      height: MediaQuery.of(f).size.height * 0.75,
+                      child: _sommaire(theme, parties, apres: () => Navigator.of(f).pop()),
+                    ),
+                  ),
+                ),
+              ],
+            ]),
+          );
+          final contenu = SingleChildScrollView(
+            controller: _defilement,
+            padding: margesCentrees(contenuLargeur, 820, const EdgeInsets.fromLTRB(24, 8, 24, 48)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (_mots.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    visibles.isEmpty
+                        ? 'Aucune partie du guide ne contient ces mots.'
+                        : '${visibles.length} partie${visibles.length > 1 ? 's' : ''} du guide contien${visibles.length > 1 ? 'nent' : 't'} ces mots. '
+                            'Touchez un titre du sommaire pour revenir au guide complet.',
+                    style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline),
+                  ),
+                ),
+              for (final p in visibles)
+                Column(key: p.cle, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  if (_mots.isNotEmpty && p.parent != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Text(p.parent!, style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.primary)),
+                    ),
+                  MarkdownBody(
+                    data: marquerRecherche(p.texte, _mots),
+                    selectable: true,
+                    onTapLink: (_, href, _) => _lien(parties, href),
+                    imageBuilder: (uri, _, alt) => _Capture(chemin: uri.path, legende: _sansEntites(alt)),
+                    inlineSyntaxes: [_SyntaxeSurligne()],
+                    builders: {'surligne': _ConstructeurSurligne(surligne)},
+                    styleSheet: style,
+                  ),
+                  const SizedBox(height: 12),
+                ]),
+            ]),
+          );
+          final principal = Column(children: [barre, Expanded(child: contenu)]);
+          if (!large) return principal;
+          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(
+              width: 280,
+              child: DecoratedBox(
+                decoration: BoxDecoration(border: Border(right: BorderSide(color: theme.colorScheme.outlineVariant))),
+                child: _sommaire(theme, parties),
               ),
             ),
-        );
+            Expanded(child: principal),
+          ]);
+        });
       },
     );
   }

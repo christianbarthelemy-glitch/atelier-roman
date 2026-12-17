@@ -41,11 +41,17 @@ class _ChoixDossierRomansState extends State<ChoixDossierRomans> {
   }
 
   Future<void> _lire() async {
-    final d = await dossierRomans();
+    String d;
+    try {
+      d = (await dossierRomans()).path;
+    } catch (e) {
+      d = '';
+      if (mounted) setState(() => _erreur = 'Dossier des romans introuvable : $e. Choisissez-en un autre.');
+    }
     final docs = await dossierDocumentsAndroid();
     if (mounted) {
       setState(() {
-        _dossier = d.path;
+        _dossier = d;
         _documents = docs;
       });
     }
@@ -79,10 +85,24 @@ class _ChoixDossierRomansState extends State<ChoixDossierRomans> {
   /// avec `emporter`, les romans aussi, si le nouveau dossier ne contient encore rien.
   Future<void> _changer(String? nouveau, {bool emporter = false}) async {
     try {
-      final ancien = await dossierRomans();
+      // L'ancien dossier peut être introuvable (dossier par défaut impossible à créer) :
+      // le nouveau choix doit quand même être retenu.
+      Directory? ancien;
+      try {
+        ancien = await dossierRomans();
+      } catch (_) {}
       await Reglages.instance.modifier((r) => r.dossierRomans = nouveau);
       final cible = await dossierRomans();
-      if (cible.path == ancien.path) return;
+      if (ancien != null && cible.path != ancien.path) await _emporter(ancien, cible, emporter);
+      if (mounted) setState(() => _erreur = null);
+    } catch (e) {
+      if (mounted) setState(() => _erreur = 'Erreur : $e');
+    }
+    await _lire();
+  }
+
+  Future<void> _emporter(Directory ancien, Directory cible, bool emporter) async {
+    {
       final vide = await cible.list().where((e) => !e.path.endsWith('${Platform.pathSeparator}.synchro')).isEmpty;
       if (emporter && vide) {
         await _copier(ancien, cible);
@@ -91,11 +111,7 @@ class _ChoixDossierRomansState extends State<ChoixDossierRomans> {
         final nouveauModeles = Directory('${cible.path}${Platform.pathSeparator}$nomDossierModeles');
         if (await ancienModeles.exists() && !await nouveauModeles.exists()) await _copier(ancienModeles, nouveauModeles);
       }
-      if (mounted) setState(() => _erreur = null);
-    } catch (e) {
-      if (mounted) setState(() => _erreur = 'Erreur : $e');
     }
-    await _lire();
   }
 
   static Future<void> _copier(Directory de, Directory vers) async {
