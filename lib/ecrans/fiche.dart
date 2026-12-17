@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'liste_centree.dart';
 
+import '../ia/assistant.dart';
 import '../ia/fiches_ia.dart';
 import '../modele.dart';
 import '../modifications.dart';
@@ -16,6 +18,7 @@ import '../stockage.dart';
 import '../types_relations.dart';
 import 'chronologie.dart' show AnnuaireFiches;
 import 'editeur.dart' show imageDuProjet;
+import 'dialogue_ia.dart';
 import 'fiche_ia.dart';
 import 'icone_ia.dart';
 
@@ -410,6 +413,45 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     super.dispose();
   }
 
+  /// Champs de texte qui peuvent recevoir la description d'une image.
+  static const _cleNotes = '\u0000notes';
+
+  Future<void> _decrireImage(String src) async {
+    final champs = [for (final c in _modele?.champs ?? const <Champ>[]) if (c.sorte == SorteChamp.texte || c.estTexteLong) c];
+    final cibles = {for (final c in champs) c.cle: c.titre, _cleNotes: 'Notes'};
+    bool parle(Champ c) => RegExp(r'descri|physique|apparence|portrait|aspect|visage', caseSensitive: false).hasMatch('${c.cle} ${c.titre}');
+    final cible = champs.where(parle).firstOrNull?.cle ?? champs.where((c) => c.estTexteLong).firstOrNull?.cle ?? _cleNotes;
+    final racine = widget.projet.racine;
+    final chemin = '$racine${Platform.pathSeparator}${src.replaceAll('/', Platform.pathSeparator)}';
+    final r = await DialogueIa.ouvrir(
+      context,
+      action: ActionIa.decrireImage,
+      image: chemin,
+      cibles: cibles,
+      cible: cible,
+      consigne: (o, demande) async => consigneDecrireImage(
+        demande: demande,
+        sujet: _nom,
+        options: o,
+        extraits: o.imiter ? await extraitsDeStyle(widget.projet) : null,
+      ),
+    );
+    if (r == null || !mounted) return;
+    final cle = r.cible ?? cible;
+    if (cle == _cleNotes) {
+      final avant = _notes.text.trimRight();
+      _notes.text = r.remplacer || avant.isEmpty ? r.texte : '$avant\n\n${r.texte}';
+      _planifier();
+      setState(() {});
+    } else {
+      final avant = '${_meta[cle] ?? ''}'.trimRight();
+      final texte = r.remplacer || avant.isEmpty ? r.texte : '$avant\n\n${r.texte}';
+      _controleurTexte(cle).text = texte;
+      _changer(cle, texte);
+    }
+    await _enregistrer();
+  }
+
   Future<void> _choisirImage(String cle) async {
     final f = await openFile(acceptedTypeGroups: const [
       XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']),
@@ -442,6 +484,12 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
                   : const SizedBox(width: 120, height: 120),
             ),
           OutlinedButton(onPressed: () => _choisirImage(champ.cle), child: Text(src == null ? 'Choisir une image…' : 'Changer…')),
+          if (src != null)
+            FilledButton.tonalIcon(
+              onPressed: () => _decrireImage(src),
+              icon: const IconeIa(size: 18),
+              label: const Text("Décrire avec l'IA"),
+            ),
           if (src != null) TextButton(onPressed: () => _changer(champ.cle, null), child: const Text('Retirer')),
         ]),
       ]);

@@ -35,11 +35,22 @@ pub struct RapportSynchro {
     pub supprimes: u32,
     /// Copies créées lors de conflits (chemins relatifs).
     pub conflits: Vec<String>,
+    /// Le cloud n'avait pas changé depuis la dernière synchronisation de cet appareil :
+    /// sa liste de fichiers n'a pas été relue.
+    pub rapide: bool,
+    /// Dernier appareil à avoir modifié le cloud (vide si inconnu), son identifiant et
+    /// l'heure (secondes Unix, horloge de cet appareil-là).
+    pub dernier_appareil: String,
+    pub dernier_appareil_id: String,
+    pub derniere_date: i64,
 }
 
 /// Synchronise `dossier_local` (le dossier des romans) avec `dossier_distant` sur le serveur
 /// (`nextcloud` : adresse d'un Nextcloud ; sinon adresse WebDAV complète).
 /// `horodatage` sert à nommer les copies de conflit (« 2026-12-15 17h20 »).
+/// `appareil_id` et `appareil_nom` identifient cet appareil dans le fichier « dernière
+/// synchronisation » du cloud ; `complete` force la relecture de toute la liste du cloud.
+#[allow(clippy::too_many_arguments)]
 pub fn synchroniser_nextcloud(
     dossier_local: String,
     adresse: String,
@@ -48,6 +59,9 @@ pub fn synchroniser_nextcloud(
     dossier_distant: String,
     horodatage: String,
     nextcloud: bool,
+    appareil_id: String,
+    appareil_nom: String,
+    complete: bool,
 ) -> Result<RapportSynchro, String> {
     FAITS.store(0, Ordering::Relaxed);
     TOTAL.store(0, Ordering::Relaxed);
@@ -56,8 +70,15 @@ pub fn synchroniser_nextcloud(
         FAITS.store(faits as u32, Ordering::Relaxed);
         TOTAL.store(total as u32, Ordering::Relaxed);
     };
-    let r = synchro::synchroniser_suivi(Path::new(&dossier_local), &w, &horodatage, &suivi).map_err(|e| e.to_string())?;
+    let appareil = synchro::Appareil { id: appareil_id, nom: appareil_nom };
+    let r = synchro::synchroniser_suivi(Path::new(&dossier_local), &w, &horodatage, &appareil, complete, &suivi)
+        .map_err(|e| e.to_string())?;
+    let p = r.marqueur.clone().unwrap_or_default();
     Ok(RapportSynchro {
+        rapide: r.rapide,
+        dernier_appareil: p.appareil,
+        dernier_appareil_id: p.appareil_id,
+        derniere_date: p.date,
         envoyes: r.envoyes.len() as u32,
         recus: r.recus.len() as u32,
         supprimes: (r.supprimes_local.len() + r.supprimes_distant.len()) as u32,

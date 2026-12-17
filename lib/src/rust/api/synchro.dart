@@ -16,6 +16,8 @@ AvancementSynchro avancementSynchro() =>
 /// Synchronise `dossier_local` (le dossier des romans) avec `dossier_distant` sur le serveur
 /// (`nextcloud` : adresse d'un Nextcloud ; sinon adresse WebDAV complète).
 /// `horodatage` sert à nommer les copies de conflit (« 2026-12-15 17h20 »).
+/// `appareil_id` et `appareil_nom` identifient cet appareil dans le fichier « dernière
+/// synchronisation » du cloud ; `complete` force la relecture de toute la liste du cloud.
 Future<RapportSynchro> synchroniserNextcloud({
   required String dossierLocal,
   required String adresse,
@@ -24,6 +26,9 @@ Future<RapportSynchro> synchroniserNextcloud({
   required String dossierDistant,
   required String horodatage,
   required bool nextcloud,
+  required String appareilId,
+  required String appareilNom,
+  required bool complete,
 }) => RustLib.instance.api.crateApiSynchroSynchroniserNextcloud(
   dossierLocal: dossierLocal,
   adresse: adresse,
@@ -32,6 +37,9 @@ Future<RapportSynchro> synchroniserNextcloud({
   dossierDistant: dossierDistant,
   horodatage: horodatage,
   nextcloud: nextcloud,
+  appareilId: appareilId,
+  appareilNom: appareilNom,
+  complete: complete,
 );
 
 /// Vérifie l'accès au serveur (et crée le dossier distant s'il n'existe pas).
@@ -76,11 +84,25 @@ class RapportSynchro {
   /// Copies créées lors de conflits (chemins relatifs).
   final List<String> conflits;
 
+  /// Le cloud n'avait pas changé depuis la dernière synchronisation de cet appareil :
+  /// sa liste de fichiers n'a pas été relue.
+  final bool rapide;
+
+  /// Dernier appareil à avoir modifié le cloud (vide si inconnu), son identifiant et
+  /// l'heure (secondes Unix, horloge de cet appareil-là).
+  final String dernierAppareil;
+  final String dernierAppareilId;
+  final PlatformInt64 derniereDate;
+
   const RapportSynchro({
     required this.envoyes,
     required this.recus,
     required this.supprimes,
     required this.conflits,
+    required this.rapide,
+    required this.dernierAppareil,
+    required this.dernierAppareilId,
+    required this.derniereDate,
   });
 
   @override
@@ -88,7 +110,11 @@ class RapportSynchro {
       envoyes.hashCode ^
       recus.hashCode ^
       supprimes.hashCode ^
-      conflits.hashCode;
+      conflits.hashCode ^
+      rapide.hashCode ^
+      dernierAppareil.hashCode ^
+      dernierAppareilId.hashCode ^
+      derniereDate.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -98,5 +124,9 @@ class RapportSynchro {
           envoyes == other.envoyes &&
           recus == other.recus &&
           supprimes == other.supprimes &&
-          conflits == other.conflits;
+          conflits == other.conflits &&
+          rapide == other.rapide &&
+          dernierAppareil == other.dernierAppareil &&
+          dernierAppareilId == other.dernierAppareilId &&
+          derniereDate == other.derniereDate;
 }

@@ -1230,31 +1230,8 @@ class _EditeurSceneState extends State<EditeurScene> {
   }
 
   /// Extraits du manuscrit (autres scènes) pour que l'IA imite le style de l'auteur.
-  Future<String?> _extraitsStyle() async {
-    if (!Reglages.instance.iaImiterStyle) return null;
-    final scenes = [
-      for (final ch in widget.projet.chapitres)
-        for (final sc in ch.scenes)
-          if (sc.chemin != widget.chemin && sc.mots > 80) sc,
-    ]..sort((a, b) => b.mots.compareTo(a.mots));
-    final sb = StringBuffer();
-    final budget = (AssistantIa.instance.contexte * 0.25 * 3.4).round().clamp(800, 6000);
-    for (final sc in scenes.take(4)) {
-      try {
-        final doc = await lireDocument(racine: widget.projet.racine, chemin: sc.chemin);
-        final texte = doc.corps.replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)\{[^}]*\}|[*_=~#>]|<\/?u>|\{align=\w+\}'), '').trim();
-        sb.writeln(texte.length > budget ~/ 3 ? '${texte.substring(0, budget ~/ 3)}…' : texte);
-        sb.writeln();
-      } catch (_) {}
-      if (sb.length > budget) break;
-    }
-    // Aucune autre scène : la scène elle-même sert d'exemple.
-    if (sb.isEmpty) {
-      final t = _controleur!.document.toPlainText();
-      sb.write(t.length > budget ? t.substring(0, budget) : t);
-    }
-    return sb.toString();
-  }
+  Future<String?> _extraitsStyle(bool imiter) async =>
+      imiter ? extraitsDeStyle(widget.projet, exclure: widget.chemin, repli: _controleur!.document.toPlainText()) : null;
 
   Future<void> _actionIa(ActionIa action) async {
     final c = _controleur;
@@ -1281,10 +1258,10 @@ class _EditeurSceneState extends State<EditeurScene> {
       context,
       action: action,
       passage: passage,
-      consigne: () async => switch (action) {
-        ActionIa.reformuler => consigneReformuler(passage, extraits: await _extraitsStyle()),
-        ActionIa.corriger => consigneCorriger(passage),
-        ActionIa.developper => consigneDevelopper(passage, avant: avant, extraits: await _extraitsStyle()),
+      consigne: (o, _) async => switch (action) {
+        ActionIa.reformuler => consigneReformuler(passage, options: o, extraits: await _extraitsStyle(o.imiter)),
+        ActionIa.developper => consigneDevelopper(passage, avant: avant, options: o, extraits: await _extraitsStyle(o.imiter)),
+        _ => consigneCorriger(passage),
       },
     );
     if (r == null || !mounted) return;
@@ -1387,7 +1364,7 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   Widget _boutonsIa(BuildContext context) {
     final etroit = MediaQuery.sizeOf(context).width < 600;
-    String nom(ActionIa a) => switch (a) { ActionIa.reformuler => 'Reformuler', ActionIa.corriger => 'Corriger', ActionIa.developper => 'Développer' };
+    String nom(ActionIa a) => switch (a) { ActionIa.reformuler => 'Reformuler', ActionIa.corriger => 'Corriger', ActionIa.developper => 'Développer', ActionIa.decrireImage => 'Décrire' };
     Widget bouton(ActionIa a, IconData icone) => etroit
         ? IconButton(icon: Icon(icone, size: 20), tooltip: nom(a), onPressed: () => _actionIa(a))
         : TextButton.icon(icon: Icon(icone, size: 18), label: Text(nom(a)), onPressed: () => _actionIa(a));

@@ -163,6 +163,14 @@ En haut d'une fiche, **Générer / compléter** (le cercle « IA »). Décrivez 
 
 L'IA propose une valeur pour chaque champ ; l'ancienne valeur est affichée barrée. **Cochez ce que vous gardez**, puis **Remplir la fiche**. Les images et les liens vers d'autres fiches ne sont jamais touchés. L'IA utilisée est celle choisie dans Réglages → Assistant IA (sur l'appareil ou en ligne).
 
+### Décrire une image avec l'IA
+
+![Décrire le portrait d'une fiche : la demande et les cinq réglages](resource:assets/captures/decrire-image.png)
+
+Sous l'image d'une fiche (un portrait, un lieu…), **Décrire avec l'IA**. Écrivez si vous voulez ce que vous attendez dans **Votre demande**, par exemple « décris juste le visage de la personne » ; laissé vide, l'IA décrit toute l'image. Confirmez ou changez les cinq réglages (style, ton, format, longueur, imiter mon style), puis **Lancer**.
+
+La description s'écrit au fur et à mesure ; retouchez-la si besoin. Choisissez le champ qui la reçoit dans **Mettre la description dans** (un champ comme « Apparence » est proposé d'office, sinon les notes), puis **Ajouter au champ** (à la suite de ce qui y est déjà) ou **Remplacer le champ**. Il faut un modèle qui lit les images : les modèles Gemma 4 conseillés et les services en ligne le font.
+
 ### Q&A avec un personnage
 
 Sur une fiche de personnage, **Q&A** ouvre une discussion : le personnage répond à la première personne, d'après sa fiche, vos notes et le manuscrit. **Situation** (facultatif) plante le décor : « le soir, dans son atelier ». Des questions sont proposées pour commencer.
@@ -289,7 +297,11 @@ Attention : en ligne, le passage ou le chapitre traité est envoyé au service c
 
 Sous le texte, **Synonymes** propose une liste de synonymes pour le mot ou l'expression sélectionné (ou pour le mot sous le curseur), adaptés à la phrase : touchez-en un, retouchez-le si besoin, puis **Remplacer** (ou **Copier**, **Recommencer**, **Fermer**).
 
-**Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection. La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. Le style, le ton, le format de la reformulation et la longueur du développement se règlent dans Réglages → Assistant IA. **Imiter mon style** donne à l'IA des extraits de votre manuscrit comme modèle.
+**Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection.
+
+Avant de lancer **Reformuler** ou **Développer**, la fenêtre montre les cinq réglages de la demande : **Style**, **Ton**, **Format** (longueur identique, plus court, plus long, en dialogue, en narration), **Longueur** (du développement) et **Imiter mon style** (l'IA reçoit des extraits de votre manuscrit comme modèle). Gardez-les ou changez-les, puis **Lancer**. Avec **Proposer ces choix la prochaine fois** coché, vos choix deviennent ceux proposés par défaut ; sinon ils ne valent que pour cette demande. Les choix de départ se règlent dans Réglages → Assistant IA.
+
+La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. **Modifier les réglages** revient aux cinq réglages, **Recommencer** relance avec les mêmes. **Corriger** se lance tout de suite : il ne touche qu'aux fautes.
 
 En bas à droite, le nombre de pages estimé de la scène et du livre, au format choisi dans Réglages → Impression.
 
@@ -339,6 +351,10 @@ Avec Nextcloud :
 3. Faites la même chose sur chaque appareil, avec le même dossier.
 
 La synchronisation se fait à l'ouverture : une fenêtre montre son **avancement** (« Fichier 120 sur 450 ») et vous ne pouvez commencer à travailler qu'une fois qu'elle est finie. Vous partez donc toujours de la dernière version envoyée par vos autres appareils. Sans Internet, la fenêtre le dit : **Réessayer**, ou **Travailler sans synchroniser** (vos modifications partiront à la prochaine synchronisation, et rien ne sera écrasé). Elle se fait aussi au retour à la liste des romans, en fermant les réglages, **en quittant le logiciel** (sur Android : dès que vous changez d'application), et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un fichier a été modifié sur deux appareils, les deux versions sont gardées. La plus récente garde son nom, l'autre devient une copie « (conflit …) ». Sur un appareil qui se synchronise pour la première fois (nouvelle tablette, par exemple), c'est toujours la version du cloud qui garde le nom.
+
+**Vérification rapide.** À chaque synchronisation, Graphiarium laisse sur le cloud un petit fichier « dernière synchronisation » : l'appareil qui l'a faite, l'heure, et une empreinte de tout le contenu. La fois suivante, il lit d'abord ce seul fichier : si l'empreinte est celle que cet appareil a laissée (ou trouvée) la dernière fois, le cloud n'a pas changé depuis. Graphiarium ne relit alors pas la liste de tous les fichiers du cloud : il envoie seulement ce que vous avez modifié ici, et si rien n'a changé, la synchronisation est immédiate (« À jour (rien n'a changé) »). L'heure n'est là que pour vous informer, car les horloges des appareils peuvent différer : c'est l'empreinte qui fait foi. Réglages → **Sauvegarde** indique le nom de cet appareil et le dernier appareil qui a modifié le cloud.
+
+Le bouton **Synchroniser** fait toujours une vérification complète. Utilisez-le si vous avez modifié des fichiers du cloud sans passer par Graphiarium (dans le site de Nextcloud, par exemple) : la vérification rapide ne les verrait pas. Pensez aussi à installer la même version de Graphiarium sur tous vos appareils.
 
 Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de gauche (ou sur **Comparer et choisir**, dans le bandeau rouge d'une copie ouverte). Les deux versions s'affichent côte à côte, avec les passages qui diffèrent surlignés : cliquez sur **Garder cette version** sous celle que vous voulez. L'autre n'est pas effacée : elle est rangée dans le dossier de l'application (`versions-ecartees`), hors synchronisation.
 

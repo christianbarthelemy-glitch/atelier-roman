@@ -337,6 +337,15 @@ impl Distant for WebDav {
         Ok(donnees)
     }
 
+    fn lire_si_present(&self, chemin: &str) -> Resultat<Option<Vec<u8>>> {
+        let (statut, donnees) = self.requete("GET", &self.url(chemin), None, None)?;
+        match statut {
+            200 => Ok(Some(donnees)),
+            404 | 410 => Ok(None),
+            _ => Err(Erreur::Autre(format!("lecture de « {chemin} » refusée ({statut})"))),
+        }
+    }
+
     fn ecrire(&self, chemin: &str, donnees: &[u8]) -> Resultat<()> {
         self.creer_dossiers(chemin)?;
         let (statut, _) = self.requete("PUT", &self.url(chemin), None, Some(donnees))?;

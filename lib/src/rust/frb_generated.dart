@@ -275,6 +275,9 @@ abstract class RustLibApi extends BaseApi {
     required String dossierDistant,
     required String horodatage,
     required bool nextcloud,
+    required String appareilId,
+    required String appareilNom,
+    required bool complete,
   });
 
   Stream<AvancementModele> crateApiIaTelechargerModeleIa({
@@ -1690,6 +1693,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     required String dossierDistant,
     required String horodatage,
     required bool nextcloud,
+    required String appareilId,
+    required String appareilNom,
+    required bool complete,
   }) {
     return handler.executeNormal(
       NormalTask(
@@ -1702,6 +1708,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           sse_encode_String(dossierDistant, serializer);
           sse_encode_String(horodatage, serializer);
           sse_encode_bool(nextcloud, serializer);
+          sse_encode_String(appareilId, serializer);
+          sse_encode_String(appareilNom, serializer);
+          sse_encode_bool(complete, serializer);
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
@@ -1722,6 +1731,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           dossierDistant,
           horodatage,
           nextcloud,
+          appareilId,
+          appareilNom,
+          complete,
         ],
         apiImpl: this,
       ),
@@ -1739,6 +1751,9 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           "dossierDistant",
           "horodatage",
           "nextcloud",
+          "appareilId",
+          "appareilNom",
+          "complete",
         ],
       );
 
@@ -2075,6 +2090,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
+  }
+
+  @protected
   IdeeInfo dco_decode_idee_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -2283,13 +2304,17 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   RapportSynchro dco_decode_rapport_synchro(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
     return RapportSynchro(
       envoyes: dco_decode_u_32(arr[0]),
       recus: dco_decode_u_32(arr[1]),
       supprimes: dco_decode_u_32(arr[2]),
       conflits: dco_decode_list_String(arr[3]),
+      rapide: dco_decode_bool(arr[4]),
+      dernierAppareil: dco_decode_String(arr[5]),
+      dernierAppareilId: dco_decode_String(arr[6]),
+      derniereDate: dco_decode_i_64(arr[7]),
     );
   }
 
@@ -2559,6 +2584,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
   }
 
   @protected
@@ -2870,11 +2901,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_recus = sse_decode_u_32(deserializer);
     var var_supprimes = sse_decode_u_32(deserializer);
     var var_conflits = sse_decode_list_String(deserializer);
+    var var_rapide = sse_decode_bool(deserializer);
+    var var_dernierAppareil = sse_decode_String(deserializer);
+    var var_dernierAppareilId = sse_decode_String(deserializer);
+    var var_derniereDate = sse_decode_i_64(deserializer);
     return RapportSynchro(
       envoyes: var_envoyes,
       recus: var_recus,
       supprimes: var_supprimes,
       conflits: var_conflits,
+      rapide: var_rapide,
+      dernierAppareil: var_dernierAppareil,
+      dernierAppareilId: var_dernierAppareilId,
+      derniereDate: var_derniereDate,
     );
   }
 
@@ -3130,6 +3169,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
   }
 
   @protected
@@ -3397,6 +3442,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.recus, serializer);
     sse_encode_u_32(self.supprimes, serializer);
     sse_encode_list_String(self.conflits, serializer);
+    sse_encode_bool(self.rapide, serializer);
+    sse_encode_String(self.dernierAppareil, serializer);
+    sse_encode_String(self.dernierAppareilId, serializer);
+    sse_encode_i_64(self.derniereDate, serializer);
   }
 
   @protected

@@ -11,6 +11,14 @@
 //!    des deux côtés : rien n'est jamais écrasé ;
 //!  - supprimé d'un côté et inchangé de l'autre → on supprime ;
 //!  - supprimé d'un côté mais modifié de l'autre → on garde la version modifiée.
+//!
+//! Vérification rapide : après chaque synchronisation, un petit fichier
+//! `.graphiarium-synchro.json` est écrit à la racine du dossier distant (appareil,
+//! heure, empreinte de tout le contenu). Si, à la synchronisation suivante, son
+//! empreinte est celle de notre dernière synchronisation, le cloud n'a pas changé
+//! depuis : on ne relit pas la liste de ses fichiers, on n'envoie que ce qui a
+//! changé ici (rien du tout si rien n'a changé). L'heure ne sert qu'à l'affichage :
+//! les horloges des appareils peuvent différer, l'empreinte fait foi.
 
 use crate::{Erreur, Resultat, ecrire_atomique};
 use serde::{Deserialize, Serialize};
@@ -20,6 +28,29 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const DOSSIER_ETAT: &str = ".synchro";
+
+/// Fichier « dernière synchronisation », à la racine du dossier distant.
+pub const MARQUEUR: &str = ".graphiarium-synchro.json";
+
+/// Contenu du fichier « dernière synchronisation ».
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+pub struct Marqueur {
+    /// Identifiant unique de l'appareil qui a fait la synchronisation.
+    pub appareil_id: String,
+    /// Nom lisible de l'appareil (« Yoga », « Android »…).
+    pub appareil: String,
+    /// Heure de la synchronisation (secondes Unix, horloge de cet appareil).
+    pub date: i64,
+    /// Empreinte de tout le contenu synchronisé (chemins et empreintes des fichiers).
+    pub empreinte: String,
+}
+
+/// L'appareil qui synchronise.
+#[derive(Debug, Clone, Default)]
+pub struct Appareil {
+    pub id: String,
+    pub nom: String,
+}
 
 /// Un fichier côté distant.
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +69,10 @@ pub trait Distant {
     fn supprimer(&self, chemin: &str) -> Resultat<()>;
     /// Identifie la destination (adresse + dossier), pour repartir de zéro si elle change.
     fn identite(&self) -> String;
+    /// Lit un fichier s'il existe (None s'il n'existe pas).
+    fn lire_si_present(&self, chemin: &str) -> Resultat<Option<Vec<u8>>> {
+        self.lire(chemin).map(Some)
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -52,6 +87,18 @@ struct Etat {
     fichiers: BTreeMap<String, Base>,
 }
 
+/// Empreinte de tout un état synchronisé : chemins et empreintes des fichiers.
+fn empreinte_globale(fichiers: &BTreeMap<String, Base>) -> String {
+    let mut h = Sha256::new();
+    for (c, b) in fichiers {
+        h.update(c.as_bytes());
+        h.update([0]);
+        h.update(b.empreinte.as_bytes());
+        h.update([b'\n']);
+    }
+    h.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// Résultat d'une synchronisation.
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Rapport {
@@ -61,6 +108,12 @@ pub struct Rapport {
     pub supprimes_distant: Vec<String>,
     /// Copies créées pour les conflits (chemin de la copie).
     pub conflits: Vec<String>,
+    /// Le cloud n'avait pas changé depuis notre dernière synchronisation : sa liste
+    /// de fichiers n'a pas été relue.
+    pub rapide: bool,
+    /// Fichier « dernière synchronisation » du cloud après celle-ci : le dernier appareil
+    /// à avoir modifié le cloud (cet appareil-ci s'il vient d'y changer quelque chose).
+    pub marqueur: Option<Marqueur>,
 }
 
 pub fn empreinte(donnees: &[u8]) -> String {
@@ -133,15 +186,19 @@ fn nom_conflit(chemin: &str, horodatage: &str, existe: impl Fn(&str) -> bool) ->
 
 /// Synchronise `racine` avec `distant`. `horodatage` sert à nommer les copies de conflit.
 pub fn synchroniser(racine: &Path, distant: &dyn Distant, horodatage: &str) -> Resultat<Rapport> {
-    synchroniser_suivi(racine, distant, horodatage, &|_, _| {})
+    synchroniser_suivi(racine, distant, horodatage, &Appareil::default(), false, &|_, _| {})
 }
 
 /// Comme [synchroniser], en signalant l'avancement : `suivi(fichiers examinés, total)`
 /// (total = 0 pendant la lecture de la liste des fichiers du serveur).
+/// `complete` : relire toute la liste du cloud même si son fichier « dernière
+/// synchronisation » dit qu'il n'a pas changé.
 pub fn synchroniser_suivi(
     racine: &Path,
     distant: &dyn Distant,
     horodatage: &str,
+    appareil: &Appareil,
+    complete: bool,
     suivi: &dyn Fn(usize, usize),
 ) -> Resultat<Rapport> {
     suivi(0, 0);
@@ -156,12 +213,27 @@ pub fn synchroniser_suivi(
         etat = Etat { destination: distant.identite(), fichiers: BTreeMap::new() };
     }
 
-    let distants = distant.lister()?;
+    let precedente: Option<Marqueur> = distant
+        .lire_si_present(MARQUEUR)?
+        .and_then(|d| serde_json::from_slice(&d).ok());
+    let globale_avant = empreinte_globale(&etat.fichiers);
+    // Le cloud est tel que nous l'avons laissé : inutile de relire sa liste.
+    let rapide = !complete
+        && !etat.fichiers.is_empty()
+        && precedente.as_ref().is_some_and(|m| m.empreinte == globale_avant);
+    let distants: BTreeMap<String, EntreeDistante> = if rapide {
+        etat.fichiers
+            .iter()
+            .map(|(c, b)| (c.clone(), EntreeDistante { etag: b.etag.clone(), modifie: None }))
+            .collect()
+    } else {
+        distant.lister()?
+    };
     let locaux = lister_local(racine)?;
 
     // Garde-fou : un dossier distant vide alors qu'on avait synchronisé beaucoup de
     // fichiers ressemble à une erreur (mauvais dossier, serveur vidé) : on ne supprime rien.
-    let distant_vide_suspect = distants.is_empty() && etat.fichiers.len() > 3;
+    let distant_vide_suspect = !distants.keys().any(|c| chemin_distant_valide(c)) && etat.fichiers.len() > 3;
     if distant_vide_suspect {
         return Err(Erreur::Autre(
             "Le dossier distant est vide alors qu'il contenait vos fichiers lors de la dernière synchronisation. \
@@ -170,7 +242,7 @@ pub fn synchroniser_suivi(
         ));
     }
 
-    let mut rapport = Rapport::default();
+    let mut rapport = Rapport { rapide, marqueur: precedente.clone(), ..Rapport::default() };
     let mut nouvelle_base: BTreeMap<String, Base> = BTreeMap::new();
     let mut envoyes: BTreeSet<String> = BTreeSet::new();
     let mut tous: BTreeSet<String> = BTreeSet::new();
@@ -288,6 +360,19 @@ pub fn synchroniser_suivi(
         }
     }
 
+    // Fichier « dernière synchronisation » : réécrit quand le contenu du cloud a changé
+    // (ou qu'il n'en avait pas encore).
+    let globale = empreinte_globale(&nouvelle_base);
+    if precedente.as_ref().is_none_or(|m| m.empreinte != globale) {
+        let date = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0);
+        let m = Marqueur { appareil_id: appareil.id.clone(), appareil: appareil.nom.clone(), date, empreinte: globale };
+        distant.ecrire(MARQUEUR, serde_json::to_string_pretty(&m)?.as_bytes())?;
+        rapport.marqueur = Some(m);
+    }
+
     etat.fichiers = nouvelle_base;
     ecrire_atomique(&fichier_etat, serde_json::to_string_pretty(&etat)?.as_bytes())?;
     Ok(rapport)
@@ -305,6 +390,9 @@ pub mod tests {
         /// Dates de modification imposées (sinon : aucune date).
         pub dates: RefCell<BTreeMap<String, i64>>,
         compteur: RefCell<u32>,
+        /// Nombre de fois où la liste des fichiers a été lue, et de fichiers lus.
+        pub listes: RefCell<u32>,
+        pub lectures: RefCell<u32>,
     }
 
     impl Memoire {
@@ -320,10 +408,15 @@ pub mod tests {
 
     impl Distant for Memoire {
         fn lister(&self) -> Resultat<BTreeMap<String, EntreeDistante>> {
+            *self.listes.borrow_mut() += 1;
             Ok(self.fichiers.borrow().iter().map(|(c, (_, n))| (c.clone(), EntreeDistante { etag: format!("e{n}"), modifie: self.dates.borrow().get(c).copied() })).collect())
         }
         fn lire(&self, c: &str) -> Resultat<Vec<u8>> {
+            *self.lectures.borrow_mut() += 1;
             Ok(self.fichiers.borrow()[c].0.clone())
+        }
+        fn lire_si_present(&self, c: &str) -> Resultat<Option<Vec<u8>>> {
+            Ok(self.fichiers.borrow().get(c).map(|(d, _)| d.clone()))
         }
         fn ecrire(&self, c: &str, d: &[u8]) -> Resultat<()> {
             self.poser(c, d);
@@ -368,8 +461,12 @@ pub mod tests {
         assert_eq!(r.recus, ["Roman/manuscrit/s1.md"]);
         assert_eq!(lire(&a, "Roman/manuscrit/s1.md").unwrap(), "deux");
 
-        // Rien n'a changé : rien ne se passe.
-        assert_eq!(synchroniser(&a, &serveur, "t3").unwrap(), Rapport::default());
+        // Rien n'a changé : rien ne se passe, et la liste du cloud n'est même pas relue.
+        let listes = *serveur.listes.borrow();
+        let r = synchroniser(&a, &serveur, "t3").unwrap();
+        assert!(r.rapide);
+        assert_eq!(Rapport { rapide: false, marqueur: None, ..r }, Rapport::default());
+        assert_eq!(*serveur.listes.borrow(), listes);
 
         // Les deux modifient le même fichier : conflit, les deux versions sont gardées.
         fs::write(a.join("Roman/manuscrit/s1.md"), "version A").unwrap();
@@ -445,7 +542,9 @@ pub mod tests {
         serveur.dates.borrow_mut().insert("fiche.md".into(), 31_536_000);
         fs::write(tmp.path().join("scene.md"), "vieux texte").unwrap();
         fs::write(tmp.path().join("fiche.md"), "fiche a jour").unwrap();
-        let r = synchroniser(tmp.path(), &serveur, "t").unwrap();
+        // Modifiés sur le cloud hors de Graphiarium (fichier « dernière synchro » inchangé) :
+        // seule une vérification complète les voit.
+        let r = synchroniser_suivi(tmp.path(), &serveur, "t", &Appareil::default(), true, &|_, _| {}).unwrap();
         assert_eq!(r.conflits, ["fiche (conflit t).md", "scene (conflit t).md"]);
         assert_eq!(lire(tmp.path(), "scene.md").unwrap(), "texte retravaille");
         assert_eq!(lire(tmp.path(), "scene (conflit t).md").unwrap(), "vieux texte");
@@ -472,5 +571,53 @@ pub mod tests {
         assert_eq!(r.conflits, ["Roman/manuscrit/001-le-quai (conflit t).md"]);
         assert_eq!(lire(tmp.path(), "Roman/manuscrit/001-le-quai.md").unwrap(), "texte retravaille");
         assert_eq!(serveur.contenu("Roman/manuscrit/001-le-quai.md").unwrap(), "texte retravaille");
+    }
+
+    #[test]
+    fn verification_rapide_grace_au_fichier_derniere_synchro() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = (tmp.path().join("A"), tmp.path().join("B"));
+        let serveur = Memoire::default();
+        let yoga = Appareil { id: "id-yoga".into(), nom: "Yoga".into() };
+        let tab = Appareil { id: "id-tab".into(), nom: "Tab S8".into() };
+        let sync = |r: &Path, app: &Appareil| synchroniser_suivi(r, &serveur, "t", app, false, &|_, _| {}).unwrap();
+        fs::create_dir_all(&a).unwrap();
+        fs::write(a.join("s1.md"), "un").unwrap();
+        fs::write(a.join("s2.md"), "deux").unwrap();
+        let r = sync(&a, &yoga);
+        assert!(!r.rapide && r.marqueur.as_ref().is_some_and(|m| m.appareil == "Yoga"));
+        let m: Marqueur = serde_json::from_str(&serveur.contenu(MARQUEUR).unwrap()).unwrap();
+        assert_eq!((m.appareil_id.as_str(), m.appareil.as_str()), ("id-yoga", "Yoga"));
+        // Le fichier « dernière synchro » n'est jamais copié dans les romans.
+        sync(&b, &tab);
+        assert!(!b.join(MARQUEUR).exists());
+        assert_eq!(lire(&b, "s2.md").unwrap(), "deux");
+
+        // Rien de changé : ni liste, ni lecture, ni écriture.
+        let (listes, lectures, ecrits) = (*serveur.listes.borrow(), *serveur.lectures.borrow(), serveur.fichiers.borrow().len());
+        let r = sync(&a, &yoga);
+        assert!(r.rapide && r.envoyes.is_empty() && r.recus.is_empty());
+        // La tablette n'a rien changé au cloud : le dernier à l'avoir modifié reste Yoga.
+        assert_eq!(r.marqueur.unwrap().appareil, "Yoga");
+        assert_eq!((*serveur.listes.borrow(), *serveur.lectures.borrow(), serveur.fichiers.borrow().len()), (listes, lectures, ecrits));
+
+        // Modifié ici seulement : on envoie sans relire la liste avant.
+        fs::write(a.join("s1.md"), "un bis").unwrap();
+        let r = sync(&a, &yoga);
+        assert!(r.rapide);
+        assert_eq!(r.envoyes, ["s1.md"]);
+        assert_eq!(serveur.contenu("s1.md").unwrap(), "un bis");
+
+        // La tablette voit que le cloud a changé (autre empreinte) : vérification complète.
+        let r = sync(&b, &tab);
+        assert!(!r.rapide);
+        assert_eq!(r.recus, ["s1.md"]);
+        assert_eq!(r.marqueur.unwrap().appareil, "Yoga");
+        // Puis tout le monde est à jour.
+        assert!(sync(&a, &yoga).rapide);
+        assert!(sync(&b, &tab).rapide);
+        // Une vérification complète reste possible.
+        let r = synchroniser_suivi(&a, &serveur, "t", &yoga, true, &|_, _| {}).unwrap();
+        assert!(!r.rapide && r.recus.is_empty() && r.envoyes.is_empty());
     }
 }

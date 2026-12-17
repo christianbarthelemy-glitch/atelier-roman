@@ -78,7 +78,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 
    ```
    Status: install ok installed
-   Version: 0.25.0
+   Version: 0.26.0
    ```
 
 4. Lancez **Graphiarium** depuis le menu des applications (touche **Super**, tapez « Graphiarium »), ou dans le terminal :

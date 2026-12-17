@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../reglages.dart';
 import '../src/rust/api/ia.dart';
+import '../src/rust/api/projet.dart';
 import 'en_ligne.dart';
 import 'modeles.dart';
 
@@ -42,6 +43,38 @@ const longueursIa = <String, String>{
   'moyen': 'Moyen (≈ deux fois plus long)',
   'long': 'Long (≈ trois fois plus long)',
 };
+
+/// Les cinq réglages de rédaction (style, ton, format, longueur, imiter mon
+/// style), proposés avant chaque reformulation, développement ou description
+/// d'image. Les valeurs par défaut viennent des réglages de l'assistant.
+class OptionsIa {
+  OptionsIa({required this.style, required this.ton, required this.format, required this.longueur, required this.imiter});
+
+  factory OptionsIa.depuisReglages() {
+    final r = Reglages.instance;
+    return OptionsIa(style: r.iaStyle, ton: r.iaTon, format: r.iaFormat, longueur: r.iaLongueur, imiter: r.iaImiterStyle);
+  }
+
+  String style;
+  String ton;
+  String format;
+  String longueur;
+  bool imiter;
+
+  OptionsIa copie() => OptionsIa(style: style, ton: ton, format: format, longueur: longueur, imiter: imiter);
+
+  /// En fait les réglages par défaut des prochaines demandes.
+  void memoriser() => Reglages.instance.modifier((r) {
+        r.iaStyle = style;
+        r.iaTon = ton;
+        r.iaFormat = format;
+        r.iaLongueur = longueur;
+        r.iaImiterStyle = imiter;
+      });
+
+  String get _style => stylesIa[style]?.toLowerCase() ?? 'littéraire';
+  String get _ton => tonsIa[ton]?.toLowerCase() ?? 'neutre';
+}
 
 /// Estimation grossière du nombre de jetons d'un texte français.
 int jetonsEstimes(String texte) => (texte.length / 3.4).ceil();
@@ -194,9 +227,9 @@ String _exemplesStyle(String? extraits) => extraits == null || extraits.trim().i
     : "\n\nVoici des extraits du manuscrit de l'auteur. Imite fidèlement sa voix, son vocabulaire, "
         "la longueur de ses phrases et son rythme :\n<<<\n${extraits.trim()}\n>>>";
 
-List<MessageIa> consigneReformuler(String texte, {String? extraits}) {
-  final r = Reglages.instance;
-  final format = switch (r.iaFormat) {
+List<MessageIa> consigneReformuler(String texte, {OptionsIa? options, String? extraits}) {
+  final o = options ?? OptionsIa.depuisReglages();
+  final format = switch (o.format) {
     'court' => 'Le résultat doit être nettement plus court que l\'original.',
     'long' => 'Le résultat peut être un peu plus long que l\'original.',
     'dialogue' => 'Transforme le passage en scène dialoguée, avec des tirets de dialogue.',
@@ -205,8 +238,7 @@ List<MessageIa> consigneReformuler(String texte, {String? extraits}) {
   };
   return [
     _sys(_systeme + _exemplesStyle(extraits)),
-    _user('Reformule ce passage dans un style ${stylesIa[r.iaStyle]?.toLowerCase() ?? 'littéraire'}, '
-        'sur un ton ${tonsIa[r.iaTon]?.toLowerCase() ?? 'neutre'}. $format '
+    _user('Reformule ce passage dans un style ${o._style}, sur un ton ${o._ton}. $format '
         'Garde le sens, les personnages et les événements.\n\nPassage :\n<<<\n$texte\n>>>'),
   ];
 }
@@ -242,20 +274,49 @@ List<MessageIa> consigneCorriger(String texte) => [
           'Rends le passage corrigé en entier.\n\nPassage :\n<<<\n$texte\n>>>'),
     ];
 
-List<MessageIa> consigneDevelopper(String texte, {String? avant, String? extraits}) {
-  final r = Reglages.instance;
-  final longueur = switch (r.iaLongueur) {
-    'court' => 'environ une fois et demie plus long',
-    'long' => 'environ trois fois plus long',
-    _ => 'environ deux fois plus long',
-  };
+String _longueurDeveloppement(String longueur) => switch (longueur) {
+      'court' => 'environ une fois et demie plus long',
+      'long' => 'environ trois fois plus long',
+      _ => 'environ deux fois plus long',
+    };
+
+/// Consigne de forme tirée du format choisi, pour le développement et la description.
+String _formeDe(String format) => switch (format) {
+      'dialogue' => ' Fais-le sous forme de scène dialoguée, avec des tirets de dialogue.',
+      'narration' => ' Écris-le en narration, sans dialogue.',
+      _ => '',
+    };
+
+List<MessageIa> consigneDevelopper(String texte, {String? avant, OptionsIa? options, String? extraits}) {
+  final o = options ?? OptionsIa.depuisReglages();
   return [
     _sys(_systeme + _exemplesStyle(extraits)),
-    _user('Développe ce passage pour qu\'il soit $longueur : ajoute des détails sensoriels, les pensées et les gestes '
-        'des personnages, sans inventer d\'événement qui change l\'histoire. Style ${stylesIa[r.iaStyle]?.toLowerCase()}, '
-        'ton ${tonsIa[r.iaTon]?.toLowerCase()}.'
+    _user('Développe ce passage pour qu\'il soit ${_longueurDeveloppement(o.longueur)} : ajoute des détails sensoriels, '
+        'les pensées et les gestes des personnages, sans inventer d\'événement qui change l\'histoire. '
+        'Style ${o._style}, ton ${o._ton}.${_formeDe(o.format)}'
         '${avant == null || avant.trim().isEmpty ? '' : '\n\nCe qui précède (pour le contexte, à ne pas réécrire) :\n<<<\n$avant\n>>>'}'
         '\n\nPassage à développer :\n<<<\n$texte\n>>>'),
+  ];
+}
+
+/// Décrire une image (portrait, lieu, objet…) pour une fiche. [demande] :
+/// ce que l'utilisateur veut précisément (« décris juste le visage »).
+List<MessageIa> consigneDecrireImage({String? demande, String? sujet, OptionsIa? options, String? extraits}) {
+  final o = options ?? OptionsIa.depuisReglages();
+  final mots = switch (o.longueur) {
+    'court' => 'en 60 mots environ',
+    'long' => 'en 250 mots environ',
+    _ => 'en 130 mots environ',
+  };
+  final quoi = demande == null || demande.trim().isEmpty
+      ? 'Décris ce que montre cette image, comme le ferait un romancier qui la prend pour modèle : '
+          'apparence, détails marquants, couleurs, lumière, atmosphère.'
+      : 'Voici ce que l\'auteur attend de la description : ${demande.trim()}';
+  return [
+    _sys(_systeme + _exemplesStyle(extraits)),
+    _user('$quoi${sujet == null || sujet.trim().isEmpty ? '' : '\nCette image illustre la fiche « ${sujet.trim()} » du roman.'}\n'
+        'Écris la description $mots, dans un style ${o._style}, sur un ton ${o._ton}.${_formeDe(o.format)} '
+        'Décris seulement ce qui se voit, sans inventer de nom ni d\'histoire, et sans parler de « l\'image » ou de « la photo ».'),
   ];
 }
 
@@ -312,4 +373,28 @@ List<String> decouper(String texte, int jetonsMax) {
   }
   if (reste.trim().isNotEmpty) morceaux.add(reste.trim());
   return morceaux;
+}
+
+/// Extraits du manuscrit (les scènes les plus longues, sauf [exclure]) pour
+/// que l'IA imite le style de l'auteur. [repli] sert si le roman n'a pas
+/// d'autre scène.
+Future<String> extraitsDeStyle(ProjetInfo projet, {String? exclure, String repli = ''}) async {
+  final scenes = [
+    for (final ch in projet.chapitres)
+      for (final sc in ch.scenes)
+        if (sc.chemin != exclure && sc.mots > 80) sc,
+  ]..sort((a, b) => b.mots.compareTo(a.mots));
+  final sb = StringBuffer();
+  final budget = (AssistantIa.instance.contexte * 0.25 * 3.4).round().clamp(800, 6000);
+  for (final sc in scenes.take(4)) {
+    try {
+      final doc = await lireDocument(racine: projet.racine, chemin: sc.chemin);
+      final texte = doc.corps.replaceAll(RegExp(r'!\[[^\]]*\]\([^)]*\)\{[^}]*\}|[*_=~#>]|<\/?u>|\{align=\w+\}'), '').trim();
+      sb.writeln(texte.length > budget ~/ 3 ? '${texte.substring(0, budget ~/ 3)}…' : texte);
+      sb.writeln();
+    } catch (_) {}
+    if (sb.length > budget) break;
+  }
+  if (sb.isEmpty) sb.write(repli.length > budget ? repli.substring(0, budget) : repli);
+  return sb.toString();
 }

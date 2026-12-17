@@ -1565,6 +1565,9 @@ fn wire__crate__api__synchro__synchroniser_nextcloud_impl(
             let api_dossier_distant = <String>::sse_decode(&mut deserializer);
             let api_horodatage = <String>::sse_decode(&mut deserializer);
             let api_nextcloud = <bool>::sse_decode(&mut deserializer);
+            let api_appareil_id = <String>::sse_decode(&mut deserializer);
+            let api_appareil_nom = <String>::sse_decode(&mut deserializer);
+            let api_complete = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
@@ -1576,6 +1579,9 @@ fn wire__crate__api__synchro__synchroniser_nextcloud_impl(
                         api_dossier_distant,
                         api_horodatage,
                         api_nextcloud,
+                        api_appareil_id,
+                        api_appareil_nom,
+                        api_complete,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1938,6 +1944,13 @@ impl SseDecode for i32 {
     }
 }
 
+impl SseDecode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i64::<NativeEndian>().unwrap()
+    }
+}
+
 impl SseDecode for crate::api::idees::IdeeInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2266,11 +2279,19 @@ impl SseDecode for crate::api::synchro::RapportSynchro {
         let mut var_recus = <u32>::sse_decode(deserializer);
         let mut var_supprimes = <u32>::sse_decode(deserializer);
         let mut var_conflits = <Vec<String>>::sse_decode(deserializer);
+        let mut var_rapide = <bool>::sse_decode(deserializer);
+        let mut var_dernierAppareil = <String>::sse_decode(deserializer);
+        let mut var_dernierAppareilId = <String>::sse_decode(deserializer);
+        let mut var_derniereDate = <i64>::sse_decode(deserializer);
         return crate::api::synchro::RapportSynchro {
             envoyes: var_envoyes,
             recus: var_recus,
             supprimes: var_supprimes,
             conflits: var_conflits,
+            rapide: var_rapide,
+            dernier_appareil: var_dernierAppareil,
+            dernier_appareil_id: var_dernierAppareilId,
+            derniere_date: var_derniereDate,
         };
     }
 }
@@ -2858,6 +2879,10 @@ impl flutter_rust_bridge::IntoDart for crate::api::synchro::RapportSynchro {
             self.recus.into_into_dart().into_dart(),
             self.supprimes.into_into_dart().into_dart(),
             self.conflits.into_into_dart().into_dart(),
+            self.rapide.into_into_dart().into_dart(),
+            self.dernier_appareil.into_into_dart().into_dart(),
+            self.dernier_appareil_id.into_into_dart().into_dart(),
+            self.derniere_date.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3105,6 +3130,13 @@ impl SseEncode for i32 {
     }
 }
 
+impl SseEncode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
+    }
+}
+
 impl SseEncode for crate::api::idees::IdeeInfo {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3349,6 +3381,10 @@ impl SseEncode for crate::api::synchro::RapportSynchro {
         <u32>::sse_encode(self.recus, serializer);
         <u32>::sse_encode(self.supprimes, serializer);
         <Vec<String>>::sse_encode(self.conflits, serializer);
+        <bool>::sse_encode(self.rapide, serializer);
+        <String>::sse_encode(self.dernier_appareil, serializer);
+        <String>::sse_encode(self.dernier_appareil_id, serializer);
+        <i64>::sse_encode(self.derniere_date, serializer);
     }
 }
 
