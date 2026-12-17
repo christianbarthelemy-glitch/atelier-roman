@@ -683,6 +683,22 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
           },
         ),
         if (_active) ...[
+          FutureBuilder(
+            future: s.appareil(),
+            builder: (context, a) {
+              if (!a.hasData) return const SizedBox.shrink();
+              final d = s.derniereModification;
+              final quand = d == null
+                  ? ''
+                  : ', le ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year} à '
+                      '${d.hour.toString().padLeft(2, '0')}h${d.minute.toString().padLeft(2, '0')}';
+              return Text(
+                'Cet appareil : ${a.data!.nom} (n° ${a.data!.id.substring(0, 8)}).'
+                '${s.dernierAppareil == null ? '' : ' Dernière modification du cloud : ${s.dernierAppareil}$quand.'}',
+                style: theme.textTheme.bodySmall,
+              );
+            },
+          ),
           const SizedBox(height: 8),
           SegmentedButton<String>(
             segments: const [

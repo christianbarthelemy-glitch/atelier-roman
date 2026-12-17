@@ -715,7 +715,7 @@ class _EcranProjetState extends State<EcranProjet> {
     if (!mounted) return;
     try {
       final messager = ScaffoldMessenger.of(context);
-      if (await synchroniserAvecMessage(context, onRegler: _ouvrirConflits)) {
+      if (await synchroniserAvecMessage(context, onRegler: _ouvrirConflits, complete: true)) {
         messager.showSnackBar(SnackBar(content: Text('Synchronisation terminée : ${Synchro.instance.resume}')));
       }
       await _recharger();

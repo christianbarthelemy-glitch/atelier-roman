@@ -40,14 +40,14 @@ class _EcranAccueilState extends State<EcranAccueil> {
 
   /// Synchronise avec le cloud (si configuré) puis relit la liste des romans. Au lancement
   /// du logiciel, on attend la fin de la synchronisation avant de laisser travailler.
-  Future<void> _synchroniser() async {
+  Future<void> _synchroniser({bool complete = false}) async {
     if (!Synchro.instance.configuree || !mounted) return;
     if (!Synchro.instance.demarrageFait) {
       await synchroniserAuDemarrage(context);
       if (mounted) await _rafraichir();
       return;
     }
-    if (await synchroniserAvecMessage(context)) await _rafraichir();
+    if (await synchroniserAvecMessage(context, complete: complete)) await _rafraichir();
   }
 
   Future<void> _rafraichir() async {
@@ -381,7 +381,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
                             ),
                           ),
                           TextButton.icon(
-                            onPressed: s.etat == EtatSynchro.enCours ? null : _synchroniser,
+                            onPressed: s.etat == EtatSynchro.enCours ? null : () => _synchroniser(complete: true),
                             icon: const Icon(Icons.sync, size: 18),
                             label: const Text('Synchroniser'),
                           ),

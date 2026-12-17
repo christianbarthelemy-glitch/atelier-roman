@@ -4,6 +4,7 @@
 // compte-nextcloud.json, dans le dossier de l'application, lisible par vous seul.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -139,19 +140,58 @@ class Synchro extends ChangeNotifier {
       )
       .then((n) => n);
 
-  /// Lance une synchronisation (ou attend celle en cours). Renvoie null si elle n'est pas configurée.
-  Future<rust.RapportSynchro?> lancer() {
-    if (!configuree) return Future.value(null);
-    return _enCours ??= _lancer().whenComplete(() => _enCours = null);
+  /// Identité de cet appareil (identifiant tiré au sort une fois pour toutes, et nom),
+  /// écrite dans le fichier « dernière synchronisation » du cloud.
+  ({String id, String nom})? _appareil;
+
+  Future<({String id, String nom})> appareil() async {
+    if (_appareil != null) return _appareil!;
+    final f = File('${(await _fichierCompte()).parent.path}${Platform.pathSeparator}appareil.json');
+    String? id;
+    try {
+      id = (jsonDecode(await f.readAsString()) as Map)['id'] as String?;
+    } catch (_) {}
+    if (id == null || id.isEmpty) {
+      final r = Random.secure();
+      id = List.generate(16, (_) => r.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+      try {
+        await f.parent.create(recursive: true);
+        await f.writeAsString(jsonEncode({'id': id}));
+      } catch (_) {}
+    }
+    String nom;
+    try {
+      nom = Platform.isAndroid ? 'Android' : Platform.localHostname;
+    } catch (_) {
+      nom = Platform.operatingSystem;
+    }
+    if (nom.isEmpty || nom == 'localhost') nom = Platform.operatingSystem;
+    return _appareil = (id: id, nom: nom);
   }
 
-  Future<rust.RapportSynchro?> _lancer() async {
+  /// Dernier appareil à avoir modifié le cloud, et quand (heure de cet appareil-là).
+  String? dernierAppareil;
+  DateTime? derniereModification;
+
+  /// La dernière synchronisation n'a pas eu à relire la liste du cloud.
+  bool rapide = false;
+
+  /// Lance une synchronisation (ou attend celle en cours). Renvoie null si elle n'est pas configurée.
+  /// `complete` : relire toute la liste du cloud même si rien n'y a changé d'après le
+  /// fichier « dernière synchronisation » (synchronisation demandée à la main).
+  Future<rust.RapportSynchro?> lancer({bool complete = false}) {
+    if (!configuree) return Future.value(null);
+    return _enCours ??= _lancer(complete).whenComplete(() => _enCours = null);
+  }
+
+  Future<rust.RapportSynchro?> _lancer(bool complete) async {
     etat = EtatSynchro.enCours;
     message = 'Synchronisation…';
     notifyListeners();
     try {
       await Future.wait([..._enregistrements]);
       final dossier = (await dossierRomans()).path;
+      final app = await appareil();
       final r = await rust.synchroniserNextcloud(
         dossierLocal: dossier,
         adresse: compte.adresse,
@@ -160,8 +200,18 @@ class Synchro extends ChangeNotifier {
         dossierDistant: compte.dossier,
         horodatage: horodatage(DateTime.now()),
         nextcloud: compte.nextcloud,
+        appareilId: app.id,
+        appareilNom: app.nom,
+        complete: complete,
       );
       derniere = DateTime.now();
+      rapide = r.rapide;
+      if (r.dernierAppareil.isNotEmpty || r.dernierAppareilId.isNotEmpty) {
+        dernierAppareil = r.dernierAppareilId == app.id
+            ? 'cet appareil'
+            : (r.dernierAppareil.isEmpty ? 'un autre appareil' : r.dernierAppareil);
+        derniereModification = r.derniereDate > 0 ? DateTime.fromMillisecondsSinceEpoch(r.derniereDate * 1000) : null;
+      }
       etat = EtatSynchro.reussie;
       Modifications.instance.synchronise();
       final parties = [
@@ -170,7 +220,7 @@ class Synchro extends ChangeNotifier {
         if (r.supprimes > 0) '${r.supprimes} supprimé${r.supprimes > 1 ? 's' : ''}',
         if (r.conflits.isNotEmpty) '${r.conflits.length} conflit${r.conflits.length > 1 ? 's' : ''}',
       ];
-      message = parties.isEmpty ? 'À jour' : parties.join(', ');
+      message = parties.isEmpty ? (r.rapide ? 'À jour (rien n\'a changé)' : 'À jour') : parties.join(', ');
       notifyListeners();
       return r;
     } catch (e) {
@@ -198,11 +248,12 @@ class Synchro extends ChangeNotifier {
 
 /// Lance la synchronisation et affiche le résultat (conflits, erreurs) en bas de l'écran.
 /// `onRegler` ouvre l'écran des conflits (par défaut, il est simplement ouvert par-dessus).
-Future<bool> synchroniserAvecMessage(BuildContext context, {VoidCallback? onRegler}) async {
+/// `complete` : vérification complète du cloud (bouton « Synchroniser »).
+Future<bool> synchroniserAvecMessage(BuildContext context, {VoidCallback? onRegler, bool complete = false}) async {
   final messager = ScaffoldMessenger.of(context);
   final navigateur = Navigator.of(context);
   try {
-    final r = await Synchro.instance.lancer();
+    final r = await Synchro.instance.lancer(complete: complete);
     if (r == null) return false;
     signalerConflits(messager, navigateur, r, onRegler: onRegler);
     return true;
