@@ -178,6 +178,7 @@ class _EcranUniversState extends State<EcranUnivers> {
                     itemBuilder: (context, i) => _Carte(
                       carte: cartes[i],
                       racine: widget.projet.racine,
+                      chapitres: sansScenes(widget.projet.niveaux ?? r.niveaux),
                       onTap: () => widget.onOuvrirFiche(cartes[i].chemin),
                     ),
                   ),
@@ -187,9 +188,12 @@ class _EcranUniversState extends State<EcranUnivers> {
 }
 
 class _Carte extends StatelessWidget {
-  const _Carte({required this.carte, required this.racine, required this.onTap});
+  const _Carte({required this.carte, required this.racine, required this.chapitres, required this.onTap});
   final CarteFiche carte;
   final String racine;
+
+  /// Structure « Chapitre » seul : chaque chapitre est une scène cachée, on parle de chapitres.
+  final bool chapitres;
   final VoidCallback onTap;
 
   @override
@@ -199,7 +203,7 @@ class _Carte extends StatelessWidget {
     final c = carte;
     final compteurs = [
       if (r.carteRelations && c.relations > 0) '${c.relations} relation${c.relations > 1 ? 's' : ''}',
-      if (r.carteScenes && c.scenes > 0) '${c.scenes} scène${c.scenes > 1 ? 's' : ''}',
+      if (r.carteScenes && c.scenes > 0) '${c.scenes} ${chapitres ? 'chapitre' : 'scène'}${c.scenes > 1 ? 's' : ''}',
     ];
     return Card.outlined(
       clipBehavior: Clip.antiAlias,

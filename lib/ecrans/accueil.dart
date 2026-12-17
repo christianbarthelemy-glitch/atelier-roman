@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../src/rust/api/projet.dart';
@@ -332,11 +333,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              padding: const EdgeInsets.all(24),
+        child: ListeCentree(largeurMax: 560, padding: const EdgeInsets.all(24),
               children: [
                 const SizedBox(height: 32),
                 Row(
@@ -517,8 +514,6 @@ class _EcranAccueilState extends State<EcranAccueil> {
                 ],
               ],
             ),
-          ),
-        ),
       ),
     );
   }

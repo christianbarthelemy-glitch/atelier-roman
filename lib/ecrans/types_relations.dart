@@ -1,6 +1,7 @@
 // Réglages → Types de relations : la liste des relations proposées entre fiches,
 // avec leur inverse, pour l'application ou propre au roman ouvert.
 import 'package:material_ui/material_ui.dart';
+import 'liste_centree.dart';
 
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
@@ -83,11 +84,7 @@ class _EditeurTypesRelationsState extends State<EditeurTypesRelations> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (!_charge) return const Center(child: CircularProgressIndicator());
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(padding: const EdgeInsets.all(20), children: [
+    return ListeCentree(largeurMax: 760, padding: const EdgeInsets.all(20), children: [
           if (widget.projet != null) ...[
             SegmentedButton<Portee>(
               segments: const [
@@ -173,8 +170,6 @@ class _EditeurTypesRelationsState extends State<EditeurTypesRelations> {
             if (_portee == Portee.application)
               OutlinedButton(onPressed: _revenir, child: const Text('Rétablir la liste de base')),
           ]),
-        ]),
-      ),
-    );
+        ]);
   }
 }

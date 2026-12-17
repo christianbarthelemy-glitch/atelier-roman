@@ -30,7 +30,7 @@ Future<void> main() async {
   await Reglages.instance.charger();
   await Synchro.instance.charger();
   preparerOrthographe(); // charge le dictionnaire en arrière-plan
-  if (Reglages.instance.typographie) definirTypographie(active: true);
+  if (Reglages.instance.typographieVerifiee) definirTypographie(active: true);
   if (Reglages.instance.grammaire) preparerGrammaire(); // Grammalecte, en arrière-plan
   runApp(const AtelierRoman());
 }
