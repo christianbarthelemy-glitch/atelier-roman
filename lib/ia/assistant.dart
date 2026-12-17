@@ -30,19 +30,36 @@ const tonsIa = <String, String>{
   'humoristique': 'Humoristique',
 };
 
+/// Forme du texte produit.
 const formatsIa = <String, String>{
-  'identique': 'Longueur identique',
-  'court': 'Plus court',
-  'long': 'Plus long',
+  'identique': 'Inchangée',
   'dialogue': 'En dialogue',
   'narration': 'En narration',
 };
 
+/// Longueur du texte produit, par rapport au passage d'origine (pour une
+/// description d'image : par rapport à une description moyenne de 130 mots).
 const longueursIa = <String, String>{
-  'court': 'Court (≈ moitié en plus)',
-  'moyen': 'Moyen (≈ deux fois plus long)',
-  'long': 'Long (≈ trois fois plus long)',
+  'moins3': '3× moins long',
+  'moins2': '2× moins long',
+  'moins15': '1,5× moins long',
+  'similaire': 'Similaire',
+  'plus15': '1,5× plus long',
+  'plus2': '2× plus long',
+  'plus3': '3× plus long',
 };
+
+const _rapports = <String, double>{
+  'moins3': 1 / 3,
+  'moins2': 1 / 2,
+  'moins15': 2 / 3,
+  'similaire': 1,
+  'plus15': 1.5,
+  'plus2': 2,
+  'plus3': 3,
+};
+
+int _mots(String texte) => RegExp(r"[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*", unicode: true).allMatches(texte).length;
 
 /// Les cinq réglages de rédaction (style, ton, format, longueur, imiter mon
 /// style), proposés avant chaque reformulation, développement ou description
@@ -71,6 +88,9 @@ class OptionsIa {
         r.iaLongueur = longueur;
         r.iaImiterStyle = imiter;
       });
+
+  /// Longueur voulue divisée par celle du passage d'origine.
+  double get rapport => _rapports[longueur] ?? 1;
 
   String get _style => stylesIa[style]?.toLowerCase() ?? 'littéraire';
   String get _ton => tonsIa[ton]?.toLowerCase() ?? 'neutre';
@@ -227,18 +247,28 @@ String _exemplesStyle(String? extraits) => extraits == null || extraits.trim().i
     : "\n\nVoici des extraits du manuscrit de l'auteur. Imite fidèlement sa voix, son vocabulaire, "
         "la longueur de ses phrases et son rythme :\n<<<\n${extraits.trim()}\n>>>";
 
+/// Consigne de longueur pour un passage de [mots] mots.
+String _longueurVoulue(double rapport, int mots) {
+  final cible = (mots * rapport).round().clamp(5, 1 << 20);
+  if (rapport == 1) return 'Garde à peu près la même longueur (environ $mots mots).';
+  final fois = switch (rapport) {
+    < 0.4 => 'trois fois',
+    < 0.6 => 'deux fois',
+    < 1 => 'une fois et demie',
+    < 1.6 => 'une fois et demie',
+    < 2.5 => 'deux fois',
+    _ => 'trois fois',
+  };
+  return 'Le résultat doit être environ $fois ${rapport < 1 ? 'plus court' : 'plus long'} que l\'original : '
+      'environ $cible mots (l\'original en compte $mots).';
+}
+
 List<MessageIa> consigneReformuler(String texte, {OptionsIa? options, String? extraits}) {
   final o = options ?? OptionsIa.depuisReglages();
-  final format = switch (o.format) {
-    'court' => 'Le résultat doit être nettement plus court que l\'original.',
-    'long' => 'Le résultat peut être un peu plus long que l\'original.',
-    'dialogue' => 'Transforme le passage en scène dialoguée, avec des tirets de dialogue.',
-    'narration' => 'Transforme les dialogues en narration au style indirect.',
-    _ => 'Garde à peu près la même longueur.',
-  };
   return [
     _sys(_systeme + _exemplesStyle(extraits)),
-    _user('Reformule ce passage dans un style ${o._style}, sur un ton ${o._ton}. $format '
+    _user('Reformule ce passage dans un style ${o._style}, sur un ton ${o._ton}.${_formeDe(o.format)} '
+        '${_longueurVoulue(o.rapport, _mots(texte))} '
         'Garde le sens, les personnages et les événements.\n\nPassage :\n<<<\n$texte\n>>>'),
   ];
 }
@@ -274,16 +304,10 @@ List<MessageIa> consigneCorriger(String texte) => [
           'Rends le passage corrigé en entier.\n\nPassage :\n<<<\n$texte\n>>>'),
     ];
 
-String _longueurDeveloppement(String longueur) => switch (longueur) {
-      'court' => 'environ une fois et demie plus long',
-      'long' => 'environ trois fois plus long',
-      _ => 'environ deux fois plus long',
-    };
-
-/// Consigne de forme tirée du format choisi, pour le développement et la description.
+/// Consigne de forme tirée du format choisi.
 String _formeDe(String format) => switch (format) {
-      'dialogue' => ' Fais-le sous forme de scène dialoguée, avec des tirets de dialogue.',
-      'narration' => ' Écris-le en narration, sans dialogue.',
+      'dialogue' => ' Écris-le sous forme de scène dialoguée, avec des tirets de dialogue.',
+      'narration' => ' Écris-le en narration, sans dialogue (les paroles au style indirect).',
       _ => '',
     };
 
@@ -291,8 +315,9 @@ List<MessageIa> consigneDevelopper(String texte, {String? avant, OptionsIa? opti
   final o = options ?? OptionsIa.depuisReglages();
   return [
     _sys(_systeme + _exemplesStyle(extraits)),
-    _user('Développe ce passage pour qu\'il soit ${_longueurDeveloppement(o.longueur)} : ajoute des détails sensoriels, '
-        'les pensées et les gestes des personnages, sans inventer d\'événement qui change l\'histoire. '
+    _user('Développe ce passage : ajoute des détails sensoriels, les pensées et les gestes des personnages, '
+        'sans inventer d\'événement qui change l\'histoire. '
+        '${o.rapport <= 1 ? 'Sans allonger le passage, remplace plutôt les généralités par des détails concrets. ${_longueurVoulue(o.rapport, _mots(texte))}' : _longueurVoulue(o.rapport, _mots(texte))} '
         'Style ${o._style}, ton ${o._ton}.${_formeDe(o.format)}'
         '${avant == null || avant.trim().isEmpty ? '' : '\n\nCe qui précède (pour le contexte, à ne pas réécrire) :\n<<<\n$avant\n>>>'}'
         '\n\nPassage à développer :\n<<<\n$texte\n>>>'),
@@ -303,11 +328,7 @@ List<MessageIa> consigneDevelopper(String texte, {String? avant, OptionsIa? opti
 /// ce que l'utilisateur veut précisément (« décris juste le visage »).
 List<MessageIa> consigneDecrireImage({String? demande, String? sujet, OptionsIa? options, String? extraits}) {
   final o = options ?? OptionsIa.depuisReglages();
-  final mots = switch (o.longueur) {
-    'court' => 'en 60 mots environ',
-    'long' => 'en 250 mots environ',
-    _ => 'en 130 mots environ',
-  };
+  final mots = 'en ${((130 * o.rapport) / 10).round() * 10} mots environ';
   final quoi = demande == null || demande.trim().isEmpty
       ? 'Décris ce que montre cette image, comme le ferait un romancier qui la prend pour modèle : '
           'apparence, détails marquants, couleurs, lumière, atmosphère.'

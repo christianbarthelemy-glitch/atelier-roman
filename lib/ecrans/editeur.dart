@@ -1244,7 +1244,8 @@ class _EditeurSceneState extends State<EditeurScene> {
       ));
       return;
     }
-    final place = AssistantIa.instance.placePourTexte(reponse: jetonsEstimes(passage) * (action == ActionIa.developper ? 4 : 2));
+    // Place pour la réponse : jusqu'à 3 fois le passage (longueur choisie dans la fenêtre).
+    final place = AssistantIa.instance.placePourTexte(reponse: jetonsEstimes(passage) * (action == ActionIa.corriger ? 2 : 4));
     if (jetonsEstimes(passage) > place) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text("Passage trop long pour la mémoire de lecture : sélectionnez-en une partie, "

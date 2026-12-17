@@ -118,7 +118,9 @@ Vous pouvez dicter la ponctuation : « virgule », « point », « point d'inter
 - **Reconnaissance du système** (Android seulement) : celle de Google, rapide. Selon votre téléphone, elle peut avoir besoin d'Internet.
 - **Hors ligne (Whisper)** : tout se passe sur l'appareil, sans Internet, sur Android, Linux et Windows (sur ordinateur, c'est le seul moteur). Il faut d'abord télécharger un modèle une fois (bouton **Télécharger** dans les réglages, Wi-Fi conseillé) :
   - **Whisper small** (recommandé) : 640 Mo à télécharger, 360 Mo une fois installé ;
-  - **Whisper base** : plus léger et plus rapide, mais moins précis.
+  - **Whisper base** : plus léger et plus rapide, mais moins précis ;
+  - **Whisper medium** : plus précis que small, mais nettement plus lent (1,9 Go à télécharger, 950 Mo installé). Pour un ordinateur puissant ;
+  - **Whisper large-v3 turbo** : le plus précis, et plus rapide que medium (560 Mo à télécharger, 1 Go installé). Pour un ordinateur puissant.
 
   Le texte arrive phrase par phrase, une ou deux secondes après chaque pause. Au-dessus de la page, « Écoute… » puis « Transcription… » indiquent où en est la dictée. Quand vous arrêtez, la dernière phrase est encore transcrite.
 
@@ -167,7 +169,7 @@ L'IA propose une valeur pour chaque champ ; l'ancienne valeur est affichée barr
 
 ![Décrire le portrait d'une fiche : la demande et les cinq réglages](resource:assets/captures/decrire-image.png)
 
-Sous l'image d'une fiche (un portrait, un lieu…), **Décrire avec l'IA**. Écrivez si vous voulez ce que vous attendez dans **Votre demande**, par exemple « décris juste le visage de la personne » ; laissé vide, l'IA décrit toute l'image. Confirmez ou changez les cinq réglages (style, ton, format, longueur, imiter mon style), puis **Lancer**.
+Sous l'image d'une fiche (un portrait, un lieu…), **Décrire avec l'IA**. Écrivez si vous voulez ce que vous attendez dans **Votre demande**, par exemple « décris juste le visage de la personne » ; laissé vide, l'IA décrit toute l'image. Confirmez ou changez les cinq réglages (style, ton, format, longueur, imiter mon style), puis **Lancer**. Pour une image, « Similaire » donne une description d'environ 130 mots, « 2× plus long » environ 260.
 
 La description s'écrit au fur et à mesure ; retouchez-la si besoin. Choisissez le champ qui la reçoit dans **Mettre la description dans** (un champ comme « Apparence » est proposé d'office, sinon les notes), puis **Ajouter au champ** (à la suite de ce qui y est déjà) ou **Remplacer le champ**. Il faut un modèle qui lit les images : les modèles Gemma 4 conseillés et les services en ligne le font.
 
@@ -299,7 +301,7 @@ Sous le texte, **Synonymes** propose une liste de synonymes pour le mot ou l'exp
 
 **Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection.
 
-Avant de lancer **Reformuler** ou **Développer**, la fenêtre montre les cinq réglages de la demande : **Style**, **Ton**, **Format** (longueur identique, plus court, plus long, en dialogue, en narration), **Longueur** (du développement) et **Imiter mon style** (l'IA reçoit des extraits de votre manuscrit comme modèle). Gardez-les ou changez-les, puis **Lancer**. Avec **Proposer ces choix la prochaine fois** coché, vos choix deviennent ceux proposés par défaut ; sinon ils ne valent que pour cette demande. Les choix de départ se règlent dans Réglages → Assistant IA.
+Avant de lancer **Reformuler** ou **Développer**, la fenêtre montre les cinq réglages de la demande : **Style**, **Ton**, **Format**, c'est-à-dire la forme (inchangée, en dialogue, en narration), **Longueur** par rapport au passage (3× moins long, 2× moins long, 1,5× moins long, similaire, 1,5× plus long, 2× plus long, 3× plus long) et **Imiter mon style** (l'IA reçoit des extraits de votre manuscrit comme modèle). Gardez-les ou changez-les, puis **Lancer**. Avec **Proposer ces choix la prochaine fois** coché, vos choix deviennent ceux proposés par défaut ; sinon ils ne valent que pour cette demande. Les choix de départ se règlent dans Réglages → Assistant IA.
 
 La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. **Modifier les réglages** revient aux cinq réglages, **Recommencer** relance avec les mêmes. **Corriger** se lance tout de suite : il ne touche qu'aux fautes.
 
