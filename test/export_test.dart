@@ -128,4 +128,35 @@ void main() {
       print('Exports dans ${_sortie.path}');
     });
   });
+
+  test('typographie d\'impression : lettrine, titres, césure', () async {
+    // Exergue en tête du chapitre 1 : la lettrine va au premier paragraphe qui suit.
+    final livre = Livre(titre: 'Essai', auteur: '', racine: '.', chapitres: [
+      chapitreDepuisScenes(1, 'Le quai', ['> Exergue.\n\n« Bonjour, dit-il. ${'Le vent soufflait sur le port. ' * 12}\n\nSuite du texte.']),
+      chapitreDepuisScenes(2, '', ['Brouillard sur le port.']),
+    ]);
+    const mp = MiseEnPage(lettrine: true, titres: 'titre', cesure: false);
+    expect(mp.lettrineDe(livre.chapitres[0]), (1, 3));
+    expect(mp.entete(livre.chapitres[0]), (null, 'Le quai'));
+    expect(mp.entete(livre.chapitres[1]), ('Chapitre 2', null));
+    expect(const MiseEnPage(titres: 'numero').entete(livre.chapitres[0]), ('Chapitre 1', null));
+
+    final docx = ZipDecoder().decodeBytes(exporterDocx(livre, mp));
+    final doc = utf8.decode(docx.findFile('word/document.xml')!.content as List<int>);
+    expect(doc, contains('w:dropCap="drop"'));
+    expect(doc, contains('>« B</w:t>'));
+    expect(utf8.decode(docx.findFile('word/settings.xml')!.content as List<int>), isNot(contains('autoHyphenation')));
+    final odt = ZipDecoder().decodeBytes(exporterOdt(livre, mp));
+    final contenu = utf8.decode(odt.findFile('content.xml')!.content as List<int>);
+    expect(contenu, contains('style:drop-cap style:length="3"'));
+    final epub = ZipDecoder().decodeBytes(exporterEpub(livre, mp));
+    expect(utf8.decode(epub.findFile('OEBPS/chapitre1.xhtml')!.content as List<int>), contains('<p class="lettrine">'));
+    expect(exporterMarkdown(livre, mp: mp), contains('## Le quai'));
+    ByteData lire(String n) => ByteData.sublistView(File('assets/polices/PT_Serif-Web-$n.ttf').readAsBytesSync());
+    final pdf = await exporterPdf(livre, mp,
+        PolicesPdf(normal: lire('Regular'), italique: lire('Italic'), gras: lire('Bold'), grasItalique: lire('BoldItalic')));
+    File('${_sortie.path}/lettrine.pdf').writeAsBytesSync(pdf);
+    File('${_sortie.path}/lettrine.docx').writeAsBytesSync(exporterDocx(livre, mp));
+    File('${_sortie.path}/lettrine.odt').writeAsBytesSync(exporterOdt(livre, mp));
+  });
 }

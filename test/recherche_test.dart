@@ -18,6 +18,8 @@ void main() {
     final p = decouperGuide(guide);
     expect(p.map((e) => e.titre), ['', 'Écrire', 'Notes', 'Exporter']);
     expect(p[2].parent, 'Écrire');
+    // Fins de ligne Windows.
+    expect(decouperGuide(guide.replaceAll('\n', '\r\n')).map((e) => e.titre), ['', 'Écrire', 'Notes', 'Exporter']);
     expect(normaliserRecherche('Éclair'), 'eclair');
     final m = marquerRecherche(p[2].texte, ['eclair']);
     expect(m, contains('\uE000éclair\uE001'));

@@ -67,15 +67,18 @@ MiseEnPage miseEnPageDesReglages() {
   return MiseEnPage(
     largeurCm: f.largeur,
     hauteurCm: f.hauteur,
-    margeCm: f.marge,
+    margeCm: r.margeEffective,
     taillePt: r.tailleApercu,
     interligne: r.interligneApercu,
     alignement: r.alignementImprime,
     alineaCm: r.alinea,
-    police: switch (r.policeTexte) { 'serif' => 'Liberation Serif', 'sans-serif' => 'Liberation Sans', 'monospace' => 'Liberation Mono', _ => r.policeTexte },
+    police: switch (r.policeLivre) { 'serif' => 'Liberation Serif', 'sans-serif' => 'Liberation Sans', 'monospace' => 'Liberation Mono', _ => r.policeLivre },
     bellePage: r.exportBellePage,
     sommaire: r.exportSommaire,
     notes: r.exportNotes,
+    cesure: r.cesure,
+    lettrine: r.lettrine,
+    titres: r.titresChapitre,
   );
 }
 
@@ -230,7 +233,7 @@ class _DialogueExportState extends State<DialogueExport> {
       final livre = await chargerLivre(widget.projet, auteur: _auteur.text.trim());
       final mp = miseEnPageDesReglages();
       final polices = _format == 'pdf' || (_sommaire != 'aucun' && (_format == 'docx' || _format == 'odt'))
-          ? await chargerPolicesPdf(Reglages.instance.policeTexte)
+          ? await chargerPolicesPdf(Reglages.instance.policeLivre)
           : null;
       final octets = await fabriquerExport(_format, livre, mp, polices);
       await File(chemin).writeAsBytes(octets, flush: true);
@@ -325,8 +328,10 @@ class _DialogueExportState extends State<DialogueExport> {
             Row(children: [
               Expanded(
                 child: Text(
-                  'Mise en pages : ${format.nom}, ${r.tailleApercu.toStringAsFixed(1).replaceAll('.', ',')} pt, '
-                  '${alignementsImprime[r.alignementImprime] ?? ''}, ${alineas[r.alinea] ?? ''}.',
+                  'Typographie d\'impression : ${format.nom}, ${policesProposees[r.policeLivre] ?? r.policeLivre}, '
+                  '${r.tailleApercu.toStringAsFixed(1).replaceAll('.', ',')} pt, '
+                  '${alignementsImprime[r.alignementImprime] ?? ''}, ${alineas[r.alinea] ?? ''}'
+                  '${r.lettrine ? ', lettrine' : ''}.',
                   style: theme.textTheme.bodySmall,
                 ),
               ),

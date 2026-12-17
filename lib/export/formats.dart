@@ -24,6 +24,9 @@ class MiseEnPage {
     this.bellePage = false,
     this.sommaire = 'aucun',
     this.notes = 'bas',
+    this.cesure = true,
+    this.lettrine = false,
+    this.titres = 'numero_titre',
   });
   final double largeurCm;
   final double hauteurCm;
@@ -46,6 +49,46 @@ class MiseEnPage {
 
   /// Notes : 'bas' (bas de page), 'chapitre' (fin de chapitre) ou 'livre' (fin du livre).
   final String notes;
+
+  /// Coupure des mots en fin de ligne (Word, LibreOffice, ePub ; le PDF n'en fait pas).
+  final bool cesure;
+
+  /// Lettrine au premier paragraphe de chaque chapitre.
+  final bool lettrine;
+
+  /// Titres de chapitre : 'numero_titre', 'titre' ou 'numero'.
+  final String titres;
+
+  /// Lignes du titre d'un chapitre : le numéro (« Chapitre 3 ») et le titre, l'un ou l'autre absent.
+  (String?, String?) entete(ChapitreLivre c) {
+    final numero = _titreChapitre(c);
+    final titre = c.titre.trim().isEmpty ? null : c.titre;
+    return switch (titres) {
+      'titre' => titre == null ? (numero, null) : (null, titre),
+      'numero' => (numero, null),
+      _ => (numero, titre),
+    };
+  }
+
+  /// Lettrine du chapitre : index du premier paragraphe de texte et longueur de son
+  /// initiale (guillemet ou tiret d'ouverture compris) ; null s'il n'y en a pas.
+  (int, int)? lettrineDe(ChapitreLivre c) {
+    if (!lettrine) return null;
+    for (final (i, b) in c.blocs.indexed) {
+      // Exergue, image ou ligne vide en tête de chapitre : la lettrine va au paragraphe suivant.
+      if (b.nature == NatureBloc.citation || b.nature == NatureBloc.image) continue;
+      if (b.nature != NatureBloc.paragraphe || b.segments.isEmpty) return null;
+      final t = b.segments.first.texte;
+      if (b.segments.first.note == null && t.replaceAll('\u00a0', '').trim().isEmpty) {
+        if (b.texte.replaceAll('\u00a0', '').trim().isEmpty) continue;
+        return null;
+      }
+      final m = RegExp(r'^[«“"‘—–\s\u00a0]*[\p{L}\p{N}]', unicode: true).firstMatch(t);
+      if (m == null || b.align != null) return null;
+      return (i, m.end);
+    }
+    return null;
+  }
 
   /// Les notes repartent de 1 à chaque chapitre (notes de fin de chapitre) ; sinon numérotation continue.
   bool get notesParChapitre => notes == 'chapitre';
@@ -79,6 +122,15 @@ String _x(String s) => s
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
+
+/// Le premier segment privé de son initiale (lettrine).
+List<Segment> sansInitiale(BlocLivre b, int n) {
+  final p = b.segments.first;
+  return [
+    Segment(p.texte.substring(n), gras: p.gras, italique: p.italique, souligne: p.souligne, barre: p.barre, surligne: p.surligne),
+    ...b.segments.skip(1),
+  ];
+}
 
 String _titreChapitre(ChapitreLivre c) => 'Chapitre ${c.numero}';
 
@@ -131,7 +183,8 @@ String exporterMarkdown(Livre livre, {String dossierImages = 'images', MiseEnPag
     for (final partie in c.parties) {
       sb.write('## ${partie.toUpperCase()}\n\n');
     }
-    sb.write('## ${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}\n\n');
+    final (numeroMd, titreMd) = mp.entete(c);
+    sb.write('## ${[?numeroMd, ?titreMd].join('. ')}\n\n');
     var numero = 0;
     for (final b in c.blocs) {
       if (b.nature != NatureBloc.numero) numero = 0;
@@ -312,11 +365,13 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
       corps.write(para('${reperesSommaire(partie)}${run(Segment(partie), gras: true, echelle: 2)}',
           align: 'center', saut: nouvellePage(), avant: 4000, apresP: 0, style: 'Title'));
     }
-    corps.write(para('${reperesSommaire(_titreComplet(c))}${run(Segment(_titreChapitre(c)), echelle: 1.2)}',
-        align: 'center', saut: nouvellePage(), avant: 1600, apresP: 120, style: 'Heading1'));
-    if (c.titre.isNotEmpty) corps.write(para(run(Segment(c.titre), gras: true, echelle: 1.5), align: 'center', apresP: 720));
+    final (numeroDocx, titreDocx) = mp.entete(c);
+    corps.write(para('${reperesSommaire(_titreComplet(c))}${run(Segment(numeroDocx ?? titreDocx!), gras: numeroDocx == null, echelle: numeroDocx == null ? 1.5 : 1.2)}',
+        align: 'center', saut: nouvellePage(), avant: 1600, apresP: numeroDocx != null && titreDocx != null ? 120 : 720, style: 'Heading1'));
+    if (numeroDocx != null && titreDocx != null) corps.write(para(run(Segment(titreDocx), gras: true, echelle: 1.5), align: 'center', apresP: 720));
+    final lettrineDocx = mp.lettrineDe(c);
     var numero = 0;
-    for (final b in c.blocs) {
+    for (final (iBloc, b) in c.blocs.indexed) {
       if (b.nature != NatureBloc.numero) numero = 0;
       switch (b.nature) {
         case NatureBloc.separateur:
@@ -341,6 +396,16 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
           if (b.nature == NatureBloc.numero) numero++;
           final marque = b.nature == NatureBloc.puce ? '•\t' : '$numero.\t';
           corps.write(para('<w:r><w:t xml:space="preserve">$marque</w:t></w:r>${b.segments.map(run).join()}', align: 'left'));
+        case NatureBloc.paragraphe when lettrineDocx != null && lettrineDocx.$1 == iBloc:
+          // Lettrine sur trois lignes : un paragraphe-cadre « dropCap » pour l'initiale.
+          final premier = b.segments.first;
+          final hauteurLignes = (taille / 2 * mp.interligne * 3 * 20).round();
+          corps.write('<w:p><w:pPr><w:framePr w:dropCap="drop" w:lines="3" w:wrap="around" w:vAnchor="text" w:hAnchor="text"/>'
+              '<w:spacing w:before="0" w:after="0" w:line="$hauteurLignes" w:lineRule="exact"/><w:textAlignment w:val="baseline"/></w:pPr>'
+              '<w:r><w:rPr>${premier.gras ? '<w:b/>' : ''}${premier.italique ? '<w:i/>' : ''}<w:position w:val="0"/>'
+              '<w:sz w:val="${(taille * mp.interligne * 2.6).round()}"/></w:rPr>'
+              '<w:t xml:space="preserve">${_x(premier.texte.substring(0, lettrineDocx.$2))}</w:t></w:r></w:p>');
+          corps.write(para(sansInitiale(b, lettrineDocx.$2).map(run).join(), align: mp.aligner(b)));
         case NatureBloc.paragraphe:
           corps.write(para(b.segments.map(run).join(), align: mp.aligner(b), alinea: mp.avecAlinea(b)));
       }
@@ -427,7 +492,7 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
       '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
       '${mp.sommaire != 'aucun' ? '<w:updateFields w:val="true"/>' : ''}'
       '${notesBas.isEmpty ? '' : '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>'}'
-      '<w:defaultTabStop w:val="709"/><w:characterSpacingControl w:val="doNotCompress"/></w:settings>'));
+      '<w:defaultTabStop w:val="709"/>${mp.cesure ? '<w:autoHyphenation/>' : ''}<w:characterSpacingControl w:val="doNotCompress"/></w:settings>'));
   if (notesBas.isNotEmpty) {
     ajouter('word/footnotes.xml', utf8.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
         '<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
@@ -513,7 +578,8 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
       liste = '';
     }
 
-    for (final b in c.blocs) {
+    final lettrineEpub = mp.lettrineDe(c);
+    for (final (iBloc, b) in c.blocs.indexed) {
       final voulue = switch (b.nature) { NatureBloc.puce => 'ul', NatureBloc.numero => 'ol', _ => '' };
       if (voulue != liste) {
         fermerListe();
@@ -536,6 +602,8 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
           sb.write('<blockquote><p${classes(b)}>${enLigne(b)}</p></blockquote>\n');
         case NatureBloc.puce || NatureBloc.numero:
           sb.write('<li>${enLigne(b)}</li>\n');
+        case NatureBloc.paragraphe when lettrineEpub != null && lettrineEpub.$1 == iBloc:
+          sb.write('<p class="lettrine${b.align == null ? '' : ' ${b.align}'}">${enLigne(b)}</p>\n');
         case NatureBloc.paragraphe:
           sb.write('<p${classes(b)}>${enLigne(b)}</p>\n');
       }
@@ -549,8 +617,10 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
     chapitres.add(_xhtml(
       '${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}',
       '${c.parties.map((p) => '<section epub:type="part" class="partie"><h1>${_x(p)}</h1></section>\n').join()}'
-      '<section epub:type="chapter"><h1><span class="numero">${_titreChapitre(c)}</span>'
-      '${c.titre.isEmpty ? '' : '<br/>${_x(c.titre)}'}</h1>\n$sb</section>',
+      '<section epub:type="chapter"><h1>${[
+        if (mp.entete(c).$1 != null) '<span class="numero">${_x(mp.entete(c).$1!)}</span>',
+        if (mp.entete(c).$2 != null) _x(mp.entete(c).$2!),
+      ].join('<br/>')}</h1>\n$sb</section>',
     ));
   }
 
@@ -559,7 +629,9 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
 
   final css = 'body { font-family: "${mp.police}", serif; line-height: ${mp.interligne}; margin: 0 4%; }\n'
       'p { margin: 0 0 ${mp.espaceParagraphe}em 0; text-indent: ${mp.alineaCm}cm; '
-      'text-align: ${mp.alignement == 'justifie' ? 'justify' : 'left'}; hyphens: auto; -epub-hyphens: auto; }\n'
+      'text-align: ${mp.alignement == 'justifie' ? 'justify' : 'left'}; ${mp.cesure ? 'hyphens: auto; -epub-hyphens: auto;' : 'hyphens: manual; -epub-hyphens: manual;'} }\n'
+      'p.lettrine { text-indent: 0; }\n'
+      'p.lettrine::first-letter { float: left; font-size: 3.3em; line-height: 0.85; margin: 0.06em 0.08em 0 0; }\n'
       'p.sans-alinea, figure p, li p { text-indent: 0; }\n'
       'p.center, h2.center, h3.center, h4.center { text-align: center; text-indent: 0; }\n'
       'p.right { text-align: right; text-indent: 0; }\n'
@@ -881,14 +953,15 @@ Future<_PassePdf> _passePdf(Livre livre, MiseEnPage mp, PolicesPdf polices, List
     pagesEntrees.add(pages() + 1);
     final enfants = <pw.Widget>[
       pw.SizedBox(height: format.availableHeight * 0.2),
-      pw.Center(child: pw.Text(_titreChapitre(c), style: pw.TextStyle(fontSize: t * 1.1))),
-      if (c.titre.isNotEmpty) pw.SizedBox(height: t * 0.5),
-      if (c.titre.isNotEmpty)
-        pw.Text(nettoyer(c.titre), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: t * 1.6, fontWeight: pw.FontWeight.bold)),
+      if (mp.entete(c).$1 != null) pw.Center(child: pw.Text(mp.entete(c).$1!, style: pw.TextStyle(fontSize: t * 1.1))),
+      if (mp.entete(c).$1 != null && mp.entete(c).$2 != null) pw.SizedBox(height: t * 0.5),
+      if (mp.entete(c).$2 != null)
+        pw.Text(nettoyer(mp.entete(c).$2!), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: t * 1.6, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: t * mp.interligne * 2),
     ];
+    final lettrinePdf = mp.lettrineDe(c);
     var numero = 0;
-    for (final b in c.blocs) {
+    for (final (iBloc, b) in c.blocs.indexed) {
       if (b.nature != NatureBloc.numero) numero = 0;
       switch (b.nature) {
         case NatureBloc.separateur:
@@ -939,6 +1012,24 @@ Future<_PassePdf> _passePdf(Livre livre, MiseEnPage mp, PolicesPdf polices, List
               text: pw.TextSpan(style: base, children: [
                 pw.TextSpan(text: b.nature == NatureBloc.puce ? '•  ' : '$numero.  '),
                 ...spans(b),
+              ]),
+            ),
+          ));
+        case NatureBloc.paragraphe when lettrinePdf != null && lettrinePdf.$1 == iBloc:
+          // PDF : initiale agrandie sur la première ligne (lettrine « montante »).
+          final premier = b.segments.first;
+          final reste = BlocLivre(b.nature, segments: sansInitiale(b, lettrinePdf.$2), align: b.align);
+          enfants.add(pw.Padding(
+            padding: pw.EdgeInsets.only(bottom: espace),
+            child: pw.RichText(
+              overflow: pw.TextOverflow.span,
+              textAlign: aligne(b),
+              text: pw.TextSpan(style: base, children: [
+                pw.TextSpan(
+                  text: nettoyer(premier.texte.substring(0, lettrinePdf.$2)),
+                  style: pw.TextStyle(fontSize: t * 2.6, fontWeight: premier.gras ? pw.FontWeight.bold : null),
+                ),
+                ...spans(reste),
               ]),
             ),
           ));
@@ -1034,10 +1125,10 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
         return st.isEmpty ? texte(s.texte) : '<text:span text:style-name="$st">${texte(s.texte)}</text:span>';
       }).join();
 
-  String styleParagraphe(BlocLivre b) {
+  String styleParagraphe(BlocLivre b, {int? lettrine}) {
     final a = mp.aligner(b);
-    final alinea = mp.avecAlinea(b);
-    final cle = 'P${b.nature.name}$a${alinea ? 'r' : ''}';
+    final alinea = mp.avecAlinea(b) && lettrine == null;
+    final cle = 'P${b.nature.name}$a${alinea ? 'r' : ''}${lettrine == null ? '' : 'L$lettrine'}';
     final parent = switch (b.nature) {
       NatureBloc.intertitre => 'Intertitre${b.niveau.clamp(1, 3)}',
       NatureBloc.citation => 'Citation',
@@ -1047,7 +1138,9 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
     };
     final fo = switch (a) { 'center' => 'center', 'right' => 'end', 'justify' => 'justify', _ => 'start' };
     stylesAuto.putIfAbsent(cle, () => '<style:style style:name="$cle" style:family="paragraph" style:parent-style-name="$parent">'
-        '<style:paragraph-properties fo:text-align="$fo" fo:text-indent="${alinea ? mp.alineaCm : 0}cm"/></style:style>');
+        '<style:paragraph-properties fo:text-align="$fo" fo:text-indent="${alinea ? mp.alineaCm : 0}cm">'
+        '${lettrine == null ? '' : '<style:drop-cap style:length="$lettrine" style:lines="3" style:distance="0.1cm"/>'}'
+        '</style:paragraph-properties></style:style>');
     return cle;
   }
 
@@ -1080,15 +1173,17 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
     for (final partie in c.parties) {
       corps.write('<text:p text:style-name="Partie">${repere(partie)}${texte(partie)}</text:p>');
     }
-    corps.write('<text:h text:style-name="Chapitre" text:outline-level="1">${repere(_titreComplet(c))}${texte(_titreChapitre(c))}'
-        '${c.titre.isEmpty ? '' : '<text:line-break/>${texte(c.titre)}'}</text:h>');
+    final (numeroOdt, titreOdt) = mp.entete(c);
+    corps.write('<text:h text:style-name="Chapitre" text:outline-level="1">${repere(_titreComplet(c))}'
+        '${[?numeroOdt, ?titreOdt].map(texte).join('<text:line-break/>')}</text:h>');
     String? liste;
     void fermer() {
       if (liste != null) corps.write('</text:list>');
       liste = null;
     }
 
-    for (final b in c.blocs) {
+    final lettrineOdt = mp.lettrineDe(c);
+    for (final (iBloc, b) in c.blocs.indexed) {
       final voulue = switch (b.nature) { NatureBloc.puce => 'Puces', NatureBloc.numero => 'Numeros', _ => null };
       if (voulue != liste) {
         fermer();
@@ -1116,6 +1211,8 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
           corps.write('<text:h text:style-name="${styleParagraphe(b)}" text:outline-level="${b.niveau + 1}">${spans(b)}</text:h>');
         case NatureBloc.puce || NatureBloc.numero:
           corps.write('<text:list-item><text:p text:style-name="Liste">${spans(b)}</text:p></text:list-item>');
+        case NatureBloc.paragraphe when lettrineOdt != null && lettrineOdt.$1 == iBloc:
+          corps.write('<text:p text:style-name="${styleParagraphe(b, lettrine: lettrineOdt.$2)}">${spans(b)}</text:p>');
         case NatureBloc.citation || NatureBloc.paragraphe:
           corps.write('<text:p text:style-name="${styleParagraphe(b)}">${spans(b)}</text:p>');
       }
@@ -1152,7 +1249,7 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
       '<office:font-face-decls><style:font-face style:name="$police" svg:font-family="&apos;$police&apos;"/></office:font-face-decls>'
       '<office:styles>'
       '<style:default-style style:family="paragraph"><style:paragraph-properties fo:orphans="2" fo:widows="2"/>'
-      '<style:text-properties style:font-name="$police" fo:font-size="${t}pt" fo:language="fr" fo:country="FR" fo:hyphenate="true"/></style:default-style>'
+      '<style:text-properties style:font-name="$police" fo:font-size="${t}pt" fo:language="fr" fo:country="FR" fo:hyphenate="${mp.cesure}"/></style:default-style>'
       '<style:style style:name="Standard" style:family="paragraph" style:class="text"/>'
       '<style:style style:name="Texte" style:family="paragraph" style:parent-style-name="Standard">'
       '<style:paragraph-properties fo:line-height="$ligne" fo:margin-top="0pt" fo:margin-bottom="$espace"/></style:style>'

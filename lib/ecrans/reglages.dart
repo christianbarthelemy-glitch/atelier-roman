@@ -24,7 +24,7 @@ import 'icone_ia.dart';
 const _fonds = <int?>[null, 0xFFF3EDE4, 0xFFE9E3D8, 0xFFDDE6DA, 0xFFDCE3EC, 0xFFEDE0E6, 0xFF2B2724, 0xFF1E2228];
 const _pages = <int?>[null, 0xFFFFFFFF, 0xFFFFFDF7, 0xFFFAF3E3, 0xFFF1F4F0, 0xFFF4F1EA, 0xFF2A2A2A, 0xFF1F1B16];
 
-enum OngletReglages { roman, apparence, ecriture, univers, assistant, sauvegarde, modeles, relations }
+enum OngletReglages { roman, apparence, ecriture, impression, univers, assistant, sauvegarde, modeles, relations }
 
 class EcranReglages extends StatelessWidget {
   const EcranReglages({super.key, this.projet, this.onglet = OngletReglages.apparence, this.onStructure});
@@ -60,6 +60,7 @@ class EcranReglages extends StatelessWidget {
               if (p != null) const Tab(icon: Icon(Icons.menu_book_outlined), text: 'Ce roman'),
               const Tab(icon: Icon(Icons.palette_outlined), text: 'Apparence'),
               const Tab(icon: Icon(Icons.text_fields), text: 'Écriture'),
+              const Tab(icon: Icon(Icons.print_outlined), text: 'Impression'),
               const Tab(icon: Icon(Icons.public), text: 'Univers'),
               const Tab(icon: IconeIa(), text: 'Assistant IA'),
               const Tab(icon: Icon(Icons.save_outlined), text: 'Sauvegarde'),
@@ -79,6 +80,8 @@ class EcranReglages extends StatelessWidget {
             _Apparence(),
             // ignore: prefer_const_constructors
             _Ecriture(),
+            // ignore: prefer_const_constructors
+            _Impression(),
             _Univers(projet: projet),
             const ReglagesIa(),
             // ignore: prefer_const_constructors
@@ -148,13 +151,60 @@ class _Nuancier extends StatelessWidget {
   }
 }
 
-class _Apparence extends StatelessWidget {
+class _Apparence extends StatefulWidget {
   const _Apparence();
 
   @override
+  State<_Apparence> createState() => _ApparenceState();
+}
+
+class _ApparenceState extends State<_Apparence> {
+  @override
   Widget build(BuildContext context) {
     final r = Reglages.instance;
+    final theme = Theme.of(context);
+    final page = r.couleurPage == null ? theme.colorScheme.surface : Color(r.couleurPage!);
+    final encre = page.computeLuminance() > 0.5 ? const Color(0xFF2B2520) : const Color(0xFFEDE6DD);
     return _page([
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Text(
+          "Le confort de lecture à l'écran. La présentation du livre imprimé (police, corps, marges, lettrine…) "
+          "se règle à part, dans l'onglet « Impression » : l'une ne change jamais l'autre.",
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
+      _section(context, 'Police à l\'écran', [
+        _ChoixPolice(valeur: r.policeTexte, onChanged: (v) => r.modifier((r) => r.policeTexte = v)),
+      ]),
+      _section(context, 'Taille du texte à l\'écran', aide: "Mode concentration : plein écran, sans panneaux (bouton « plein écran » de l'éditeur).", [
+        _Curseur('Éditeur', r.tailleTexte, 12, 32, 20, (v) => r.modifier((r) => r.tailleTexte = v)),
+        _Curseur('Mode concentration', r.tailleConcentration, 12, 36, 24, (v) => r.modifier((r) => r.tailleConcentration = v)),
+      ]),
+      _section(context, 'Interligne à l\'écran', [
+        _Curseur('Éditeur', r.interligne, 1, 2.4, 14, (v) => r.modifier((r) => r.interligne = (v * 10).round() / 10), decimales: 1),
+        _Curseur('Mode concentration', r.interligneConcentration, 1, 2.4, 14,
+            (v) => r.modifier((r) => r.interligneConcentration = (v * 10).round() / 10), decimales: 1),
+      ]),
+      _section(context, 'Largeur de la colonne de texte', [
+        _Choix<double>('Largeur maximale de la page d\'écriture', largeursColonne.containsKey(r.largeurColonne) ? r.largeurColonne : 1000, largeursColonne,
+            (v) => r.modifier((r) => r.largeurColonne = v)),
+      ], aide: 'Une colonne plus étroite se lit plus facilement sur un grand écran.'),
+      _section(context, 'Aperçu à l\'écran', [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: page,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
+          ),
+          child: Text(
+            "Le mistral s'était levé pendant la nuit et n'avait pas faibli depuis. Il descendait du mont Faron "
+            'par rafales longues, tordait les câbles électriques au-dessus de la rue.',
+            style: TextStyle(fontFamily: r.policeTexte, fontSize: r.tailleTexte, height: r.interligne, color: encre),
+          ),
+        ),
+      ]),
       _section(context, 'Thème', [
         SegmentedButton<ThemeMode>(
           segments: const [
@@ -214,91 +264,16 @@ class _Ecriture extends StatefulWidget {
 }
 
 class _EcritureState extends State<_Ecriture> {
-  bool _autreChoisi = false;
-  late final _autre = TextEditingController(
-    text: policesProposees.containsKey(Reglages.instance.policeTexte) ? '' : Reglages.instance.policeTexte,
-  );
-
-  @override
-  void dispose() {
-    _autre.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = Reglages.instance;
-    final theme = Theme.of(context);
-    final connue = policesProposees.containsKey(r.policeTexte) && !_autreChoisi;
-    final page = r.couleurPage == null ? theme.colorScheme.surface : Color(r.couleurPage!);
-    final encre = page.computeLuminance() > 0.5 ? const Color(0xFF2B2520) : const Color(0xFFEDE6DD);
     return _page([
-      _section(context, 'Police du texte', aide: 'Format et typographie : police, tailles et mise en pages.', [
-        DropdownButtonFormField<String>(
-          initialValue: connue ? r.policeTexte : '',
-          decoration: const InputDecoration(border: OutlineInputBorder()),
-          items: [
-            for (final e in policesProposees.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value, style: TextStyle(fontFamily: e.key))),
-            const DropdownMenuItem(value: '', child: Text('Autre police installée…')),
-          ],
-          onChanged: (v) {
-            if (v == null) return;
-            if (v.isEmpty) {
-              setState(() => _autreChoisi = true);
-              if (_autre.text.trim().isNotEmpty) r.modifier((r) => r.policeTexte = _autre.text.trim());
-              return;
-            }
-            setState(() => _autreChoisi = false);
-            r.modifier((r) => r.policeTexte = v);
-          },
-        ),
-        if (!connue) ...[
-          const SizedBox(height: 10),
-          TextField(
-            controller: _autre,
-            decoration: const InputDecoration(
-              labelText: 'Nom exact de la police (ex. Cantarell)',
-              helperText: 'Sous Ubuntu, la commande fc-list : family | sort -u liste les polices installées.',
-              border: OutlineInputBorder(),
-            ),
-            onSubmitted: (t) {
-              if (t.trim().isNotEmpty) r.modifier((r) => r.policeTexte = t.trim());
-            },
-            onChanged: (t) {
-              if (t.trim().isNotEmpty) r.modifier((r) => r.policeTexte = t.trim());
-            },
-          ),
-        ],
-      ]),
-      _section(context, 'Taille du texte', aide: "Mode concentration : plein écran, sans panneaux (bouton « plein écran » de la barre de l'éditeur). "
-          'Aperçu : le roman mis en pages au format du livre ; sa taille est en points, comme dans un livre imprimé.', [
-        _Curseur('Éditeur', r.tailleTexte, 12, 32, 20, (v) => r.modifier((r) => r.tailleTexte = v)),
-        _Curseur('Mode concentration', r.tailleConcentration, 12, 36, 24, (v) => r.modifier((r) => r.tailleConcentration = v)),
-        _Curseur('Aperçu', r.tailleApercu, 7, 16, 18, (v) => r.modifier((r) => r.tailleApercu = v), decimales: 1),
-      ]),
-      _section(context, 'Interligne', [
-        _Curseur('Éditeur', r.interligne, 1, 2.4, 14, (v) => r.modifier((r) => r.interligne = (v * 10).round() / 10), decimales: 1),
-        _Curseur('Mode concentration', r.interligneConcentration, 1, 2.4, 14,
-            (v) => r.modifier((r) => r.interligneConcentration = (v * 10).round() / 10), decimales: 1),
-        _Curseur('Aperçu', r.interligneApercu, 1, 2, 20,
-            (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
-      ]),
       _section(context, 'Structure des nouveaux romans',
           aide: "Les niveaux du manuscrit : Chapitre > Scène, Chapitre seul, ou avec des regroupements au-dessus (Livre, Tome > Partie…). "
               "Celle par défaut est copiée dans chaque nouveau roman. La structure d'un roman déjà commencé se voit "
               "et se change dans l'onglet « Ce roman » des réglages ouverts depuis ce roman "
               "(ou menu ⋮ à droite de « Manuscrit », dans le panneau de gauche).", [
         const SectionStructures(),
-      ]),
-      _section(context, 'Mise en pages du livre', aide: "Utilisée par l'aperçu (et plus tard par l'export).", [
-        _Choix<String>('Alignement du texte imprimé', r.alignementImprime, alignementsImprime,
-            (v) => r.modifier((r) => r.alignementImprime = v)),
-        const SizedBox(height: 12),
-        _Choix<double>('Alinéa de première ligne', r.alinea, alineas, (v) => r.modifier((r) => r.alinea = v)),
-        const SizedBox(height: 12),
-        _Choix<String>('Format cible', r.formatCible, {for (final e in formatsLivre.entries) e.key: e.value.nom},
-            (v) => r.modifier((r) => r.formatCible = v)),
       ]),
       _section(context, 'Correcteur orthographique', [
         SwitchListTile(
@@ -345,21 +320,188 @@ class _EcritureState extends State<_Ecriture> {
           ]),
       // ignore: prefer_const_constructors
       _SectionDictee(), // reconstruit à chaque changement de réglage
-      _section(context, 'Aperçu', [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: page,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-          ),
-          child: Text(
-            "Le mistral s'était levé pendant la nuit et n'avait pas faibli depuis. Il descendait du mont Faron "
-            'par rafales longues, tordait les câbles électriques au-dessus de la rue.',
-            style: TextStyle(fontFamily: r.policeTexte, fontSize: r.tailleTexte, height: r.interligne, color: encre),
-          ),
+    ]);
+  }
+}
+
+/// Typographie du livre imprimé : aperçu du livre et exports (PDF, Word, LibreOffice, ePub).
+class _Impression extends StatefulWidget {
+  const _Impression();
+
+  @override
+  State<_Impression> createState() => _ImpressionState();
+}
+
+class _ImpressionState extends State<_Impression> {
+  @override
+  Widget build(BuildContext context) {
+    final r = Reglages.instance;
+    final theme = Theme.of(context);
+    final format = formatsLivre[r.formatCible] ?? formatsLivre.values.first;
+    final marges = {...margesLivre, 0.0: 'Celles du format (${format.marge.toString().replaceAll('.', ',')} cm)'};
+    return _page([
+      Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Text(
+          "La présentation du livre : utilisée par l'aperçu du livre et par les exports (PDF, Word, LibreOffice, ePub). "
+          "Elle ne change rien à l'écran d'écriture (onglet « Apparence »), et le texte reste le même.",
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
+      _section(context, 'Police du livre', [
+        _ChoixPolice(valeur: r.policeLivre, onChanged: (v) => r.modifier((r) => r.policeLivre = v)),
+      ], aide: "PDF : la police doit être installée sur l'ordinateur (sinon PT Serif, livrée avec Graphiarium). "
+          'Word, LibreOffice et ePub : son nom est indiqué, le lecteur la remplace s\'il ne l\'a pas.'),
+      _section(context, 'Corps et interligne', [
+        _Curseur('Corps (points)', r.tailleApercu, 7, 16, 18, (v) => r.modifier((r) => r.tailleApercu = v), decimales: 1),
+        _Curseur('Interligne', r.interligneApercu, 1, 2, 20,
+            (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
+      ]),
+      _section(context, 'Page', [
+        _Choix<String>('Format du livre', r.formatCible, {for (final e in formatsLivre.entries) e.key: e.value.nom},
+            (v) => r.modifier((r) => r.formatCible = v)),
+        const SizedBox(height: 12),
+        _Choix<double>('Marges', marges.containsKey(r.margeLivre) ? r.margeLivre : 0, marges,
+            (v) => r.modifier((r) => r.margeLivre = v)),
+      ]),
+      _section(context, 'Paragraphes', [
+        _Choix<String>('Alignement', r.alignementImprime, alignementsImprime, (v) => r.modifier((r) => r.alignementImprime = v)),
+        const SizedBox(height: 12),
+        _Choix<double>('Alinéa de première ligne', r.alinea, alineas, (v) => r.modifier((r) => r.alinea = v)),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Césure'),
+          subtitle: const Text('Coupe les mots en fin de ligne (avec un tiret) pour un texte justifié plus régulier. '
+              'Word, LibreOffice et ePub ; le PDF ne coupe pas les mots.'),
+          value: r.cesure,
+          onChanged: (v) => r.modifier((r) => r.cesure = v),
         ),
       ]),
+      _section(context, 'Chapitres', [
+        _Choix<String>('Titre des chapitres', r.titresChapitre, titresDeChapitre, (v) => r.modifier((r) => r.titresChapitre = v)),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Lettrine'),
+          subtitle: const Text('Grande initiale au début de chaque chapitre : sur trois lignes en Word, LibreOffice et ePub ; '
+              'agrandie sur la première ligne dans le PDF et l\'aperçu.'),
+          value: r.lettrine,
+          onChanged: (v) => r.modifier((r) => r.lettrine = v),
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Chapitres sur une belle page'),
+          subtitle: const Text('Chaque chapitre commence sur une page de droite (impaire) : PDF, Word, LibreOffice.'),
+          value: r.exportBellePage,
+          onChanged: (v) => r.modifier((r) => r.exportBellePage = v),
+        ),
+      ]),
+      _section(context, 'Exemple', [
+        _ExempleImpression(r: r),
+      ]),
+    ]);
+  }
+}
+
+/// Un début de chapitre avec la typographie d'impression (sans césure).
+class _ExempleImpression extends StatelessWidget {
+  const _ExempleImpression({required this.r});
+  final Reglages r;
+
+  @override
+  Widget build(BuildContext context) {
+    const encre = Color(0xFF1E1B18);
+    const t = 15.0;
+    final police = r.policeLivre;
+    final texte = TextStyle(fontFamily: police, fontSize: t, height: r.interligneApercu, color: encre);
+    final (numero, titre) = switch (r.titresChapitre) {
+      'titre' => (null, 'Le mistral'),
+      'numero' => ('Chapitre 1', null),
+      _ => ('Chapitre 1', 'Le mistral'),
+    };
+    const debut = 'Le mistral s\'était levé pendant la nuit et n\'avait pas faibli depuis. Il descendait du mont Faron '
+        'par rafales longues, tordait les câbles électriques au-dessus de la rue et faisait claquer les volets.';
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 28),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFFDF8),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Column(children: [
+        if (numero != null) Text(numero, style: texte.copyWith(fontSize: t * 1.1)),
+        if (titre != null) Text(titre, style: texte.copyWith(fontSize: t * 1.6, fontWeight: FontWeight.bold)),
+        SizedBox(height: t * 1.5),
+        Text.rich(
+          TextSpan(style: texte, children: [
+            if (!r.lettrine && r.alinea > 0) WidgetSpan(child: SizedBox(width: r.alinea * 20)),
+            if (r.lettrine) TextSpan(text: debut[0], style: TextStyle(fontSize: t * 2.6)),
+            TextSpan(text: r.lettrine ? debut.substring(1) : debut),
+          ]),
+          textAlign: r.alignementImprime == 'gauche' ? TextAlign.left : TextAlign.justify,
+        ),
+      ]),
+    );
+  }
+}
+
+/// Choix d'une police : celles proposées, ou le nom d'une police installée.
+class _ChoixPolice extends StatefulWidget {
+  const _ChoixPolice({required this.valeur, required this.onChanged});
+  final String valeur;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_ChoixPolice> createState() => _ChoixPoliceState();
+}
+
+class _ChoixPoliceState extends State<_ChoixPolice> {
+  bool _autreChoisi = false;
+  late final _autre = TextEditingController(text: policesProposees.containsKey(widget.valeur) ? '' : widget.valeur);
+
+  @override
+  void dispose() {
+    _autre.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final connue = policesProposees.containsKey(widget.valeur) && !_autreChoisi;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      DropdownButtonFormField<String>(
+        initialValue: connue ? widget.valeur : '',
+        decoration: const InputDecoration(border: OutlineInputBorder()),
+        items: [
+          for (final e in policesProposees.entries)
+            DropdownMenuItem(value: e.key, child: Text(e.value, style: TextStyle(fontFamily: e.key))),
+          const DropdownMenuItem(value: '', child: Text('Autre police installée…')),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          if (v.isEmpty) {
+            setState(() => _autreChoisi = true);
+            if (_autre.text.trim().isNotEmpty) widget.onChanged(_autre.text.trim());
+            return;
+          }
+          setState(() => _autreChoisi = false);
+          widget.onChanged(v);
+        },
+      ),
+      if (!connue) ...[
+        const SizedBox(height: 10),
+        TextField(
+          controller: _autre,
+          decoration: const InputDecoration(
+            labelText: 'Nom exact de la police (ex. Cantarell)',
+            helperText: 'Sous Ubuntu, la commande fc-list : family | sort -u liste les polices installées.',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (t) {
+            if (t.trim().isNotEmpty) widget.onChanged(t.trim());
+          },
+        ),
+      ],
     ]);
   }
 }

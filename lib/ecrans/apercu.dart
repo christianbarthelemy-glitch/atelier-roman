@@ -15,6 +15,9 @@ const _pxParPoint = 96 / 72;
 /// Un paragraphe à imprimer : segments stylés et nature du bloc.
 class _Bloc {
   _Bloc(this.segments, {this.align, this.niveauTitre = 0, this.separateur = false, this.titreChapitre = false, this.liste});
+
+  /// Longueur de l'initiale agrandie (lettrine), 0 sans lettrine.
+  int lettrine = 0;
   final List<(String, Map<String, dynamic>)> segments;
   final String? align;
   final int niveauTitre;
@@ -122,16 +125,36 @@ class _EcranApercuState extends State<EcranApercu> {
     super.dispose();
   }
 
-  void _reglages() => setState(() {});
+  /// Réglages qui changent le contenu des pages (titres des chapitres, lettrine) : on relit le livre.
+  String _cleContenu = '';
+  String get _contenuVoulu => '${Reglages.instance.titresChapitre}|${Reglages.instance.lettrine}';
+
+  void _reglages() {
+    if (_contenuVoulu != _cleContenu && _blocs != null) {
+      _charger();
+    } else {
+      setState(() {});
+    }
+  }
 
   Future<void> _charger() async {
+    final r = Reglages.instance;
+    _cleContenu = _contenuVoulu;
     final blocs = <_Bloc>[];
     final vus = <String>{};
     for (final (i, chap) in widget.projet.chapitres.indexed) {
       for (final titre in groupesQuiCommencent(widget.projet, chap.livre, vus)) {
         blocs.add(_Bloc([(titre.toUpperCase(), const {})], titreChapitre: true));
       }
-      blocs.add(_Bloc([('Chapitre ${i + 1}\n${chap.titre}', const {})], titreChapitre: true));
+      final numero = 'Chapitre ${i + 1}';
+      final titre = chap.titre.trim().isEmpty ? null : chap.titre;
+      final lignes = switch (r.titresChapitre) {
+        'titre' => [titre ?? numero],
+        'numero' => [numero],
+        _ => [numero, ?titre],
+      };
+      blocs.add(_Bloc([(lignes.join('\n'), const {})], titreChapitre: true));
+      var lettrineAPoser = r.lettrine;
       for (final (j, sc) in chap.scenes.indexed) {
         try {
           final doc = await lireDocument(racine: widget.projet.racine, chemin: sc.chemin);
@@ -140,11 +163,25 @@ class _EcranApercuState extends State<EcranApercu> {
             blocs.add(_Bloc([('⁂', const {})], separateur: true));
           }
           if (blocsScene.isNotEmpty) _debutsScenes[sc.chemin] = blocsScene.first;
+          if (lettrineAPoser) {
+            for (final b in blocsScene) {
+              if (b.texte.replaceAll('\u00a0', '').trim().isEmpty) continue;
+              lettrineAPoser = false;
+              final m = RegExp(r'^[«“"‘—–\s\u00a0]*[\p{L}\p{N}]', unicode: true).firstMatch(b.segments.first.$1);
+              if (m != null && b.niveauTitre == 0 && !b.separateur && b.liste == null && b.align == null) b.lettrine = m.end;
+              break;
+            }
+          }
           blocs.addAll(blocsScene);
         } catch (_) {}
       }
     }
-    if (mounted) setState(() => _blocs = blocs);
+    if (mounted) {
+      setState(() {
+        _blocs = blocs;
+        _pages = null;
+      });
+    }
   }
 
   FormatLivre get _format => formatsLivre[Reglages.instance.formatCible] ?? formatsLivre.values.first;
@@ -152,7 +189,7 @@ class _EcranApercuState extends State<EcranApercu> {
   TextStyle _styleBase() {
     final r = Reglages.instance;
     return TextStyle(
-      fontFamily: r.policeTexte,
+      fontFamily: r.policeLivre,
       fontSize: r.tailleApercu * _pxParPoint,
       height: r.interligneApercu,
       color: const Color(0xFF1E1B18),
@@ -184,7 +221,7 @@ class _EcranApercuState extends State<EcranApercu> {
   }
 
   bool _avecAlinea(_Bloc b, int debut) =>
-      debut == 0 && Reglages.instance.alinea > 0 && !b.titreChapitre && !b.separateur && b.niveauTitre == 0 && b.liste == null && b.align == null;
+      debut == 0 && b.lettrine == 0 && Reglages.instance.alinea > 0 && !b.titreChapitre && !b.separateur && b.niveauTitre == 0 && b.liste == null && b.align == null;
 
   /// Texte d'un morceau, avec les styles en ligne (gras, italique, souligné, barré).
   InlineSpan _span(_Bloc b, int debut, int fin) {
@@ -196,8 +233,14 @@ class _EcranApercuState extends State<EcranApercu> {
     for (final (texte, a) in b.segments) {
       final s = pos, e = pos + texte.length;
       pos = e;
-      final de = s < debut ? debut : s, a2 = e > fin ? fin : e;
+      var de = s < debut ? debut : s;
+      final a2 = e > fin ? fin : e;
       if (de >= a2) continue;
+      if (b.lettrine > 0 && s == 0 && de == 0) {
+        // Lettrine : initiale agrandie sur la première ligne.
+        enfants.add(TextSpan(text: texte.substring(0, b.lettrine), style: TextStyle(fontSize: base.fontSize! * 2.6)));
+        de = b.lettrine;
+      }
       enfants.add(TextSpan(
         text: texte.substring(de - s, a2 - s),
         style: TextStyle(
@@ -337,12 +380,12 @@ class _EcranApercuState extends State<EcranApercu> {
     final theme = Theme.of(context);
     final r = Reglages.instance;
     final f = _format;
-    final marge = f.marge * _pxParCm;
+    final marge = r.margeEffective * _pxParCm;
     final largeur = f.largeur * _pxParCm - 2 * marge;
     final hauteur = f.hauteur * _pxParCm - 2 * marge;
     final blocs = _blocs;
     if (blocs != null) {
-      final cle = [r.formatCible, r.policeTexte, r.tailleApercu, r.interligneApercu, r.alignementImprime, r.alinea].join('|');
+      final cle = [r.formatCible, r.policeLivre, r.margeLivre, r.tailleApercu, r.interligneApercu, r.alignementImprime, r.alinea].join('|');
       if (cle != _cleMiseEnPage || _pages == null) {
         _pages = _mettreEnPages(blocs, largeur, hauteur);
         _cleMiseEnPage = cle;

@@ -609,7 +609,7 @@ class _EcranProjetState extends State<EcranProjet> {
 
   Future<void> _exporter() async {
     if (_tiroirOuvert) Navigator.of(context).pop();
-    await DialogueExport.ouvrir(context, _projet, onReglages: () => _reglages(OngletReglages.ecriture));
+    await DialogueExport.ouvrir(context, _projet, onReglages: () => _reglages(OngletReglages.impression));
   }
 
   /// Bouton engrenage, en bas du panneau de gauche.
@@ -797,7 +797,7 @@ class _EcranProjetState extends State<EcranProjet> {
         numeroChapitre: iChapitre + 1,
         sansTitreScene: sansScenes(_niveaux) && chapitres[iChapitre].scenes.length <= 1,
         compacte: interfaceCompacte(context),
-        onTypographie: () => _reglages(OngletReglages.ecriture),
+        onTypographie: () => _reglages(OngletReglages.apparence),
         concentration: _concentration,
         onConcentration: () => setState(() => _concentration = !_concentration),
         onRechercheManuscrit: _rechercheManuscrit,

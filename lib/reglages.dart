@@ -53,8 +53,9 @@ int pagesEstimees(int mots) {
   final r = Reglages.instance;
   final f = formatsLivre[r.formatCible] ?? formatsLivre.values.first;
   const ptParCm = 28.35;
-  final lignes = (f.hauteur - 2 * f.marge) * ptParCm / (r.tailleApercu * r.interligneApercu);
-  final caracteres = (f.largeur - 2 * f.marge) * ptParCm / (r.tailleApercu * 0.48);
+  final m = r.margeEffective;
+  final lignes = (f.hauteur - 2 * m) * ptParCm / (r.tailleApercu * r.interligneApercu);
+  final caracteres = (f.largeur - 2 * m) * ptParCm / (r.tailleApercu * 0.48);
   final motsParPage = (lignes * caracteres / 6.2).clamp(50, 2000);
   return mots == 0 ? 0 : (mots / motsParPage).ceil();
 }
@@ -124,6 +125,28 @@ const alignementsImprime = <String, String>{
   'gauche': 'À gauche',
 };
 
+final largeursColonne = <double, String>{
+  640: 'Étroite',
+  800: 'Moyenne',
+  1000: 'Large',
+  4000: "Toute la largeur de l'écran",
+};
+
+const titresDeChapitre = <String, String>{
+  'numero_titre': '« Chapitre 1 » puis le titre',
+  'titre': 'Le titre seul (le numéro s\'il n\'y a pas de titre)',
+  'numero': '« Chapitre 1 » seul',
+};
+
+final margesLivre = <double, String>{
+  0: 'Celles du format',
+  1.0: '1 cm',
+  1.5: '1,5 cm',
+  2.0: '2 cm',
+  2.5: '2,5 cm',
+  3.0: '3 cm',
+};
+
 final alineas = <double, String>{
   0.0: 'Aucun retrait',
   0.5: '0,5 cm',
@@ -145,6 +168,9 @@ class Reglages extends ChangeNotifier {
   int? couleurPage;
 
   String policeTexte = 'serif';
+
+  /// Largeur maximale de la page d'écriture à l'écran, en pixels logiques.
+  double largeurColonne = 1000;
   double tailleTexte = 18;
   double interligne = 1.6;
 
@@ -185,6 +211,26 @@ class Reglages extends ChangeNotifier {
 
   /// Export : notes en 'bas' de page, en fin de 'chapitre' ou en fin de 'livre'.
   String exportNotes = 'bas';
+
+  // ----- Typographie d'impression (aperçu du livre et exports), distincte de celle de l'écran.
+
+  /// Police du livre imprimé.
+  String policeLivre = 'serif';
+
+  /// Marges du livre en cm (0 : celles du format choisi).
+  double margeLivre = 0;
+
+  /// Césure (coupure des mots en fin de ligne) : Word, LibreOffice et ePub.
+  bool cesure = true;
+
+  /// Lettrine au début de chaque chapitre.
+  bool lettrine = false;
+
+  /// Titres de chapitre : 'numero_titre' (« Chapitre 1 » puis le titre), 'titre' ou 'numero'.
+  String titresChapitre = 'numero_titre';
+
+  /// Marge effective du livre, en cm.
+  double get margeEffective => margeLivre > 0 ? margeLivre : (formatsLivre[formatCible] ?? formatsLivre.values.first).marge;
 
   // ----- Assistant IA (local)
 
@@ -303,6 +349,7 @@ class Reglages extends ChangeNotifier {
       couleurFond = j['couleurFond'] as int?;
       couleurPage = j['couleurPage'] as int?;
       policeTexte = (j['policeTexte'] as String?) ?? policeTexte;
+      largeurColonne = (j['largeurColonne'] as num?)?.toDouble() ?? largeurColonne;
       tailleTexte = (j['tailleTexte'] as num?)?.toDouble() ?? tailleTexte;
       interligne = (j['interligne'] as num?)?.toDouble() ?? interligne;
       tailleInterface = (j['tailleInterface'] as num?)?.toDouble() ?? tailleInterface;
@@ -357,6 +404,12 @@ class Reglages extends ChangeNotifier {
       exportBellePage = (j['exportBellePage'] as bool?) ?? exportBellePage;
       exportSommaire = (j['exportSommaire'] as String?) ?? exportSommaire;
       exportNotes = (j['exportNotes'] as String?) ?? exportNotes;
+      // Avant la séparation écran / impression, le livre prenait la police de l'éditeur.
+      policeLivre = (j['policeLivre'] as String?) ?? (j['policeTexte'] as String?) ?? policeLivre;
+      margeLivre = (j['margeLivre'] as num?)?.toDouble() ?? margeLivre;
+      cesure = (j['cesure'] as bool?) ?? cesure;
+      lettrine = (j['lettrine'] as bool?) ?? lettrine;
+      titresChapitre = (j['titresChapitre'] as String?) ?? titresChapitre;
       iaModele = (j['iaModele'] as Map?)?.cast<String, dynamic>();
       iaInstalles = [for (final m in (j['iaInstalles'] as List? ?? const [])) (m as Map).cast<String, dynamic>()];
       iaContexte = (j['iaContexte'] as int?) ?? iaContexte;
@@ -390,6 +443,7 @@ class Reglages extends ChangeNotifier {
         'couleurFond': couleurFond,
         'couleurPage': couleurPage,
         'policeTexte': policeTexte,
+        'largeurColonne': largeurColonne,
         'tailleTexte': tailleTexte,
         'interligne': interligne,
         'tailleInterface': tailleInterface,
@@ -426,6 +480,11 @@ class Reglages extends ChangeNotifier {
         'exportBellePage': exportBellePage,
         'exportSommaire': exportSommaire,
         'exportNotes': exportNotes,
+        'policeLivre': policeLivre,
+        'margeLivre': margeLivre,
+        'cesure': cesure,
+        'lettrine': lettrine,
+        'titresChapitre': titresChapitre,
         'iaModele': iaModele,
         'iaInstalles': iaInstalles,
         'iaContexte': iaContexte,

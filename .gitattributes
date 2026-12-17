@@ -1,0 +1,4 @@
+# Les fichiers texte livrés avec l'application (guide, roman d'exemple, modèles)
+# gardent des fins de ligne Unix, y compris quand la CI construit sous Windows.
+* text=auto eol=lf
+*.bat text eol=crlf
