@@ -9,6 +9,7 @@ import '../modele.dart';
 import '../src/rust/api/chronologie.dart';
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
+import 'lier_fiches.dart';
 import 'saisie.dart';
 
 /// Exemples de dates acceptées, affichés en aide.
@@ -24,6 +25,8 @@ class AnnuaireFiches {
       }
     }
   }
+  /// Annuaire vide, rempli à la main (essais).
+  AnnuaireFiches.vide();
   final Map<String, ({String nom, String type, String typeId})> fiches = {};
 
   String nom(String chemin) => fiches[chemin]?.nom ?? chemin.split('/').last.replaceAll('.md', '');
@@ -86,8 +89,11 @@ Future<String?> demanderDate(BuildContext context, {required String titre, Strin
 /// Date et fiches liées (personnages, lieux…) d'une scène ou d'un événement.
 /// Modifie directement `meta` (clés `date` et `fiches`) puis appelle `onModifie`.
 class BandeauChronologie extends StatelessWidget {
-  const BandeauChronologie({super.key, required this.projet, required this.meta, required this.onModifie, this.couleur});
+  const BandeauChronologie({super.key, required this.projet, required this.meta, required this.onModifie, this.couleur, this.texte});
   final ProjetInfo projet;
+
+  /// Texte de la scène, pour suggérer les fiches qui y sont citées.
+  final String Function()? texte;
   final Map<String, dynamic> meta;
   final VoidCallback onModifie;
   final Color? couleur;
@@ -109,7 +115,7 @@ class BandeauChronologie extends StatelessWidget {
           onModifie();
         },
       ),
-      BandeauFiches(projet: projet, meta: meta, onModifie: onModifie, compact: true),
+      BandeauFiches(projet: projet, meta: meta, onModifie: onModifie, compact: true, texte: texte),
     ]);
   }
 }
@@ -486,53 +492,106 @@ class _DialogueEvenementState extends State<_DialogueEvenement> {
 }
 
 /// Fiches liées (personnages, lieux…) : clé `fiches` de l'en-tête.
+/// En mode compact (éditeur), plusieurs fiches liées sont rangées dans une liste déroulante.
 class BandeauFiches extends StatelessWidget {
-  const BandeauFiches({super.key, required this.projet, required this.meta, required this.onModifie, this.compact = false});
+  const BandeauFiches({
+    super.key,
+    required this.projet,
+    required this.meta,
+    required this.onModifie,
+    this.compact = false,
+    this.texte,
+  });
   final ProjetInfo projet;
   final bool compact;
   final Map<String, dynamic> meta;
   final VoidCallback onModifie;
 
+  /// Texte de la scène, pour suggérer les fiches qui y sont citées.
+  final String Function()? texte;
+
   @override
   Widget build(BuildContext context) {
     final annuaire = AnnuaireFiches(projet);
     final liees = _liste(meta['fiches']);
-    final libres = annuaire.fiches.entries.where((e) => !liees.contains(e.key)).toList()
-      ..sort((a, b) => a.value.nom.toLowerCase().compareTo(b.value.nom.toLowerCase()));
+    final libres = annuaire.fiches.keys.where((c) => !liees.contains(c)).length;
+    final citees = texte == null ? 0 : fichesCitees(annuaire, texte!(), liees).length;
+
+    void retirer(String f) {
+      meta['fiches'] = liees.where((x) => x != f).toList();
+      onModifie();
+    }
+
+    Future<void> lier() async {
+      final choix = await choisirFiches(
+        context,
+        annuaire: annuaire,
+        racine: projet.racine,
+        liees: liees,
+        texte: texte?.call() ?? '',
+      );
+      if (choix == null || choix.isEmpty) return;
+      meta['fiches'] = [...liees, ...choix.where((c) => !liees.contains(c))];
+      onModifie();
+    }
+
+    final deroulante = compact && liees.length >= 2;
     return Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-      for (final f in liees)
-        InputChip(
-          avatar: Icon(AnnuaireFiches.icone(annuaire.fiches[f]?.typeId ?? ''), size: 16),
-          label: Text(annuaire.nom(f)),
-          visualDensity: compact ? VisualDensity.compact : null,
-          deleteButtonTooltipMessage: 'Retirer',
-          onDeleted: () {
-            meta['fiches'] = liees.where((x) => x != f).toList();
-            onModifie();
-          },
-        ),
-      if (libres.isNotEmpty)
+      if (deroulante)
         PopupMenuButton<String>(
-          tooltip: 'Lier un personnage, un lieu…',
-          icon: const Icon(Icons.person_add_alt, size: 20),
+          tooltip: 'Fiches liées à cette scène',
           itemBuilder: (_) => [
-            for (final e in libres)
-              PopupMenuItem(
-                value: e.key,
+            for (final f in liees)
+              PopupMenuItem<String>(
+                enabled: false,
+                padding: EdgeInsets.zero,
                 child: ListTile(
                   dense: true,
-                  leading: Icon(AnnuaireFiches.icone(e.value.typeId)),
-                  title: Text(e.value.nom),
-                  subtitle: Text(e.value.type),
+                  leading: Icon(AnnuaireFiches.icone(annuaire.fiches[f]?.typeId ?? '')),
+                  title: Text(annuaire.nom(f), style: Theme.of(context).textTheme.bodyMedium),
+                  subtitle: Text(annuaire.fiches[f]?.type ?? ''),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Retirer',
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      retirer(f);
+                    },
+                  ),
                 ),
               ),
           ],
-          onSelected: (f) {
-            meta['fiches'] = [...liees, f];
-            onModifie();
-          },
+          child: Chip(
+            avatar: const Icon(Icons.people_outline, size: 16),
+            label: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('${liees.length} fiches'),
+              const Icon(Icons.arrow_drop_down, size: 18),
+            ]),
+            visualDensity: VisualDensity.compact,
+          ),
+        )
+      else
+        for (final f in liees)
+          InputChip(
+            avatar: Icon(AnnuaireFiches.icone(annuaire.fiches[f]?.typeId ?? ''), size: 16),
+            label: Text(annuaire.nom(f)),
+            visualDensity: compact ? VisualDensity.compact : null,
+            deleteButtonTooltipMessage: 'Retirer',
+            onDeleted: () => retirer(f),
+          ),
+      if (libres > 0)
+        IconButton(
+          tooltip: citees > 0
+              ? 'Lier une fiche : $citees citée${citees > 1 ? 's' : ''} dans le texte'
+              : 'Lier un personnage, un lieu…',
+          icon: Badge(
+            isLabelVisible: citees > 0,
+            label: Text('$citees'),
+            child: const Icon(Icons.person_add_alt, size: 20),
+          ),
+          onPressed: lier,
         ),
-      if (!compact && liees.isEmpty && libres.isEmpty) const Text('Aucune fiche dans ce roman.'),
+      if (!compact && liees.isEmpty && libres == 0) const Text('Aucune fiche dans ce roman.'),
     ]);
   }
 }

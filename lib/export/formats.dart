@@ -21,6 +21,9 @@ class MiseEnPage {
     this.alignement = 'justifie',
     this.alineaCm = 0.5,
     this.police = 'serif',
+    this.bellePage = false,
+    this.sommaire = 'aucun',
+    this.notes = 'bas',
   });
   final double largeurCm;
   final double hauteurCm;
@@ -34,6 +37,18 @@ class MiseEnPage {
 
   /// Nom de la police, pour DOCX et ePub (le lecteur choisit si elle manque).
   final String police;
+
+  /// Chaque chapitre (et chaque regroupement) commence sur une page impaire (« belle page »).
+  final bool bellePage;
+
+  /// Sommaire : 'aucun', 'debut' (après la page de titre) ou 'fin'.
+  final String sommaire;
+
+  /// Notes : 'bas' (bas de page), 'chapitre' (fin de chapitre) ou 'livre' (fin du livre).
+  final String notes;
+
+  /// Les notes repartent de 1 à chaque chapitre (notes de fin de chapitre) ; sinon numérotation continue.
+  bool get notesParChapitre => notes == 'chapitre';
 
   /// Alignement d'un bloc : 'left', 'center', 'right' ou 'justify'.
   String aligner(BlocLivre b) {
@@ -67,6 +82,23 @@ String _x(String s) => s
 
 String _titreChapitre(ChapitreLivre c) => 'Chapitre ${c.numero}';
 
+String _titreComplet(ChapitreLivre c) => '${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}';
+
+/// Une ligne du sommaire : un regroupement (Tome, Partie…) ou un chapitre.
+typedef EntreeSommaire = ({String libelle, bool regroupement});
+
+/// Lignes du sommaire, dans l'ordre du livre.
+List<EntreeSommaire> entreesSommaire(Livre livre) => [
+      for (final c in livre.chapitres) ...[
+        for (final p in c.parties) (libelle: p, regroupement: true),
+        (libelle: _titreComplet(c), regroupement: false),
+      ],
+    ];
+
+/// Titre des pages de notes et du sommaire.
+const _titreNotes = 'Notes';
+const _titreSommaire = 'Table des matières';
+
 /// Nom de fichier sans caractères gênants.
 String nomDeFichier(String titre) {
   final s = titre.trim().replaceAll(RegExp(r'[\\/:*?"<>|\x00-\x1f]'), '').replaceAll(RegExp(r'\s+'), ' ');
@@ -77,10 +109,25 @@ String nomDeFichier(String titre) {
 
 /// Le livre en un seul fichier Markdown. Les images sont référencées dans
 /// le dossier [dossierImages] (à côté du fichier) : voir [imagesDuLivre].
-String exporterMarkdown(Livre livre, {String dossierImages = 'images'}) {
+String exporterMarkdown(Livre livre, {String dossierImages = 'images', MiseEnPage mp = const MiseEnPage()}) {
   final sb = StringBuffer('# ${livre.titre}\n\n');
   if (livre.auteur.isNotEmpty) sb.write('*${livre.auteur}*\n\n');
+  String sommaire() => '## $_titreSommaire\n\n'
+      '${entreesSommaire(livre).map((e) => e.regroupement ? '- **${e.libelle}**\n' : '- ${e.libelle}\n').join()}\n';
+  if (mp.sommaire == 'debut') sb.write(sommaire());
+  // Notes au format des notes Markdown : [^1] dans le texte, [^1]: texte en fin de chapitre ou de livre.
+  var n = 0;
+  final notesLivre = StringBuffer();
   for (final c in livre.chapitres) {
+    if (mp.notesParChapitre) n = 0;
+    final notesChapitre = StringBuffer();
+    String appel(String texte) {
+      n++;
+      final etiquette = mp.notesParChapitre ? '${c.numero}-$n' : '$n';
+      (mp.notes == 'livre' ? notesLivre : notesChapitre).write('[^$etiquette]: ${texte.replaceAll('\n', ' ')}\n');
+      return '[^$etiquette]';
+    }
+
     for (final partie in c.parties) {
       sb.write('## ${partie.toUpperCase()}\n\n');
     }
@@ -94,25 +141,32 @@ String exporterMarkdown(Livre livre, {String dossierImages = 'images'}) {
         case NatureBloc.image:
           sb.write('![${b.legende}]($dossierImages/${b.image!.split('/').last})\n\n');
         case NatureBloc.intertitre:
-          sb.write('${'#' * (b.niveau + 2).clamp(3, 6)} ${_mdEnLigne(b)}\n\n');
+          sb.write('${'#' * (b.niveau + 2).clamp(3, 6)} ${_mdEnLigne(b, appel)}\n\n');
         case NatureBloc.citation:
-          sb.write('> ${_mdEnLigne(b)}\n\n');
+          sb.write('> ${_mdEnLigne(b, appel)}\n\n');
         case NatureBloc.puce:
-          sb.write('- ${_mdEnLigne(b)}\n');
+          sb.write('- ${_mdEnLigne(b, appel)}\n');
         case NatureBloc.numero:
           numero++;
-          sb.write('$numero. ${_mdEnLigne(b)}\n');
+          sb.write('$numero. ${_mdEnLigne(b, appel)}\n');
         case NatureBloc.paragraphe:
-          sb.write(b.texte == '\u00a0' ? '&nbsp;\n\n' : '${_mdEnLigne(b)}\n\n');
+          sb.write(b.texte == '\u00a0' && b.segments.every((s) => s.note == null) ? '&nbsp;\n\n' : '${_mdEnLigne(b, appel)}\n\n');
       }
     }
+    if (notesChapitre.isNotEmpty) sb.write('$notesChapitre\n');
   }
+  if (notesLivre.isNotEmpty) sb.write('## $_titreNotes\n\n$notesLivre\n');
+  if (mp.sommaire == 'fin') sb.write(sommaire());
   return '${sb.toString().trimRight()}\n';
 }
 
-String _mdEnLigne(BlocLivre b) {
+String _mdEnLigne(BlocLivre b, [String Function(String note)? appel]) {
   final sb = StringBuffer();
   for (final s in b.segments) {
+    if (s.note != null) {
+      sb.write(appel?.call(s.note!) ?? '');
+      continue;
+    }
     var t = s.texte.replaceAllMapped(RegExp(r'([\\*_~=<>\[\]])'), (m) => '\\${m[1]}');
     // Les marques ne doivent pas toucher d'espaces.
     final debut = RegExp(r'^\s*').stringMatch(t)!;
@@ -147,14 +201,37 @@ const _twipsParCm = 1440 / 2.54;
 const _emuParCm = 360000;
 
 /// Le livre au format Word (.docx), lisible aussi par LibreOffice.
-Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
+/// [pagesSommaire] : page de chaque ligne du sommaire (voir [pagesDuSommaire]), affichées
+/// en attendant que Word les recalcule à l'ouverture.
+Uint8List exporterDocx(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
   final images = <String, (int, Uint8List, String)>{}; // chemin → (n°, octets, extension)
   final corps = StringBuffer();
   final taille = (mp.taillePt * 2).round(); // demi-points
   final ligne = (mp.interligne * 240).round();
   final apres = (mp.espaceParagraphe * mp.taillePt * mp.interligne * 20).round();
 
+  // Notes : vraies notes de bas de page de Word, ou numéros en exposant et liste en fin de
+  // chapitre ou de livre.
+  final notesBas = StringBuffer(); // contenu de footnotes.xml
+  var idNote = 0;
+  var n = 0;
+  final notesChapitre = <(int, String)>[];
+  final notesLivre = <(int, String)>[];
+  String appel(String texte) {
+    n++;
+    if (mp.notes == 'bas') {
+      idNote++;
+      notesBas.write('<w:footnote w:id="$idNote"><w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr>'
+          '<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r>'
+          '<w:r><w:t xml:space="preserve"> ${_x(texte)}</w:t></w:r></w:p></w:footnote>');
+      return '<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="$idNote"/></w:r>';
+    }
+    (mp.notes == 'livre' ? notesLivre : notesChapitre).add((n, texte));
+    return '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:t>$n</w:t></w:r>';
+  }
+
   String run(Segment s, {bool gras = false, double? echelle}) {
+    if (s.note != null) return appel(s.note!);
     final props = StringBuffer();
     if (s.gras || gras) props.write('<w:b/>');
     if (s.italique) props.write('<w:i/>');
@@ -173,16 +250,70 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
         '$ind<w:jc w:val="$jc"/></w:pPr>$contenu</w:p>';
   }
 
+  final w = (mp.largeurCm * _twipsParCm).round(), h = (mp.hauteurCm * _twipsParCm).round(), m = (mp.margeCm * _twipsParCm).round();
+  // Sections : une seule, sauf avec la « belle page », où chaque chapitre (et chaque regroupement)
+  // ouvre une section qui commence sur une page impaire.
+  var premiereSection = true;
+  String sectPr(String type) {
+    final s = '<w:sectPr><w:footerReference w:type="default" r:id="rIdPied"/><w:type w:val="$type"/>'
+        '<w:pgSz w:w="$w" w:h="$h"/><w:pgMar w:top="$m" w:right="$m" w:bottom="$m" w:left="$m" w:header="0" w:footer="${(m / 2).round()}" w:gutter="0"/>'
+        '${premiereSection ? '<w:titlePg/>' : ''}</w:sectPr>';
+    premiereSection = false;
+    return s;
+  }
+
+  var typeSection = 'nextPage';
+  // Nouvelle page avant un chapitre ou un regroupement : saut simple, ou nouvelle section (belle page).
+  bool nouvellePage() {
+    if (!mp.bellePage) return true;
+    corps.write('<w:p><w:pPr>${sectPr(typeSection)}</w:pPr></w:p>');
+    typeSection = 'oddPage';
+    return false;
+  }
+
+  String paraNotes(List<(int, String)> notes) => [
+        for (final (k, t) in notes)
+          para('<w:r><w:t xml:space="preserve">$k. ${_x(t)}</w:t></w:r>', align: 'left', style: 'FootnoteText'),
+      ].join();
+
+  // Sommaire : un champ TOC (Word le met à jour à l'ouverture) ; les lignes viennent des
+  // repères TC placés dans les titres des chapitres et des regroupements.
+  void sommaire() {
+    final entrees = entreesSommaire(livre);
+    final pos = ((w - 2 * m)).round();
+    corps.write(para(run(const Segment(_titreSommaire), gras: true, echelle: 1.4), align: 'center', saut: nouvellePage(), avant: 1200, apresP: 480));
+    for (final (i, e) in entrees.indexed) {
+      final page = pagesSommaire != null && i < pagesSommaire.length ? '${pagesSommaire[i]}' : '';
+      final debut = i == 0
+          ? '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\f \\l 1-1 \\h \\z </w:instrText></w:r>'
+              '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+          : '';
+      final fin = i == entrees.length - 1 ? '<w:r><w:fldChar w:fldCharType="end"/></w:r>' : '';
+      corps.write('<w:p><w:pPr><w:pStyle w:val="TOC1"/><w:tabs><w:tab w:val="right" w:leader="dot" w:pos="$pos"/></w:tabs></w:pPr>'
+          '$debut<w:r>${e.regroupement ? '<w:rPr><w:b/></w:rPr>' : ''}<w:t xml:space="preserve">${_x(e.libelle)}</w:t></w:r>'
+          '<w:r><w:tab/><w:t>$page</w:t></w:r>$fin</w:p>');
+    }
+  }
+
+  String reperesSommaire(String libelle) =>
+      '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TC "${libelle.replaceAll('"', "''").replaceAll('&', '&amp;').replaceAll('<', '&lt;')}" \\l 1 </w:instrText></w:r>'
+      '<w:r><w:fldChar w:fldCharType="end"/></w:r>';
+
   // Page de titre.
   corps.write(para(run(Segment(livre.titre), echelle: 2.2), align: 'center', avant: 2400, apresP: 400, style: 'Title'));
   if (livre.auteur.isNotEmpty) corps.write(para(run(Segment(livre.auteur), echelle: 1.3), align: 'center'));
+  if (mp.sommaire == 'debut') sommaire();
 
   final largeurUtile = mp.largeurCm - 2 * mp.margeCm;
   for (final c in livre.chapitres) {
+    if (mp.notesParChapitre) n = 0;
+    notesChapitre.clear();
     for (final partie in c.parties) {
-      corps.write(para(run(Segment(partie), gras: true, echelle: 2), align: 'center', saut: true, avant: 4000, apresP: 0, style: 'Title'));
+      corps.write(para('${reperesSommaire(partie)}${run(Segment(partie), gras: true, echelle: 2)}',
+          align: 'center', saut: nouvellePage(), avant: 4000, apresP: 0, style: 'Title'));
     }
-    corps.write(para(run(Segment(_titreChapitre(c)), echelle: 1.2), align: 'center', saut: true, avant: 1600, apresP: 120, style: 'Heading1'));
+    corps.write(para('${reperesSommaire(_titreComplet(c))}${run(Segment(_titreChapitre(c)), echelle: 1.2)}',
+        align: 'center', saut: nouvellePage(), avant: 1600, apresP: 120, style: 'Heading1'));
     if (c.titre.isNotEmpty) corps.write(para(run(Segment(c.titre), gras: true, echelle: 1.5), align: 'center', apresP: 720));
     var numero = 0;
     for (final b in c.blocs) {
@@ -214,18 +345,24 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
           corps.write(para(b.segments.map(run).join(), align: mp.aligner(b), alinea: mp.avecAlinea(b)));
       }
     }
+    if (notesChapitre.isNotEmpty) {
+      corps.write(para(run(const Segment(_titreNotes), gras: true), align: 'center', avant: 360, apresP: 120));
+      corps.write(paraNotes(notesChapitre));
+    }
   }
+  if (notesLivre.isNotEmpty) {
+    corps.write(para(run(const Segment(_titreNotes), gras: true, echelle: 1.4), align: 'center', saut: nouvellePage(), avant: 1200, apresP: 480));
+    corps.write(paraNotes(notesLivre));
+  }
+  if (mp.sommaire == 'fin') sommaire();
 
-  final w = (mp.largeurCm * _twipsParCm).round(), h = (mp.hauteurCm * _twipsParCm).round(), m = (mp.margeCm * _twipsParCm).round();
   final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
       '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
       'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
       'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
       'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
-      '<w:body>$corps<w:sectPr><w:footerReference w:type="default" r:id="rIdPied"/>'
-      '<w:pgSz w:w="$w" w:h="$h"/><w:pgMar w:top="$m" w:right="$m" w:bottom="$m" w:left="$m" w:header="0" w:footer="${(m / 2).round()}" w:gutter="0"/>'
-      '<w:titlePg/></w:sectPr></w:body></w:document>';
+      '<w:body>$corps${sectPr(typeSection)}</w:body></w:document>';
 
   final styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
       '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
@@ -234,6 +371,10 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
       '<w:pPrDefault><w:pPr><w:widowControl/></w:pPr></w:pPrDefault></w:docDefaults>'
       '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
       '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/></w:style>'
+      '<w:style w:type="paragraph" w:styleId="FootnoteText"><w:name w:val="footnote text"/><w:basedOn w:val="Normal"/>'
+      '<w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:rPr><w:sz w:val="${(taille * 0.8).round()}"/></w:rPr></w:style>'
+      '<w:style w:type="character" w:styleId="FootnoteReference"><w:name w:val="footnote reference"/><w:rPr><w:vertAlign w:val="superscript"/></w:rPr></w:style>'
+      '<w:style w:type="paragraph" w:styleId="TOC1"><w:name w:val="toc 1"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="80"/></w:pPr></w:style>'
       '${[for (var i = 1; i <= 4; i++) '<w:style w:type="paragraph" w:styleId="Heading$i"><w:name w:val="heading $i"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="${i - 1}"/></w:pPr></w:style>'].join()}'
       '</w:styles>';
 
@@ -251,6 +392,8 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
       '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
       '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>'
+      '<Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>'
+      '${notesBas.isEmpty ? '' : '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>'}'
       '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
       '</Types>';
   const relsRacine = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -262,6 +405,8 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
       '<Relationship Id="rIdPied" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>'
+      '<Relationship Id="rIdReglages" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/>'
+      '${notesBas.isEmpty ? '' : '<Relationship Id="rIdNotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>'}'
       '${images.values.map((i) => '<Relationship Id="rIdImg${i.$1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${i.$1}.${i.$3}"/>').join()}'
       '</Relationships>';
   final core = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
@@ -277,6 +422,19 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp) {
   ajouter('word/document.xml', utf8.encode(document));
   ajouter('word/styles.xml', utf8.encode(styles));
   ajouter('word/footer1.xml', utf8.encode(pied));
+  // Word met à jour le sommaire (numéros de page) à l'ouverture, après confirmation.
+  ajouter('word/settings.xml', utf8.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+      '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      '${mp.sommaire != 'aucun' ? '<w:updateFields w:val="true"/>' : ''}'
+      '${notesBas.isEmpty ? '' : '<w:footnotePr><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>'}'
+      '<w:defaultTabStop w:val="709"/><w:characterSpacingControl w:val="doNotCompress"/></w:settings>'));
+  if (notesBas.isNotEmpty) {
+    ajouter('word/footnotes.xml', utf8.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+        '<w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        '<w:footnote w:type="separator" w:id="-1"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:separator/></w:r></w:p></w:footnote>'
+        '<w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'
+        '$notesBas</w:footnotes>'));
+  }
   ajouter('word/_rels/document.xml.rels', utf8.encode(relsDoc));
   for (final i in images.values) {
     ajouter('word/media/image${i.$1}.${i.$3}', i.$2);
@@ -301,7 +459,30 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
   final images = <String, (String, Uint8List)>{}; // chemin roman → (nom dans l'ePub, octets)
   final chapitres = <String>[];
 
+  // Notes : appel <a epub:type="noteref"> ; la note dans un <aside epub:type="footnote"> (bas de page :
+  // la liseuse l'ouvre d'un toucher), en fin de chapitre, ou dans notes.xhtml (fin du livre).
+  var idNote = 0; // identifiant unique dans le livre
+  var n = 0; // numéro affiché
+  var fichierCourant = '';
+  final notesChapitre = StringBuffer();
+  final notesLivre = StringBuffer();
+  String appel(String texte) {
+    idNote++;
+    n++;
+    final ici = mp.notes == 'livre' ? 'notes.xhtml' : '';
+    final retour = mp.notes == 'livre' ? fichierCourant : '';
+    final note = '<p><a href="$retour#r$idNote">$n.</a> ${_x(texte)}</p>';
+    if (mp.notes == 'bas') {
+      notesChapitre.write('<aside epub:type="footnote" id="n$idNote" class="note">$note</aside>\n');
+    } else {
+      (mp.notes == 'livre' ? notesLivre : notesChapitre)
+          .write('<li epub:type="${mp.notes == 'livre' ? 'endnote' : 'footnote'}" id="n$idNote">$note</li>\n');
+    }
+    return '<a epub:type="noteref" href="$ici#n$idNote" id="r$idNote" class="appel"><sup>$n</sup></a>';
+  }
+
   String enLigne(BlocLivre b) => b.segments.map((s) {
+        if (s.note != null) return appel(s.note!);
         var t = _x(s.texte);
         if (s.surligne) t = '<mark>$t</mark>';
         if (s.barre) t = '<s>$t</s>';
@@ -321,8 +502,11 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
     return c.isEmpty ? '' : ' class="${c.join(' ')}"';
   }
 
-  for (final c in livre.chapitres) {
+  for (final (iChap, c) in livre.chapitres.indexed) {
     final sb = StringBuffer();
+    fichierCourant = 'chapitre${iChap + 1}.xhtml';
+    if (mp.notesParChapitre) n = 0;
+    notesChapitre.clear();
     var liste = '';
     void fermerListe() {
       if (liste.isNotEmpty) sb.write('</$liste>\n');
@@ -357,6 +541,11 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
       }
     }
     fermerListe();
+    if (notesChapitre.isNotEmpty) {
+      sb.write(mp.notes == 'bas'
+          ? '$notesChapitre'
+          : '<section epub:type="endnotes" class="notes"><h2>$_titreNotes</h2><ol>\n$notesChapitre</ol></section>\n');
+    }
     chapitres.add(_xhtml(
       '${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}',
       '${c.parties.map((p) => '<section epub:type="part" class="partie"><h1>${_x(p)}</h1></section>\n').join()}'
@@ -386,11 +575,24 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
       '.titre { text-align: center; margin-top: 30%; }\n'
       '.partie { text-align: center; margin: 30% 0; page-break-after: always; }\n'
       '.titre h1 { page-break-before: avoid; font-size: 2em; }\n'
-      '.auteur { text-align: center; text-indent: 0; font-size: 1.2em; }\n';
+      '.auteur { text-align: center; text-indent: 0; font-size: 1.2em; }\n'
+      'a.appel { text-decoration: none; }\n'
+      'aside.note p, .notes p { text-indent: 0; font-size: 0.85em; }\n'
+      '.notes ol { list-style: none; padding: 0; }\n'
+      'nav ol { list-style: none; padding: 0; } nav li { margin: 0.3em 0; } nav li.regroupement { font-weight: 600; margin-top: 0.8em; }\n';
 
-  final nav = _xhtml('Table des matières', '<nav epub:type="toc" id="toc"><h1>Table des matières</h1><ol>'
-      '${[for (final (i, c) in livre.chapitres.indexed) '<li><a href="chapitre${i + 1}.xhtml">${_x(_titreChapitre(c))}${c.titre.isEmpty ? '' : '. ${_x(c.titre)}'}</a></li>'].join()}'
+  final nav = _xhtml(_titreSommaire, '<nav epub:type="toc" id="toc"><h1>$_titreSommaire</h1><ol>'
+      '${[for (final (i, c) in livre.chapitres.indexed) ...[
+          for (final p in c.parties) '<li class="regroupement"><a href="chapitre${i + 1}.xhtml">${_x(p)}</a></li>',
+          '<li><a href="chapitre${i + 1}.xhtml">${_x(_titreComplet(c))}</a></li>',
+        ]].join()}'
+      '${notesLivre.isEmpty ? '' : '<li><a href="notes.xhtml">$_titreNotes</a></li>'}'
       '</ol></nav>');
+  final pageNotes = notesLivre.isEmpty
+      ? null
+      : _xhtml(_titreNotes, '<section epub:type="endnotes" class="notes"><h1>$_titreNotes</h1><ol>\n$notesLivre</ol></section>');
+  // Le sommaire n'est dans le fil de lecture que si on l'a demandé (au début ou à la fin).
+  final navDansLeFil = switch (mp.sommaire) { 'debut' => '<itemref idref="nav"/>', 'fin' => '', _ => '<itemref idref="nav" linear="no"/>' };
 
   final maintenant = DateTime.now().toUtc().toIso8601String().split('.').first;
   final opf = '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -402,9 +604,12 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
       '<item id="css" href="livre.css" media-type="text/css"/>'
       '<item id="titre" href="titre.xhtml" media-type="application/xhtml+xml"/>'
       '${[for (var i = 1; i <= chapitres.length; i++) '<item id="c$i" href="chapitre$i.xhtml" media-type="application/xhtml+xml"/>'].join()}'
+      '${pageNotes == null ? '' : '<item id="notes" href="notes.xhtml" media-type="application/xhtml+xml"/>'}'
       '${[for (final (i, img) in images.values.indexed) '<item id="img${i + 1}" href="${img.$1}" media-type="${typeImage(img.$1)}"/>'].join()}'
-      '</manifest><spine><itemref idref="titre"/><itemref idref="nav" linear="no"/>'
+      '</manifest><spine><itemref idref="titre"/>$navDansLeFil'
       '${[for (var i = 1; i <= chapitres.length; i++) '<itemref idref="c$i"/>'].join()}'
+      '${pageNotes == null ? '' : '<itemref idref="notes"/>'}'
+      '${mp.sommaire == 'fin' ? '<itemref idref="nav"/>' : ''}'
       '</spine></package>';
 
   final archive = Archive();
@@ -419,6 +624,7 @@ Uint8List exporterEpub(Livre livre, MiseEnPage mp, {String? identifiant}) {
   ajouter('OEBPS/nav.xhtml', utf8.encode(nav));
   ajouter('OEBPS/livre.css', utf8.encode(css));
   ajouter('OEBPS/titre.xhtml', utf8.encode(titre));
+  if (pageNotes != null) ajouter('OEBPS/notes.xhtml', utf8.encode(pageNotes));
   for (final (i, c) in chapitres.indexed) {
     ajouter('OEBPS/chapitre${i + 1}.xhtml', utf8.encode(c));
   }
@@ -463,7 +669,54 @@ class PolicesPdf {
 }
 
 /// Le livre au format PDF, prêt à imprimer, au format choisi.
-Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) async {
+Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) async =>
+    (await _pdfStable(livre, mp, polices)).octets;
+
+/// Page où commence chaque ligne du sommaire ([entreesSommaire]) dans le PDF : sert aussi
+/// à remplir le sommaire des exports Word et LibreOffice.
+Future<List<int>> pagesDuSommaire(Livre livre, MiseEnPage mp, PolicesPdf polices) async =>
+    (await _pdfStable(livre, mp, polices)).pagesEntrees;
+
+typedef _PassePdf = ({Uint8List octets, List<int> pagesEntrees, Map<int, int> pagesNotes});
+
+/// Le sommaire (numéros de page) et les notes de bas de page (posées sous la page où se
+/// trouve leur appel) dépendent de la mise en pages : on recommence jusqu'à ce qu'elle ne
+/// change plus (deux ou trois passes en général).
+Future<_PassePdf> _pdfStable(Livre livre, MiseEnPage mp, PolicesPdf polices) async {
+  var r = await _passePdf(livre, mp, polices, null, const {});
+  final plusieursPasses = mp.sommaire != 'aucun' || (mp.notes == 'bas' && livre.tousLesBlocs.any((b) => b.segments.any((s) => s.note != null)));
+  if (!plusieursPasses) return r;
+  for (var passe = 0; passe < 5; passe++) {
+    final suivante = await _passePdf(livre, mp, polices, r.pagesEntrees, r.pagesNotes);
+    final stable = _memesListes(suivante.pagesEntrees, r.pagesEntrees) && _memesTables(suivante.pagesNotes, r.pagesNotes);
+    r = suivante;
+    if (stable) break;
+  }
+  return r;
+}
+
+bool _memesListes(List<int> a, List<int> b) => a.length == b.length && [for (var i = 0; i < a.length; i++) a[i] == b[i]].every((x) => x);
+bool _memesTables(Map<int, int> a, Map<int, int> b) => a.length == b.length && a.entries.every((e) => b[e.key] == e.value);
+
+/// Repère invisible posé à l'endroit d'un appel de note : note la page où il est dessiné.
+class _ReperePage extends pw.Widget {
+  _ReperePage(this.id, this.releve);
+  final int id;
+  final Map<int, int> releve;
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints, {bool parentUsesSize = false}) {
+    box = PdfRect.zero;
+  }
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    releve[id] = context.pageNumber;
+  }
+}
+
+Future<_PassePdf> _passePdf(Livre livre, MiseEnPage mp, PolicesPdf polices, List<int>? pagesConnues, Map<int, int> pagesNotesConnues) async {
   final theme = pw.ThemeData.withFont(
     base: pw.Font.ttf(polices.normal),
     italic: pw.Font.ttf(polices.italique),
@@ -480,6 +733,8 @@ Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) as
   // La police embarquée n'a pas toujours l'espace fine insécable.
   String nettoyer(String s) => s.replaceAll(' ', ' ');
 
+  final largeurUtile = format.availableWidth;
+
   pw.TextAlign aligne(BlocLivre b) => switch (mp.aligner(b)) {
         'center' => pw.TextAlign.center,
         'right' => pw.TextAlign.right,
@@ -487,8 +742,62 @@ Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) as
         _ => pw.TextAlign.left,
       };
 
+  // Notes : numéro en exposant dans le texte ; texte en bas de la page (d'après la passe
+  // précédente), à la fin du chapitre ou à la fin du livre.
+  var idNote = 0;
+  var n = 0;
+  final textesNotes = <int, (int, String)>{}; // id → (numéro, texte)
+  final pagesNotes = <int, int>{}; // id → page, relevé au dessin
+  final notesChapitre = <(int, String)>[];
+  final notesLivre = <(int, String)>[];
+  pw.InlineSpan appel(String texte) {
+    idNote++;
+    n++;
+    textesNotes[idNote] = (n, texte);
+    if (mp.notes == 'chapitre') notesChapitre.add((n, texte));
+    if (mp.notes == 'livre') notesLivre.add((n, texte));
+    return pw.TextSpan(children: [
+      pw.WidgetSpan(child: _ReperePage(idNote, pagesNotes)),
+      pw.TextSpan(text: '$n', style: pw.TextStyle(fontSize: t * 0.6), baseline: t * 0.35),
+    ]);
+  }
+
+  pw.Widget listeNotes(List<(int, String)> notes, {double taille = 0.85}) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          for (final (k, texte) in notes)
+            pw.Padding(
+              padding: pw.EdgeInsets.only(bottom: t * 0.2),
+              child: pw.RichText(
+                overflow: pw.TextOverflow.span,
+                text: pw.TextSpan(style: pw.TextStyle(fontSize: t * taille), text: '$k. ${nettoyer(texte)}'),
+              ),
+            ),
+        ],
+      );
+
+  // Pied de page : notes de la page (bas de page), puis le numéro.
+  pw.Widget pied(pw.Context ctx) {
+    final ici = mp.notes == 'bas'
+        ? [
+            for (final e in pagesNotesConnues.entries)
+              if (e.value == ctx.pageNumber && textesNotes.containsKey(e.key)) textesNotes[e.key]!,
+          ]
+        : const <(int, String)>[];
+    return pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
+      if (ici.isNotEmpty) ...[
+        pw.Container(width: largeurUtile * 0.3, height: 0.5, color: PdfColors.grey700, margin: pw.EdgeInsets.only(top: t * 0.5, bottom: t * 0.3)),
+        listeNotes(ici, taille: 0.8),
+      ],
+      pw.Center(child: pw.Text('${ctx.pageNumber}', style: pw.TextStyle(fontSize: t * 0.8))),
+    ]);
+  }
+
   List<pw.InlineSpan> spans(BlocLivre b) => [
         for (final s in b.segments)
+          if (s.note != null)
+            appel(s.note!)
+          else
           pw.TextSpan(
             text: nettoyer(s.texte),
             style: pw.TextStyle(
@@ -502,8 +811,6 @@ Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) as
             ),
           ),
       ];
-
-  final largeurUtile = format.availableWidth;
 
   // Pleine largeur (sans empêcher un long paragraphe de passer à la page suivante) :
   // nécessaire pour centrer, aligner à droite ou justifier.
@@ -520,8 +827,48 @@ Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) as
     ]),
   ));
 
+  int pages() => doc.document.pdfPageList.pages.length;
+  // Belle page : une page blanche si la prochaine page serait paire.
+  void bellePage() {
+    if (mp.bellePage && pages().isOdd) doc.addPage(pw.Page(pageFormat: format, build: (_) => pw.SizedBox()));
+  }
+
+  final entrees = entreesSommaire(livre);
+  final pagesEntrees = <int>[];
+  void sommaire() {
+    bellePage();
+    doc.addPage(pw.MultiPage(
+      pageFormat: format,
+      footer: pied,
+      build: (_) => [
+        pw.SizedBox(height: format.availableHeight * 0.1),
+        pw.Center(child: pw.Text(_titreSommaire, style: pw.TextStyle(fontSize: t * 1.4, fontWeight: pw.FontWeight.bold))),
+        pw.SizedBox(height: t * 2),
+        for (final (i, e) in entrees.indexed)
+          pw.Padding(
+            padding: pw.EdgeInsets.only(bottom: t * 0.4, top: e.regroupement && i > 0 ? t * 0.6 : 0),
+            child: pw.Row(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
+              pw.Expanded(
+                child: pw.Text(nettoyer(e.libelle),
+                    style: pw.TextStyle(fontSize: t, fontWeight: e.regroupement ? pw.FontWeight.bold : null)),
+              ),
+              pw.SizedBox(width: t),
+              // Première passe : des numéros factices, de la même largeur.
+              pw.Text(pagesConnues != null && i < pagesConnues.length ? '${pagesConnues[i]}' : '000', style: pw.TextStyle(fontSize: t)),
+            ]),
+          ),
+      ],
+    ));
+  }
+
+  if (mp.sommaire == 'debut') sommaire();
+
   for (final c in livre.chapitres) {
+    if (mp.notesParChapitre) n = 0;
+    notesChapitre.clear();
     for (final partie in c.parties) {
+      bellePage();
+      pagesEntrees.add(pages() + 1);
       doc.addPage(pw.Page(
         pageFormat: format,
         build: (_) => pw.Column(children: [
@@ -530,6 +877,8 @@ Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) as
         ]),
       ));
     }
+    bellePage();
+    pagesEntrees.add(pages() + 1);
     final enfants = <pw.Widget>[
       pw.SizedBox(height: format.availableHeight * 0.2),
       pw.Center(child: pw.Text(_titreChapitre(c), style: pw.TextStyle(fontSize: t * 1.1))),
@@ -607,19 +956,43 @@ Future<Uint8List> exporterPdf(Livre livre, MiseEnPage mp, PolicesPdf polices) as
           ));
       }
     }
+    if (notesChapitre.isNotEmpty) {
+      enfants.add(pw.Padding(
+        padding: pw.EdgeInsets.only(top: t, bottom: t * 0.5),
+        child: pw.Center(child: pw.Text(_titreNotes, style: pw.TextStyle(fontSize: t, fontWeight: pw.FontWeight.bold))),
+      ));
+      enfants.add(listeNotes([...notesChapitre]));
+    }
     doc.addPage(pw.MultiPage(
       pageFormat: format,
-      footer: (ctx) => pw.Center(child: pw.Text('${ctx.pageNumber}', style: pw.TextStyle(fontSize: t * 0.8))),
+      footer: pied,
       build: (_) => [for (final e in enfants) plein(e)],
     ));
   }
-  return doc.save();
+  if (notesLivre.isNotEmpty) {
+    bellePage();
+    doc.addPage(pw.MultiPage(
+      pageFormat: format,
+      footer: pied,
+      build: (_) => [
+        pw.SizedBox(height: format.availableHeight * 0.1),
+        pw.Center(child: pw.Text(_titreNotes, style: pw.TextStyle(fontSize: t * 1.4, fontWeight: pw.FontWeight.bold))),
+        pw.SizedBox(height: t * 2),
+        plein(listeNotes(notesLivre)),
+      ],
+    ));
+  }
+  if (mp.sommaire == 'fin') sommaire();
+  final octets = await doc.save();
+  return (octets: octets, pagesEntrees: pagesEntrees, pagesNotes: pagesNotes);
 }
 
 // ----------------------------------------------------------------------- ODT
 
 /// Le livre au format OpenDocument (.odt), le format natif de LibreOffice Writer.
-Uint8List exporterOdt(Livre livre, MiseEnPage mp) {
+/// [pagesSommaire] : page de chaque ligne du sommaire (voir [pagesDuSommaire]), affichées en
+/// attendant une mise à jour dans LibreOffice (clic droit sur le sommaire → Mettre à jour l'index).
+Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
   final images = <String, (String, Uint8List, (int, int))>{}; // chemin roman → (nom, octets, taille)
   final corps = StringBuffer();
   final stylesAuto = <String, String>{}; // clé → nom du style automatique
@@ -638,7 +1011,25 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp) {
       .replaceAllMapped(RegExp(r' {2,}'), (m) => ' <text:s text:c="${m[0]!.length - 1}"/>')
       .replaceAll('\t', '<text:tab/>');
 
+  // Notes : vraies notes de bas de page ou de fin de document de LibreOffice ; en fin de
+  // chapitre, numéro en exposant et liste à la fin du chapitre.
+  var idNote = 0;
+  var n = 0;
+  final notesChapitre = <(int, String)>[];
+  String appel(String texte) {
+    n++;
+    idNote++;
+    if (mp.notes == 'chapitre') {
+      notesChapitre.add((n, texte));
+      return '<text:span text:style-name="Exposant">$n</text:span>';
+    }
+    final classe = mp.notes == 'livre' ? 'endnote' : 'footnote';
+    return '<text:note text:id="n$idNote" text:note-class="$classe"><text:note-citation>$n</text:note-citation>'
+        '<text:note-body><text:p text:style-name="${mp.notes == 'livre' ? 'Endnote' : 'Footnote'}">${texte.isEmpty ? '' : _x(texte)}</text:p></text:note-body></text:note>';
+  }
+
   String spans(BlocLivre b) => b.segments.map((s) {
+        if (s.note != null) return appel(s.note!);
         final st = styleTexte(s);
         return st.isEmpty ? texte(s.texte) : '<text:span text:style-name="$st">${texte(s.texte)}</text:span>';
       }).join();
@@ -660,14 +1051,36 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp) {
     return cle;
   }
 
+  // Repère de sommaire placé dans un titre (le sommaire est fait de ces repères).
+  String repere(String libelle) => '<text:toc-mark text:string-value="${_x(libelle)}" text:outline-level="1"/>';
+
+  void sommaire() {
+    final entrees = entreesSommaire(livre);
+    corps.write('<text:table-of-content text:style-name="SectionSommaire" text:protected="true" text:name="Sommaire">'
+        '<text:table-of-content-source text:outline-level="1" text:use-outline-level="false" text:use-index-marks="true">'
+        '<text:index-title-template text:style-name="TitreSommaire">$_titreSommaire</text:index-title-template>'
+        '<text:table-of-content-entry-template text:outline-level="1" text:style-name="EntreeSommaire">'
+        '<text:index-entry-text/><text:index-entry-tab-stop style:type="right" style:leader-char="."/><text:index-entry-page-number/>'
+        '</text:table-of-content-entry-template></text:table-of-content-source><text:index-body>'
+        '<text:index-title text:style-name="SectionSommaire" text:name="Sommaire_titre"><text:p text:style-name="TitreSommaire">$_titreSommaire</text:p></text:index-title>');
+    for (final (i, e) in entrees.indexed) {
+      final page = pagesSommaire != null && i < pagesSommaire.length ? '${pagesSommaire[i]}' : '';
+      corps.write('<text:p text:style-name="EntreeSommaire">${texte(e.libelle)}<text:tab/>$page</text:p>');
+    }
+    corps.write('</text:index-body></text:table-of-content>');
+  }
+
   final largeurUtile = mp.largeurCm - 2 * mp.margeCm;
   corps.write('<text:p text:style-name="TitreLivre">${texte(livre.titre)}</text:p>');
   if (livre.auteur.isNotEmpty) corps.write('<text:p text:style-name="Auteur">${texte(livre.auteur)}</text:p>');
+  if (mp.sommaire == 'debut') sommaire();
   for (final c in livre.chapitres) {
+    if (mp.notesParChapitre) n = 0;
+    notesChapitre.clear();
     for (final partie in c.parties) {
-      corps.write('<text:p text:style-name="TitreLivre">${texte(partie)}</text:p>');
+      corps.write('<text:p text:style-name="Partie">${repere(partie)}${texte(partie)}</text:p>');
     }
-    corps.write('<text:h text:style-name="Chapitre" text:outline-level="1">${texte(_titreChapitre(c))}'
+    corps.write('<text:h text:style-name="Chapitre" text:outline-level="1">${repere(_titreComplet(c))}${texte(_titreChapitre(c))}'
         '${c.titre.isEmpty ? '' : '<text:line-break/>${texte(c.titre)}'}</text:h>');
     String? liste;
     void fermer() {
@@ -708,7 +1121,14 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp) {
       }
     }
     fermer();
+    if (notesChapitre.isNotEmpty) {
+      corps.write('<text:p text:style-name="TitreNotes">$_titreNotes</text:p>');
+      for (final (k, t) in notesChapitre) {
+        corps.write('<text:p text:style-name="Footnote">$k. ${texte(t)}</text:p>');
+      }
+    }
   }
+  if (mp.sommaire == 'fin') sommaire();
 
   const ns = 'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" '
       'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" '
@@ -750,8 +1170,8 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp) {
       '<style:text-properties fo:font-size="${t * 2.2}pt" fo:font-weight="bold"/></style:style>'
       '<style:style style:name="Auteur" style:family="paragraph" style:parent-style-name="Standard">'
       '<style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="${t * 1.3}pt"/></style:style>'
-      '<style:style style:name="Chapitre" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="1">'
-      '<style:paragraph-properties fo:text-align="center" fo:break-before="page" fo:margin-top="${(mp.hauteurCm * 0.15).toStringAsFixed(1)}cm" '
+      '<style:style style:name="Chapitre" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="1"${mp.bellePage ? ' style:master-page-name="Droite"' : ''}>'
+      '<style:paragraph-properties fo:text-align="center" ${mp.bellePage ? '' : 'fo:break-before="page" '}fo:margin-top="${(mp.hauteurCm * 0.15).toStringAsFixed(1)}cm" '
       'fo:margin-bottom="${t * mp.interligne * 2}pt" fo:keep-with-next="always"/>'
       '<style:text-properties fo:font-size="${t * 1.5}pt" fo:font-weight="bold"/></style:style>'
       '${[for (var i = 1; i <= 3; i++) '<style:style style:name="Intertitre$i" style:family="paragraph" style:parent-style-name="Texte" style:default-outline-level="${i + 1}">'
@@ -765,14 +1185,41 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp) {
       '<style:list-level-properties text:list-level-position-and-space-mode="label-alignment">'
       '<style:list-level-label-alignment text:label-followed-by="listtab" fo:text-indent="-0.5cm" fo:margin-left="1cm"/>'
       '</style:list-level-properties></text:list-level-style-number></text:list-style>'
+      '<style:style style:name="Partie" style:family="paragraph" style:parent-style-name="TitreLivre"${mp.bellePage ? ' style:master-page-name="Droite"' : ''}>'
+      '<style:paragraph-properties ${mp.bellePage ? '' : 'fo:break-before="page" '}fo:margin-top="${(mp.hauteurCm * 0.3).toStringAsFixed(1)}cm"/></style:style>'
+      '<style:style style:name="Footnote" style:family="paragraph" style:parent-style-name="Standard" style:class="extra">'
+      '<style:paragraph-properties fo:margin-left="0.5cm" fo:text-indent="-0.5cm"/><style:text-properties fo:font-size="${(t * 0.8).toStringAsFixed(1)}pt"/></style:style>'
+      '<style:style style:name="Endnote" style:family="paragraph" style:parent-style-name="Footnote" style:class="extra"/>'
+      '<style:style style:name="TitreNotes" style:family="paragraph" style:parent-style-name="Standard">'
+      '<style:paragraph-properties fo:text-align="center" fo:margin-top="${t}pt" fo:margin-bottom="${t * 0.5}pt" fo:keep-with-next="always"/>'
+      '<style:text-properties fo:font-weight="bold"/></style:style>'
+      '<style:style style:name="Exposant" style:family="text"><style:text-properties style:text-position="super 58%"/></style:style>'
+      '<style:style style:name="TitreSommaire" style:family="paragraph" style:parent-style-name="Standard"${mp.bellePage ? ' style:master-page-name="Droite"' : ''}>'
+      '<style:paragraph-properties fo:text-align="center" ${mp.bellePage ? '' : 'fo:break-before="page" '}fo:margin-top="${(mp.hauteurCm * 0.1).toStringAsFixed(1)}cm" fo:margin-bottom="${t * 2}pt"/>'
+      '<style:text-properties fo:font-size="${t * 1.4}pt" fo:font-weight="bold"/></style:style>'
+      '<style:style style:name="EntreeSommaire" style:family="paragraph" style:parent-style-name="Standard">'
+      '<style:paragraph-properties fo:margin-bottom="${(t * 0.4).toStringAsFixed(1)}pt"><style:tab-stops>'
+      '<style:tab-stop style:position="${largeurUtile.toStringAsFixed(2)}cm" style:type="right" style:leader-style="dotted" style:leader-text="."/>'
+      '</style:tab-stops></style:paragraph-properties></style:style>'
       '<style:style style:name="Pied" style:family="paragraph" style:parent-style-name="Standard">'
       '<style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="${(t * 0.8).toStringAsFixed(1)}pt"/></style:style>'
+      '<text:notes-configuration text:note-class="footnote" text:citation-style-name="Exposant" style:num-format="1" text:start-value="0" text:footnotes-position="page" text:start-numbering-at="document"/>'
+      '<text:notes-configuration text:note-class="endnote" text:citation-style-name="Exposant" style:num-format="1" text:start-value="0"/>'
       '</office:styles>'
       '<office:automatic-styles><style:page-layout style:name="Mise"><style:page-layout-properties fo:page-width="${mp.largeurCm}cm" '
       'fo:page-height="${mp.hauteurCm}cm" fo:margin-top="${mp.margeCm}cm" fo:margin-bottom="${mp.margeCm / 2}cm" '
       'fo:margin-left="${mp.margeCm}cm" fo:margin-right="${mp.margeCm}cm"/>'
-      '<style:footer-style><style:header-footer-properties fo:min-height="${mp.margeCm / 2}cm"/></style:footer-style></style:page-layout></office:automatic-styles>'
+      '<style:footer-style><style:header-footer-properties fo:min-height="${mp.margeCm / 2}cm"/></style:footer-style></style:page-layout>'
+      // Belle page : style de page réservé aux pages de droite ; LibreOffice ajoute une page blanche si besoin.
+      '<style:page-layout style:name="MiseDroite" style:page-usage="right"><style:page-layout-properties fo:page-width="${mp.largeurCm}cm" '
+      'fo:page-height="${mp.hauteurCm}cm" fo:margin-top="${mp.margeCm}cm" fo:margin-bottom="${mp.margeCm / 2}cm" '
+      'fo:margin-left="${mp.margeCm}cm" fo:margin-right="${mp.margeCm}cm"/>'
+      '<style:footer-style><style:header-footer-properties fo:min-height="${mp.margeCm / 2}cm"/></style:footer-style></style:page-layout>'
+      '</office:automatic-styles>'
       '<office:master-styles><style:master-page style:name="Standard" style:page-layout-name="Mise">'
+      '<style:footer><text:p text:style-name="Pied"><text:page-number text:select-page="current">1</text:page-number></text:p></style:footer>'
+      '</style:master-page>'
+      '<style:master-page style:name="Droite" style:page-layout-name="MiseDroite" style:next-style-name="Standard">'
       '<style:footer><text:p text:style-name="Pied"><text:page-number text:select-page="current">1</text:page-number></text:p></style:footer>'
       '</style:master-page></office:master-styles></office:document-styles>';
 

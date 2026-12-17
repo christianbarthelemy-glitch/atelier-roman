@@ -63,9 +63,11 @@ Quand vous changez la structure d'un roman, l'application montre ce qui va chang
 
 ### La barre d'outils
 
-Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (format et typographie), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
+Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (format et typographie), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
 
 **Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
+
+**Pinceau** (reproduire la mise en forme) : placez le curseur dans un texte dont la mise en forme vous plaît (gras, italique, titre, citation, alignement…), touchez le pinceau, puis sélectionnez le texte à mettre pareil. Un **double clic** sur le pinceau le garde actif pour plusieurs passages ; **Échap** ou un nouveau clic l'arrête.
 
 Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** (plein écran) est à gauche du titre du chapitre ; l'**Aperçu du livre** est dans le panneau de gauche.
 
@@ -88,6 +90,10 @@ Le bouton 📖 montre le roman **mis en pages** comme un livre imprimé, au form
 Le texte est enregistré automatiquement (réglable dans Réglages → Sauvegarde : dès que vous faites une pause, ou toutes les 30 secondes, 1 minute, 5 minutes…). Sans sauvegarde automatique : **Ctrl + S** ou le bouton **Enregistrer**. Le texte est de toute façon enregistré quand vous changez de scène.
 
 **En quittant Graphiarium** (ordinateur) : s'il reste des modifications non enregistrées, ou pas encore envoyées vers le cloud, une question s'affiche : **Enregistrer avant de quitter ?** **Oui, enregistrer** (le choix par défaut : touche Entrée) enregistre tout, synchronise, puis ferme le logiciel. **Quitter sans enregistrer** abandonne les modifications non enregistrées ; **Annuler** revient au texte. Sur **Android**, une application peut être fermée à tout moment sans prévenir : Graphiarium enregistre donc tout et synchronise dès que vous la quittez (bouton d'accueil, changement d'application).
+
+### Notes
+
+Le bouton **Note** de la barre ajoute une note à l'endroit du curseur : tapez son texte, puis **OK**. Un petit numéro apparaît dans le texte ; touchez-le pour relire, modifier ou supprimer la note (texte vidé). Il n'y a qu'une sorte de note : leur place (bas de page, fin de chapitre ou fin du livre) se choisit **au moment de l'export**. Les notes ne comptent pas dans le nombre de mots. En Markdown, une note s'écrit `^[texte de la note]`.
 
 ### Image d'une fiche dans le texte
 
@@ -178,8 +184,10 @@ Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival d
 **Chronologie**, en bas du panneau de gauche : la frise de l'histoire, dans l'ordre des dates. Elle réunit :
 
 - les **événements**, créés avec **Nouvel événement** (titre, date, fin facultative, personnages et lieux, ce qui se passe) ;
-- les **scènes datées** : sous le titre d'une scène, touchez **Dater dans l'histoire** ; le bouton 👤+ à côté lie la scène à des personnages ou des lieux ;
+- les **scènes datées** : sous le titre d'une scène, touchez **Dater dans l'histoire** ; le bouton 👤+ à côté lie la scène à des personnages, des lieux, des objets… (voir ci-dessous) ;
 - les **dates des fiches** : tout champ de type « Date » (par exemple « Naissance »).
+
+**Lier des fiches à une scène** : le bouton 👤+ ouvre une fenêtre avec une **recherche** par nom. En haut, **Cités dans le texte** propose les fiches dont le nom (ou un mot du nom, « Morvan » pour « Alice Morvan ») apparaît dans la scène ; **Lier** les ajoute toutes d'un coup. Dessous, les fiches sont rangées par type, les plus récemment modifiées d'abord. Un petit nombre sur le bouton 👤+ indique combien de fiches citées ne sont pas encore liées. Quand une scène a **plusieurs fiches**, elles sont réunies dans une **liste déroulante** (« 3 fiches ▾ ») : touchez-la pour les voir, la croix en retire une.
 
 Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`, `Jour 3`, `An 12`, ou `-52` (avant l'an 1). En haut de la frise, filtrez par personnage ou lieu.
 
@@ -298,8 +306,14 @@ Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle sc�
 - **PDF** : mis en pages au format du livre (poche, roman, A5…), prêt à imprimer ou à envoyer. Page de titre, chaque chapitre sur une nouvelle page, numéros de page.
 - **Word (DOCX)** : pour Microsoft Word, Google Docs, ou un éditeur qui demande un .docx.
 - **LibreOffice (ODT)** : le format libre de LibreOffice Writer.
-- **ePub** : livre numérique pour liseuse, avec table des matières.
+- **ePub** : livre numérique pour liseuse, avec table des matières et notes cliquables.
 - **Markdown** : texte brut ; les images sont copiées dans un dossier `images` à côté du fichier.
+
+Options de la fenêtre d'export :
+
+- **Sommaire** : *Aucun*, *Au début* (après la page de titre) ou *À la fin*. Il liste les parties (tomes, livres…) et les chapitres, **avec leur numéro de page** en PDF, Word et LibreOffice. En ePub, la liseuse affiche sa propre table des matières ; le sommaire est en plus placé dans le livre au début ou à la fin. En Word, le sommaire est un vrai champ « Table des matières » : si Word demande de **mettre à jour les champs**, répondez Oui pour recalculer les pages (dans LibreOffice : Outils → Mettre à jour → Tout mettre à jour). Les numéros d'origine sont calculés par Graphiarium d'après la mise en pages, ils peuvent différer d'une page si la police n'est pas la même.
+- **Notes** : *En bas de page*, *À la fin de chaque chapitre* (numérotées à partir de 1 dans chaque chapitre) ou *À la fin du livre*. En Word et LibreOffice, ce sont de vraies notes de bas de page ou de fin ; en ePub, l'appel de note est un lien qui ouvre la note.
+- **Chapitres sur une belle page** (PDF, Word, LibreOffice) : chaque chapitre, et chaque partie, commence sur une page de droite (impaire), comme dans les livres imprimés ; une page blanche est ajoutée si besoin. Désactivé par défaut.
 
 Le nom d'auteur saisi apparaît sur la page de titre. La mise en pages (format, taille du texte, interligne, alignement, alinéa) est celle de Réglages → Écriture → *Mise en pages du livre* et *Aperçu*. Les images liées aux fiches sont reprises avec leur légende. Sur Android, le fichier est rangé dans le dossier `exports` du roman.
 

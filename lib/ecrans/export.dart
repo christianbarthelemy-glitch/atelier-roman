@@ -73,6 +73,9 @@ MiseEnPage miseEnPageDesReglages() {
     alignement: r.alignementImprime,
     alineaCm: r.alinea,
     police: switch (r.policeTexte) { 'serif' => 'Liberation Serif', 'sans-serif' => 'Liberation Sans', 'monospace' => 'Liberation Mono', _ => r.policeTexte },
+    bellePage: r.exportBellePage,
+    sommaire: r.exportSommaire,
+    notes: r.exportNotes,
   );
 }
 
@@ -128,14 +131,22 @@ Future<Uint8List> fabriquerExport(String format, Livre livre, MiseEnPage mp, Pol
         final integrees = await policesPdfIntegrees();
         return Isolate.run(() => exporterPdf(livre, mp, integrees));
       }
-    case 'docx':
-      return Isolate.run(() => exporterDocx(livre, mp));
-    case 'odt':
-      return Isolate.run(() => exporterOdt(livre, mp));
+    case 'docx' || 'odt':
+      // Numéros de page du sommaire : calculés avec la mise en pages du PDF (Word les recalcule
+      // à l'ouverture ; LibreOffice avec « Mettre à jour l'index »).
+      List<int>? pages;
+      if (mp.sommaire != 'aucun' && polices != null) {
+        try {
+          pages = await Isolate.run(() => pagesDuSommaire(livre, mp, polices));
+        } catch (_) {}
+      }
+      return format == 'docx'
+          ? Isolate.run(() => exporterDocx(livre, mp, pagesSommaire: pages))
+          : Isolate.run(() => exporterOdt(livre, mp, pagesSommaire: pages));
     case 'epub':
       return Isolate.run(() => exporterEpub(livre, mp));
     default:
-      return Uint8List.fromList(utf8.encode(exporterMarkdown(livre)));
+      return Uint8List.fromList(utf8.encode(exporterMarkdown(livre, mp: mp)));
   }
 }
 
@@ -154,8 +165,22 @@ class DialogueExport extends StatefulWidget {
 }
 
 class _DialogueExportState extends State<DialogueExport> {
+  Widget _choix(String titre, String valeur, Map<String, String> options, ValueChanged<String> changer) => SizedBox(
+        width: 230,
+        child: DropdownButtonFormField<String>(
+          initialValue: valeur,
+          isDense: true,
+          decoration: InputDecoration(labelText: titre, border: const OutlineInputBorder(), isDense: true),
+          items: [for (final e in options.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+          onChanged: _enCours ? null : (v) => v == null ? null : changer(v),
+        ),
+      );
+
   late String _format = formatsExport.containsKey(Reglages.instance.formatExport) ? Reglages.instance.formatExport : 'pdf';
   late final _auteur = TextEditingController(text: Reglages.instance.auteur);
+  late bool _bellePage = Reglages.instance.exportBellePage;
+  late String _sommaire = Reglages.instance.exportSommaire;
+  late String _notes = Reglages.instance.exportNotes;
   bool _enCours = false;
   String? _erreur;
   String? _resultat;
@@ -180,6 +205,9 @@ class _DialogueExportState extends State<DialogueExport> {
       await Reglages.instance.modifier((r) {
         r.auteur = _auteur.text.trim();
         r.formatExport = _format;
+        r.exportBellePage = _bellePage;
+        r.exportSommaire = _sommaire;
+        r.exportNotes = _notes;
       });
       String chemin;
       if (_mobile) {
@@ -201,7 +229,9 @@ class _DialogueExportState extends State<DialogueExport> {
       }
       final livre = await chargerLivre(widget.projet, auteur: _auteur.text.trim());
       final mp = miseEnPageDesReglages();
-      final polices = _format == 'pdf' ? await chargerPolicesPdf(Reglages.instance.policeTexte) : null;
+      final polices = _format == 'pdf' || (_sommaire != 'aucun' && (_format == 'docx' || _format == 'odt'))
+          ? await chargerPolicesPdf(Reglages.instance.policeTexte)
+          : null;
       final octets = await fabriquerExport(_format, livre, mp, polices);
       await File(chemin).writeAsBytes(octets, flush: true);
       if (_format == 'md') {
@@ -264,6 +294,34 @@ class _DialogueExportState extends State<DialogueExport> {
               ),
             ),
             const SizedBox(height: 12),
+            Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              _choix('Sommaire', _sommaire, const {'aucun': 'Aucun', 'debut': 'Au début', 'fin': 'À la fin'},
+                  (v) => setState(() => _sommaire = v)),
+              _choix('Notes', _notes, const {'bas': 'En bas de page', 'chapitre': 'En fin de chapitre', 'livre': 'En fin de livre'},
+                  (v) => setState(() => _notes = v)),
+            ]),
+            if (_format != 'epub' && _format != 'md')
+              CheckboxListTile(
+                value: _bellePage,
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Chapitres sur une belle page'),
+                subtitle: const Text('Chaque chapitre commence sur une page de droite (impaire) ; une page blanche est ajoutée si besoin.'),
+                onChanged: _enCours ? null : (v) => setState(() => _bellePage = v ?? false),
+              ),
+            if (_sommaire != 'aucun' && (_format == 'docx' || _format == 'odt'))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  _format == 'docx'
+                      ? 'Sommaire : à l\'ouverture, Word propose de mettre à jour les champs ; acceptez pour des numéros de page exacts.'
+                      : 'Sommaire : numéros de page calculés comme pour le PDF ; dans LibreOffice, clic droit sur le sommaire → '
+                          '« Mettre à jour l\'index » pour les recalculer exactement.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            const SizedBox(height: 4),
             Row(children: [
               Expanded(
                 child: Text(

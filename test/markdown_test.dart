@@ -135,4 +135,16 @@ void main() {
     expect(blocs.map((b) => b.texte).toList(),
         ['Exergue', '\u00a0', '\u00a0', 'Début du chapitre.', '\u00a0', '\u00a0', '', 'Fin.']);
   });
+
+  test('notes dans la ligne', () {
+    const md = 'Il partit**^[Le 12 mars [selon Alice].]** au port.^[Voir \\^\\[ici\\].]\n';
+    final ops = markdownVersDelta(md);
+    final notes = [for (final o in ops) if (o['insert'] is Map) (o['insert'] as Map)[typeNote]];
+    expect(notes, ['Le 12 mars [selon Alice].', 'Voir ^[ici].']);
+    expect(deltaVersMarkdown(markdownVersDelta(deltaVersMarkdown(ops))), deltaVersMarkdown(ops));
+    expect(deltaVersMarkdown(ops), contains(r'^[Le 12 mars \[selon Alice\].]'));
+    // « ^[ » tapé dans le texte n'est pas une note.
+    expect(deltaVersMarkdown([{'insert': 'a ^[b]\n'}]), 'a \\^[b]\n');
+    expect(markdownVersDelta('a \\^[b]\n').first['insert'], 'a ^[b]');
+  });
 }

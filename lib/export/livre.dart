@@ -7,8 +7,12 @@ import '../markdown.dart';
 
 /// Un morceau de texte et son style.
 class Segment {
-  const Segment(this.texte, {this.gras = false, this.italique = false, this.souligne = false, this.barre = false, this.surligne = false});
+  const Segment(this.texte,
+      {this.gras = false, this.italique = false, this.souligne = false, this.barre = false, this.surligne = false, this.note});
   final String texte;
+
+  /// Appel de note : [texte] est vide, [note] est le texte de la note.
+  final String? note;
   final bool gras;
   final bool italique;
   final bool souligne;
@@ -76,6 +80,10 @@ List<BlocLivre> blocsDeScene(String markdown) {
     final insert = op['insert'];
     final attrs = (op['attributes'] as Map?)?.cast<String, dynamic>() ?? const <String, dynamic>{};
     if (insert is Map) {
+      if (insert.containsKey(typeNote)) {
+        courant.add(Segment('', note: '${insert[typeNote]}'));
+        continue;
+      }
       if (insert.containsKey(typeSeparateur)) blocs.add(BlocLivre(NatureBloc.separateur));
       if (insert.containsKey(typeImageFiche)) {
         final img = ImageFiche.depuisJson(insert[typeImageFiche] as String);
@@ -104,7 +112,7 @@ List<BlocLivre> blocsDeScene(String markdown) {
         } else if (courant.isEmpty && header == 0 && attrs['list'] == null) {
           // Ligne laissée vide exprès : un paragraphe d'une espace insécable.
           blocs.add(BlocLivre(NatureBloc.paragraphe, segments: const [Segment('\u00a0')]));
-        } else if (courant.any((s) => s.texte.trim().isNotEmpty)) {
+        } else if (courant.any((s) => s.texte.trim().isNotEmpty || s.note != null)) {
           final liste = attrs['list'] as String?;
           blocs.add(BlocLivre(
             header > 0

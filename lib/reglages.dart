@@ -177,6 +177,15 @@ class Reglages extends ChangeNotifier {
   /// Dernier format d'export choisi.
   String formatExport = 'pdf';
 
+  /// Export : chapitres sur une page impaire (« belle page »).
+  bool exportBellePage = false;
+
+  /// Export : sommaire 'aucun', 'debut' ou 'fin'.
+  String exportSommaire = 'aucun';
+
+  /// Export : notes en 'bas' de page, en fin de 'chapitre' ou en fin de 'livre'.
+  String exportNotes = 'bas';
+
   // ----- Assistant IA (local)
 
   /// Modèle choisi (voir FichierModele.versJson), null = aucun.
@@ -345,6 +354,9 @@ class Reglages extends ChangeNotifier {
       formatCible = (j['formatCible'] as String?) ?? formatCible;
       auteur = (j['auteur'] as String?) ?? auteur;
       formatExport = (j['formatExport'] as String?) ?? formatExport;
+      exportBellePage = (j['exportBellePage'] as bool?) ?? exportBellePage;
+      exportSommaire = (j['exportSommaire'] as String?) ?? exportSommaire;
+      exportNotes = (j['exportNotes'] as String?) ?? exportNotes;
       iaModele = (j['iaModele'] as Map?)?.cast<String, dynamic>();
       iaInstalles = [for (final m in (j['iaInstalles'] as List? ?? const [])) (m as Map).cast<String, dynamic>()];
       iaContexte = (j['iaContexte'] as int?) ?? iaContexte;
@@ -411,6 +423,9 @@ class Reglages extends ChangeNotifier {
         'formatCible': formatCible,
         'auteur': auteur,
         'formatExport': formatExport,
+        'exportBellePage': exportBellePage,
+        'exportSommaire': exportSommaire,
+        'exportNotes': exportNotes,
         'iaModele': iaModele,
         'iaInstalles': iaInstalles,
         'iaContexte': iaContexte,
