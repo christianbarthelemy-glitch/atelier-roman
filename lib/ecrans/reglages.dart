@@ -1,18 +1,17 @@
 // Écran des réglages : apparence, écriture, sauvegarde, modèles de fiches.
 import 'dart:io';
 
-import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 
 import '../dictee_whisper.dart';
+import 'choix_dossier.dart';
 import 'donnees_appli.dart';
 import 'structures.dart';
 import '../orthographe.dart';
 import '../reglages.dart';
 import '../src/rust/api/grammaire.dart' show definirTypographie;
 import '../src/rust/api/projet.dart';
-import '../stockage.dart';
 import '../synchro.dart';
 import 'modeles.dart';
 import 'reglages_ia.dart';
@@ -336,34 +335,6 @@ class _Sauvegarde extends StatefulWidget {
 }
 
 class _SauvegardeState extends State<_Sauvegarde> {
-  String _dossier = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _lire();
-  }
-
-  Future<void> _lire() async {
-    final d = await dossierRomans();
-    if (mounted) setState(() => _dossier = d.path);
-  }
-
-  /// Change le dossier des romans ; les modèles de fiches de l'application suivent.
-  Future<void> _changer(String? nouveau) async {
-    final ancienModeles = Directory('${(await dossierRomans()).path}${Platform.pathSeparator}$nomDossierModeles');
-    await Reglages.instance.modifier((r) => r.dossierRomans = nouveau);
-    final cible = (await dossierRomans()).path;
-    final nouveauModeles = Directory('$cible${Platform.pathSeparator}$nomDossierModeles');
-    if (await ancienModeles.exists() && !await nouveauModeles.exists()) {
-      await nouveauModeles.create(recursive: true);
-      await for (final f in ancienModeles.list()) {
-        if (f is File) await f.copy('${nouveauModeles.path}${Platform.pathSeparator}${f.uri.pathSegments.last}');
-      }
-    }
-    await _lire();
-  }
-
   @override
   Widget build(BuildContext context) {
     final r = Reglages.instance;
@@ -372,29 +343,13 @@ class _SauvegardeState extends State<_Sauvegarde> {
       _section(
         context,
         'Dossier des romans',
-        [
-          SelectableText(_dossier),
-          const SizedBox(height: 10),
-          Wrap(spacing: 12, runSpacing: 8, children: [
-            if (!mobile)
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final d = await getDirectoryPath(confirmButtonText: 'Choisir ce dossier', initialDirectory: _dossier);
-                  if (d != null) await _changer(d);
-                },
-                icon: const Icon(Icons.folder_open),
-                label: const Text('Changer…'),
-              ),
-            if (r.dossierRomans != null)
-              TextButton(onPressed: () => _changer(null), child: const Text('Revenir au dossier par défaut')),
-          ]),
-        ],
+        [const ChoixDossierRomans()],
         aide: mobile
-            ? "Sur Android, les romans restent dans l'espace de l'application (la synchronisation cloud viendra plus tard)."
+            ? "Où sont rangés vos romans sur cet appareil."
             : "Là où l'accueil cherche vos romans et crée les nouveaux. Choisissez par exemple un dossier synchronisé "
                 '(Nextcloud, Google Drive). Les romans déjà créés ne sont pas déplacés.',
       ),
-      const _SectionNextcloud(),
+      const SectionNextcloud(),
       _section(context, 'Sauvegarde automatique', [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -467,14 +422,14 @@ class _DictionnairePersoState extends State<_DictionnairePerso> {
 }
 
 /// Compte Nextcloud pour la synchronisation.
-class _SectionNextcloud extends StatefulWidget {
-  const _SectionNextcloud();
+class SectionNextcloud extends StatefulWidget {
+  const SectionNextcloud({super.key});
 
   @override
-  State<_SectionNextcloud> createState() => _SectionNextcloudState();
+  State<SectionNextcloud> createState() => _SectionNextcloudState();
 }
 
-class _SectionNextcloudState extends State<_SectionNextcloud> {
+class _SectionNextcloudState extends State<SectionNextcloud> {
   final s = Synchro.instance;
   late final _adresse = TextEditingController(text: s.compte.adresse);
   late final _utilisateur = TextEditingController(text: s.compte.utilisateur);
@@ -538,7 +493,7 @@ class _SectionNextcloudState extends State<_SectionNextcloud> {
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Synchroniser mes romans avec Nextcloud'),
-          subtitle: const Text("À l'ouverture du logiciel, en quittant un roman, et avec le bouton « Synchroniser »."),
+          subtitle: const Text("À l'ouverture du logiciel, en quittant un roman, en quittant le logiciel, et avec le bouton « Synchroniser »."),
           value: _active,
           onChanged: (v) {
             setState(() => _active = v);

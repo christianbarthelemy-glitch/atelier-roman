@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ia/fiches_ia.dart';
 import '../modele.dart';
+import '../modifications.dart';
 import '../reglages.dart';
 import '../synchro.dart';
 import '../src/rust/api/projet.dart';
@@ -368,6 +369,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
 
   void _planifier() {
     _modifie = true;
+    Modifications.instance.modifie(this, _enregistrer);
     if (Reglages.instance.intervalleSauvegarde <= 0) _minuterie?.cancel();
     if (!Reglages.instance.sauvegardeAuto) return;
     if (Reglages.instance.intervalleSauvegarde > 0 && (_minuterie?.isActive ?? false)) return;
@@ -385,6 +387,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
         metaJson: jsonEncode(_meta),
         corps: _notes.text,
       );
+      Modifications.instance.enregistre(this);
       widget.onModifie();
     } catch (e) {
       if (mounted) setState(() => _erreur = '$e');
@@ -393,7 +396,11 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
 
   @override
   void dispose() {
-    if (_modifie) suivreEnregistrement(_enregistrer());
+    if (_modifie) {
+      suivreEnregistrement(_enregistrer());
+    } else {
+      Modifications.instance.oublier(this);
+    }
     _minuterie?.cancel();
     _notes.dispose();
     for (final c in _champsTexte.values) {

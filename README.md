@@ -50,7 +50,7 @@ Les intitulés exacts peuvent varier selon la version d'Android.
 
 **Mettre à jour plus tard :** téléchargez le nouvel `graphiarium-android.apk` et installez-le par-dessus. Vos romans sont conservés. Si Android refuse (« conflit avec un package existant »), ne désinstallez pas sans lire la remarque ci-dessous.
 
-> **Important :** sur Android, les romans sont rangés dans l'espace privé de l'application. **Désinstaller l'application efface vos romans** (et les modèles d'IA téléchargés). Synchronisez-les avec Nextcloud, ou exportez-les, avant de désinstaller.
+> **Important :** au premier lancement, choisissez de ranger vos romans dans **Documents/Graphiarium** (Android demande alors d'autoriser « Accès à tous les fichiers » : activez-le, puis revenez à Graphiarium). Ils restent ainsi sur l'appareil si vous désinstallez l'application. Si vous les laissez **dans l'application**, la désinstaller les efface (ainsi que les modèles d'IA téléchargés) : synchronisez-les avec Nextcloud, ou exportez-les, avant de désinstaller.
 >
 > **Ancien nom :** jusqu'à la version 0.14, l'application s'appelait « Atelier Roman ». La nouvelle version s'installe par-dessus et garde vos romans.
 
@@ -78,7 +78,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 
    ```
    Status: install ok installed
-   Version: 0.18.2
+   Version: 0.19.0
    ```
 
 4. Lancez **Graphiarium** depuis le menu des applications (touche **Super**, tapez « Graphiarium »), ou dans le terminal :

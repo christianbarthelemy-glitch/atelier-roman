@@ -17,6 +17,7 @@ import '../modele.dart';
 import '../orthographe.dart';
 import '../src/rust/api/grammaire.dart' show FauteGrammaire, verifierGrammaire;
 import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
+import '../modifications.dart';
 import '../reglages.dart';
 import '../synchro.dart';
 import 'chronologie.dart';
@@ -199,6 +200,7 @@ class _EditeurSceneState extends State<EditeurScene> {
   /// l'intervalle choisi dans les réglages (la minuterie n'est pas relancée à chaque touche).
   void _planifier() {
     if (_etat != _Etat.modifie) setState(() => _etat = _Etat.modifie);
+    Modifications.instance.modifie(this, _enregistrer);
     final r = Reglages.instance;
     if (!r.sauvegardeAuto) return;
     if (r.intervalleSauvegarde <= 0) _minuterie?.cancel();
@@ -219,6 +221,7 @@ class _EditeurSceneState extends State<EditeurScene> {
         metaJson: jsonEncode(_meta),
         corps: corps,
       );
+      Modifications.instance.enregistre(this);
       if (!mounted) return;
       setState(() {
         _etat = _Etat.enregistre;
@@ -234,7 +237,11 @@ class _EditeurSceneState extends State<EditeurScene> {
   void dispose() {
     // Enregistre ce qui reste avant de quitter la scène (même sans sauvegarde automatique,
     // pour ne jamais perdre de texte).
-    if (_etat == _Etat.modifie) suivreEnregistrement(_enregistrer());
+    if (_etat == _Etat.modifie) {
+      suivreEnregistrement(_enregistrer());
+    } else {
+      Modifications.instance.oublier(this);
+    }
     if (_dictee.active) _dictee.arreter();
     Reglages.instance.removeListener(_reglagesChanges);
     AnalyseActive.instance.removeListener(_analyseChangee);
@@ -1427,6 +1434,7 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
 
   void _planifier() {
     _modifie = true;
+    Modifications.instance.modifie(this, _enregistrer);
     final r = Reglages.instance;
     if (!r.sauvegardeAuto) return;
     if (r.intervalleSauvegarde <= 0) _minuterie?.cancel();
@@ -1443,6 +1451,7 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
     poser('objectifs', _objectifs.text);
     try {
       await ecrireDocument(racine: widget.projet.racine, chemin: _fichier, metaJson: jsonEncode(_meta), corps: _corps);
+      Modifications.instance.enregistre(this);
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Erreur : $e')));
     }
@@ -1451,7 +1460,11 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
   @override
   void dispose() {
     // On enregistre toujours en quittant, même sans sauvegarde automatique.
-    if (_modifie) suivreEnregistrement(_enregistrer());
+    if (_modifie) {
+      suivreEnregistrement(_enregistrer());
+    } else {
+      Modifications.instance.oublier(this);
+    }
     Reglages.instance.removeListener(_reglagesChanges);
     _minuterie?.cancel();
     _description.dispose();

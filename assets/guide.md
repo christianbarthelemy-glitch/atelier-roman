@@ -6,6 +6,11 @@ Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appa
 
 ## Pour commencer
 
+Au **premier lancement**, deux réglages vous sont demandés avant d'arriver à l'accueil (ils restent modifiables dans Réglages → Sauvegarde) :
+
+1. **Où ranger vos romans.** Sur ordinateur, n'importe quel dossier. Sur Android, choisissez de préférence **Documents/Graphiarium** : vos romans y sont visibles dans le gestionnaire de fichiers et **restent sur l'appareil si vous désinstallez l'application**. Android vous demande alors d'autoriser « Accès à tous les fichiers » pour Graphiarium : activez-le, puis revenez. Les romans déjà rangés dans l'application y sont copiés.
+2. **Synchroniser avec un cloud** (facultatif) : votre compte Nextcloud (voir la section « Synchronisation Nextcloud » plus bas). Si le cloud contient déjà vos romans, ils sont téléchargés en arrivant à l'accueil.
+
 ![L'écran d'accueil](resource:assets/captures/accueil.png)
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes ». Il contient un personnage, un lieu, une image liée et une petite chronologie : idéal pour essayer.
@@ -67,7 +72,9 @@ Le bouton 📖 montre le roman **mis en pages** comme un livre imprimé, au form
 
 ### Enregistrement
 
-Le texte est enregistré automatiquement (réglable dans Réglages → Sauvegarde). Sans sauvegarde automatique : **Ctrl + S** ou le bouton **Enregistrer**. Le texte est de toute façon enregistré quand vous changez de scène.
+Le texte est enregistré automatiquement (réglable dans Réglages → Sauvegarde : dès que vous faites une pause, ou toutes les 30 secondes, 1 minute, 5 minutes…). Sans sauvegarde automatique : **Ctrl + S** ou le bouton **Enregistrer**. Le texte est de toute façon enregistré quand vous changez de scène.
+
+**En quittant Graphiarium** (ordinateur) : s'il reste des modifications non enregistrées, ou pas encore envoyées vers Nextcloud, une question s'affiche : **Enregistrer avant de quitter ?** **Oui, enregistrer** (le choix par défaut : touche Entrée) enregistre tout, synchronise, puis ferme le logiciel. **Quitter sans enregistrer** abandonne les modifications non enregistrées ; **Annuler** revient au texte. Sur **Android**, une application peut être fermée à tout moment sans prévenir : Graphiarium enregistre donc tout et synchronise dès que vous la quittez (bouton d'accueil, changement d'application).
 
 ### Image d'une fiche dans le texte
 
@@ -284,7 +291,7 @@ Elle copie vos romans dans un dossier de votre Nextcloud et récupère ce que vo
 2. Dans Graphiarium : Réglages → **Sauvegarde** → **Nextcloud** : activez la synchronisation, puis remplissez l'adresse du serveur (`https://…`), l'identifiant, le mot de passe d'application et le dossier. Touchez **Tester la connexion**.
 3. Faites la même chose sur chaque appareil, avec le même dossier.
 
-La synchronisation se fait à l'ouverture, au retour à la liste des romans, en fermant les réglages, et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un fichier a été modifié sur deux appareils, les deux versions sont gardées. La plus récente garde son nom, l'autre devient une copie « (conflit …) ». Sur un appareil qui se synchronise pour la première fois (nouvelle tablette, par exemple), c'est toujours la version du cloud qui garde le nom.
+La synchronisation se fait à l'ouverture (avant d'afficher vos romans : vous partez donc de la dernière version envoyée par vos autres appareils), au retour à la liste des romans, en fermant les réglages, **en quittant le logiciel** (sur Android : dès que vous changez d'application), et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un fichier a été modifié sur deux appareils, les deux versions sont gardées. La plus récente garde son nom, l'autre devient une copie « (conflit …) ». Sur un appareil qui se synchronise pour la première fois (nouvelle tablette, par exemple), c'est toujours la version du cloud qui garde le nom.
 
 Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de gauche (ou sur **Comparer et choisir**, dans le bandeau rouge d'une copie ouverte). Les deux versions s'affichent côte à côte, avec les passages qui diffèrent surlignés : cliquez sur **Garder cette version** sous celle que vous voulez. L'autre n'est pas effacée : elle est rangée dans le dossier de l'application (`versions-ecartees`), hors synchronisation.
 
@@ -376,4 +383,4 @@ Désinstaller le logiciel **ne supprime ni vos romans ni les données de l'appli
 
 ![Les données de l'application](resource:assets/captures/donnees.png)
 
-Sur Android, attention : vos romans sont rangés **dans** l'application. La désinstaller les efface ; synchronisez-les avec Nextcloud ou exportez-les d'abord.
+Sur Android, cela dépend du dossier des romans (Réglages → Sauvegarde) : dans **Documents/Graphiarium**, ils restent sur l'appareil après la désinstallation ; **dans l'application**, la désinstallation les efface : synchronisez-les avec Nextcloud ou exportez-les d'abord. Android ne restaure pas les données de Graphiarium à la réinstallation : vous repassez par l'écran de premier lancement.
