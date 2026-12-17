@@ -371,7 +371,7 @@ class _SauvegardeState extends State<_Sauvegarde> {
         aide: mobile
             ? "Où sont rangés vos romans sur cet appareil."
             : "Là où l'accueil cherche vos romans et crée les nouveaux. Choisissez par exemple un dossier synchronisé "
-                '(Nextcloud, Google Drive). Les romans déjà créés ne sont pas déplacés.',
+                '(Nextcloud, Google Drive…). Les romans déjà créés ne sont pas déplacés.',
       ),
       const SectionNextcloud(),
       _section(context, 'Sauvegarde automatique', [
@@ -445,7 +445,7 @@ class _DictionnairePersoState extends State<_DictionnairePerso> {
   }
 }
 
-/// Compte Nextcloud pour la synchronisation.
+/// Compte Nextcloud ou WebDAV pour la synchronisation.
 class SectionNextcloud extends StatefulWidget {
   const SectionNextcloud({super.key});
 
@@ -460,6 +460,7 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
   late final _motDePasse = TextEditingController(text: s.compte.motDePasse);
   late final _dossier = TextEditingController(text: s.compte.dossier);
   late bool _active = s.active;
+  late String _genre = s.compte.genre;
   bool _voir = false;
   bool _test = false;
   String? _resultat;
@@ -474,6 +475,7 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
   }
 
   CompteNextcloud get _compte => CompteNextcloud(
+        genre: _genre,
         adresse: _adresse.text.trim(),
         utilisateur: _utilisateur.text.trim(),
         motDePasse: _motDePasse.text,
@@ -510,13 +512,14 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
     final theme = Theme.of(context);
     InputDecoration deco(String l, {String? aide}) =>
         InputDecoration(labelText: l, helperText: aide, helperMaxLines: 3, border: const OutlineInputBorder());
+    final nc = _genre != 'webdav';
     return _section(
       context,
-      'Synchronisation Nextcloud',
+      'Synchronisation avec un cloud',
       [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Synchroniser mes romans avec Nextcloud'),
+          title: const Text('Synchroniser mes romans avec un cloud'),
           subtitle: const Text("À l'ouverture du logiciel, en quittant un roman, en quittant le logiciel, et avec le bouton « Synchroniser »."),
           value: _active,
           onChanged: (v) {
@@ -526,22 +529,57 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
         ),
         if (_active) ...[
           const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(value: 'nextcloud', label: Text('Nextcloud')),
+              ButtonSegment(value: 'webdav', label: Text('Autre cloud WebDAV')),
+            ],
+            selected: {_genre},
+            onSelectionChanged: (v) {
+              setState(() {
+                _genre = v.first;
+                _resultat = null;
+              });
+              _enregistrer();
+            },
+          ),
+          if (!nc)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Tout service qui propose le WebDAV : pCloud (https://webdav.pcloud.com, ou https://ewebdav.pcloud.com '
+                'pour un compte européen), Koofr (https://app.koofr.net/dav/Koofr), kDrive d\'Infomaniak, ownCloud, '
+                'Synology… L\'adresse WebDAV figure dans l\'aide du service. Google Drive, OneDrive et Dropbox '
+                'ne proposent pas le WebDAV.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ),
+          const SizedBox(height: 12),
           TextField(
             controller: _adresse,
             keyboardType: TextInputType.url,
-            decoration: deco('Adresse du serveur', aide: 'Celle que vous tapez dans le navigateur, ex. https://cloud.exemple.fr'),
+            decoration: nc
+                ? deco('Adresse du serveur', aide: 'Celle que vous tapez dans le navigateur, ex. https://cloud.exemple.fr')
+                : deco('Adresse WebDAV', aide: 'Donnée par le service, ex. https://webdav.pcloud.com'),
             onChanged: (_) => _enregistrer(),
           ),
           const SizedBox(height: 12),
-          TextField(controller: _utilisateur, decoration: deco('Identifiant Nextcloud'), onChanged: (_) => _enregistrer()),
+          TextField(
+            controller: _utilisateur,
+            decoration: deco(nc ? 'Identifiant Nextcloud' : 'Identifiant (souvent votre adresse e-mail)'),
+            onChanged: (_) => _enregistrer(),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _motDePasse,
             obscureText: !_voir,
             decoration: deco(
-              "Mot de passe d'application",
-              aide: 'Dans Nextcloud : votre avatar → Paramètres personnels → Sécurité → « Créer un nouveau mot de passe '
-                  "d'application ». Il est rangé sur cet appareil, lisible par vous seul.",
+              nc ? "Mot de passe d'application" : 'Mot de passe (ou mot de passe d\'application)',
+              aide: nc
+                  ? 'Dans Nextcloud : votre avatar → Paramètres personnels → Sécurité → « Créer un nouveau mot de passe '
+                      "d'application ». Il est rangé sur cet appareil, lisible par vous seul."
+                  : 'Certains services demandent un mot de passe propre au WebDAV (Koofr : Préférences → Mots de passe). '
+                      'Il est rangé sur cet appareil, lisible par vous seul.',
             ).copyWith(
               suffixIcon: IconButton(
                 icon: Icon(_voir ? Icons.visibility_off : Icons.visibility),
@@ -554,7 +592,7 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
           const SizedBox(height: 12),
           TextField(
             controller: _dossier,
-            decoration: deco('Dossier sur Nextcloud', aide: 'Créé automatiquement s\'il n\'existe pas.'),
+            decoration: deco(nc ? 'Dossier sur Nextcloud' : 'Dossier sur le cloud', aide: 'Créé automatiquement s\'il n\'existe pas.'),
             onChanged: (_) => _enregistrer(),
           ),
           const SizedBox(height: 12),
@@ -574,7 +612,8 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
             ),
         ],
       ],
-      aide: "Tout le dossier des romans (et vos modèles de fiches) est copié sur votre Nextcloud. Un fichier modifié sur deux "
+      aide: "Tout le dossier des romans (et vos modèles de fiches) est copié sur votre cloud (Nextcloud ou tout service "
+          "WebDAV). Au lancement, le logiciel attend la fin de la synchronisation. Un fichier modifié sur deux "
           "appareils n'est jamais écrasé : les deux versions sont gardées.",
     );
   }

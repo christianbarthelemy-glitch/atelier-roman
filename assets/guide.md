@@ -9,14 +9,14 @@ Vos romans sont de simples fichiers texte, rangés dans un dossier de votre appa
 Au **premier lancement**, deux réglages vous sont demandés avant d'arriver à l'accueil (ils restent modifiables dans Réglages → Sauvegarde) :
 
 1. **Où ranger vos romans.** Sur ordinateur, n'importe quel dossier. Sur Android, choisissez de préférence **Documents/Graphiarium** : vos romans y sont visibles dans le gestionnaire de fichiers et **restent sur l'appareil si vous désinstallez l'application**. Android vous demande alors d'autoriser « Accès à tous les fichiers » pour Graphiarium : activez-le, puis revenez. Les romans déjà rangés dans l'application y sont copiés.
-2. **Synchroniser avec un cloud** (facultatif) : votre compte Nextcloud (voir la section « Synchronisation Nextcloud » plus bas). Si le cloud contient déjà vos romans, ils sont téléchargés en arrivant à l'accueil.
+2. **Synchroniser avec un cloud** (facultatif) : votre compte Nextcloud ou un autre cloud WebDAV (voir la section « Synchronisation avec un cloud » plus bas). Si le cloud contient déjà vos romans, ils sont téléchargés en arrivant à l'accueil.
 
 ![L'écran d'accueil](resource:assets/captures/accueil.png)
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes ». Il contient un personnage, un lieu, une image liée et une petite chronologie : idéal pour essayer.
 - **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés. Le roman reçoit sa **propre copie** des modèles de fiches, des types de relations et du découpage choisis dans les réglages : si vous les modifiez plus tard dans l'application (par exemple en retirant un champ de la fiche Personnage), les romans déjà commencés ne changent pas.
 - **Ouvrir un dossier…** : ouvre un roman rangé ailleurs. Il reste ensuite dans la liste « Mes romans ».
-- **Gérer un roman** : le bouton ⋮ à droite de chaque roman permet de le **renommer** (titre et, au choix, nom du dossier), le **dupliquer**, le **déplacer** dans un autre dossier, **ouvrir son dossier** (sur ordinateur) ou le **mettre à la corbeille**. La **corbeille**, en bas de l'écran d'accueil, permet de restaurer un roman ou de le supprimer définitivement. Elle reste sur l'appareil : avec la synchronisation Nextcloud, un roman mis à la corbeille est aussi retiré de Nextcloud, mais sa copie de la corbeille reste récupérable ici.
+- **Gérer un roman** : le bouton ⋮ à droite de chaque roman permet de le **renommer** (titre et, au choix, nom du dossier), le **dupliquer**, le **déplacer** dans un autre dossier, **ouvrir son dossier** (sur ordinateur) ou le **mettre à la corbeille**. La **corbeille**, en bas de l'écran d'accueil, permet de restaurer un roman ou de le supprimer définitivement. Elle reste sur l'appareil : avec la synchronisation, un roman mis à la corbeille est aussi retiré du cloud, mais sa copie de la corbeille reste récupérable ici.
 
 Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Notes et idées, Relations, Chronologie, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
 
@@ -65,6 +65,8 @@ Quand vous changez la structure d'un roman, l'application montre ce qui va chang
 
 Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, surligneur, effacer la mise en forme, image d'une fiche, **Aa** (format et typographie), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
 
+**Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
+
 Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** (plein écran) est à gauche du titre du chapitre ; l'**Aperçu du livre** est dans le panneau de gauche.
 
 ### Rechercher et remplacer
@@ -85,7 +87,7 @@ Le bouton 📖 montre le roman **mis en pages** comme un livre imprimé, au form
 
 Le texte est enregistré automatiquement (réglable dans Réglages → Sauvegarde : dès que vous faites une pause, ou toutes les 30 secondes, 1 minute, 5 minutes…). Sans sauvegarde automatique : **Ctrl + S** ou le bouton **Enregistrer**. Le texte est de toute façon enregistré quand vous changez de scène.
 
-**En quittant Graphiarium** (ordinateur) : s'il reste des modifications non enregistrées, ou pas encore envoyées vers Nextcloud, une question s'affiche : **Enregistrer avant de quitter ?** **Oui, enregistrer** (le choix par défaut : touche Entrée) enregistre tout, synchronise, puis ferme le logiciel. **Quitter sans enregistrer** abandonne les modifications non enregistrées ; **Annuler** revient au texte. Sur **Android**, une application peut être fermée à tout moment sans prévenir : Graphiarium enregistre donc tout et synchronise dès que vous la quittez (bouton d'accueil, changement d'application).
+**En quittant Graphiarium** (ordinateur) : s'il reste des modifications non enregistrées, ou pas encore envoyées vers le cloud, une question s'affiche : **Enregistrer avant de quitter ?** **Oui, enregistrer** (le choix par défaut : touche Entrée) enregistre tout, synchronise, puis ferme le logiciel. **Quitter sans enregistrer** abandonne les modifications non enregistrées ; **Annuler** revient au texte. Sur **Android**, une application peut être fermée à tout moment sans prévenir : Graphiarium enregistre donc tout et synchronise dès que vous la quittez (bouton d'accueil, changement d'application).
 
 ### Image d'une fiche dans le texte
 
@@ -301,15 +303,20 @@ Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle sc�
 
 Le nom d'auteur saisi apparaît sur la page de titre. La mise en pages (format, taille du texte, interligne, alignement, alinéa) est celle de Réglages → Écriture → *Mise en pages du livre* et *Aperçu*. Les images liées aux fiches sont reprises avec leur légende. Sur Android, le fichier est rangé dans le dossier `exports` du roman.
 
-## Synchronisation Nextcloud
+## Synchronisation avec un cloud
 
-Elle copie vos romans dans un dossier de votre Nextcloud et récupère ce que vous avez écrit sur un autre appareil.
+Elle copie vos romans dans un dossier de votre cloud et récupère ce que vous avez écrit sur un autre appareil. Deux possibilités, dans Réglages → **Sauvegarde** :
+
+- **Nextcloud** : il suffit de l'adresse du site.
+- **Autre cloud WebDAV** : tout service qui propose le WebDAV, par exemple pCloud (`https://webdav.pcloud.com`, ou `https://ewebdav.pcloud.com` pour un compte européen), Koofr (`https://app.koofr.net/dav/Koofr`, avec un mot de passe créé dans Koofr → Préférences → Mots de passe), kDrive d'Infomaniak, ownCloud ou un NAS Synology. Donnez l'**adresse WebDAV** indiquée dans l'aide du service, votre identifiant et votre mot de passe. Google Drive, OneDrive et Dropbox ne proposent pas le WebDAV.
+
+Avec Nextcloud :
 
 1. Dans Nextcloud (navigateur) : votre avatar → **Paramètres personnels** → **Sécurité** → section **Appareils & sessions** : tapez `Graphiarium`, puis **Créer un nouveau mot de passe d'application**. Copiez l'identifiant et le mot de passe affichés.
-2. Dans Graphiarium : Réglages → **Sauvegarde** → **Nextcloud** : activez la synchronisation, puis remplissez l'adresse du serveur (`https://…`), l'identifiant, le mot de passe d'application et le dossier. Touchez **Tester la connexion**.
+2. Dans Graphiarium : Réglages → **Sauvegarde** : activez la synchronisation, choisissez **Nextcloud**, puis remplissez l'adresse du serveur (`https://…`), l'identifiant, le mot de passe d'application et le dossier. Touchez **Tester la connexion**.
 3. Faites la même chose sur chaque appareil, avec le même dossier.
 
-La synchronisation se fait à l'ouverture (avant d'afficher vos romans : vous partez donc de la dernière version envoyée par vos autres appareils), au retour à la liste des romans, en fermant les réglages, **en quittant le logiciel** (sur Android : dès que vous changez d'application), et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un fichier a été modifié sur deux appareils, les deux versions sont gardées. La plus récente garde son nom, l'autre devient une copie « (conflit …) ». Sur un appareil qui se synchronise pour la première fois (nouvelle tablette, par exemple), c'est toujours la version du cloud qui garde le nom.
+La synchronisation se fait à l'ouverture : une fenêtre montre son **avancement** (« Fichier 120 sur 450 ») et vous ne pouvez commencer à travailler qu'une fois qu'elle est finie. Vous partez donc toujours de la dernière version envoyée par vos autres appareils. Sans Internet, la fenêtre le dit : **Réessayer**, ou **Travailler sans synchroniser** (vos modifications partiront à la prochaine synchronisation, et rien ne sera écrasé). Elle se fait aussi au retour à la liste des romans, en fermant les réglages, **en quittant le logiciel** (sur Android : dès que vous changez d'application), et avec le bouton **Synchroniser**. **Rien n'est jamais écrasé** : si un fichier a été modifié sur deux appareils, les deux versions sont gardées. La plus récente garde son nom, l'autre devient une copie « (conflit …) ». Sur un appareil qui se synchronise pour la première fois (nouvelle tablette, par exemple), c'est toujours la version du cloud qui garde le nom.
 
 Pour régler un conflit, cliquez sur **Conflits à régler** dans le panneau de gauche (ou sur **Comparer et choisir**, dans le bandeau rouge d'une copie ouverte). Les deux versions s'affichent côte à côte, avec les passages qui diffèrent surlignés : cliquez sur **Garder cette version** sous celle que vous voulez. L'autre n'est pas effacée : elle est rangée dans le dossier de l'application (`versions-ecartees`), hors synchronisation.
 
@@ -320,7 +327,7 @@ Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 - **Apparence** : thème clair, sombre ou celui du système ; couleurs du fond et de la page ; taille de l'interface.
 - **Écriture** : structure du manuscrit (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée.
 - **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.
-- **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, Nextcloud, et **Données de l'application** (voir « Désinstaller »).
+- **Sauvegarde** : dossier des romans, sauvegarde automatique et sa fréquence, synchronisation (Nextcloud ou WebDAV), et **Données de l'application** (voir « Désinstaller »).
 - **Modèles de fiches** : voir « Fiches et Univers ».
 - **Types de relations** : voir « Relations entre fiches ».
 
@@ -393,7 +400,7 @@ Pour faire le ménage : dans la liste des romans, menu **⋮** du roman → **Re
 
 ## Désinstaller
 
-Désinstaller le logiciel **ne supprime ni vos romans ni les données de l'application** : modèles d'IA et de dictée (plusieurs gigaoctets parfois), réglages, compte Nextcloud, clés des IA en ligne, dictionnaire personnel, corbeille. Pour faire place nette, **avant** de désinstaller :
+Désinstaller le logiciel **ne supprime ni vos romans ni les données de l'application** : modèles d'IA et de dictée (plusieurs gigaoctets parfois), réglages, compte du cloud, clés des IA en ligne, dictionnaire personnel, corbeille. Pour faire place nette, **avant** de désinstaller :
 
 1. Réglages → **Sauvegarde** → **Données de l'application**. Chaque catégorie affiche la place qu'elle occupe et peut être supprimée seule (la poubelle à droite).
 2. **Tout supprimer avant de désinstaller** efface tout ce dossier d'un coup. Vos romans ne sont **jamais** touchés : ils restent dans leur dossier (Réglages → Sauvegarde → Dossier des romans).
@@ -401,4 +408,4 @@ Désinstaller le logiciel **ne supprime ni vos romans ni les données de l'appli
 
 ![Les données de l'application](resource:assets/captures/donnees.png)
 
-Sur Android, cela dépend du dossier des romans (Réglages → Sauvegarde) : dans **Documents/Graphiarium**, ils restent sur l'appareil après la désinstallation ; **dans l'application**, la désinstallation les efface : synchronisez-les avec Nextcloud ou exportez-les d'abord. Android ne restaure pas les données de Graphiarium à la réinstallation : vous repassez par l'écran de premier lancement.
+Sur Android, cela dépend du dossier des romans (Réglages → Sauvegarde) : dans **Documents/Graphiarium**, ils restent sur l'appareil après la désinstallation ; **dans l'application**, la désinstallation les efface : synchronisez-les avec votre cloud ou exportez-les d'abord. Android ne restaure pas les données de Graphiarium à la réinstallation : vous repassez par l'écran de premier lancement.

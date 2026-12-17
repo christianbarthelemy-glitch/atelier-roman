@@ -7,7 +7,14 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-/// Synchronise `dossier_local` (le dossier des romans) avec `dossier_distant` sur le serveur.
+// These functions are ignored because they are not marked as `pub`: `serveur`
+
+/// Avancement de la synchronisation en cours (à interroger régulièrement pendant qu'elle tourne).
+AvancementSynchro avancementSynchro() =>
+    RustLib.instance.api.crateApiSynchroAvancementSynchro();
+
+/// Synchronise `dossier_local` (le dossier des romans) avec `dossier_distant` sur le serveur
+/// (`nextcloud` : adresse d'un Nextcloud ; sinon adresse WebDAV complète).
 /// `horodatage` sert à nommer les copies de conflit (« 2026-12-15 17h20 »).
 Future<RapportSynchro> synchroniserNextcloud({
   required String dossierLocal,
@@ -16,6 +23,7 @@ Future<RapportSynchro> synchroniserNextcloud({
   required String motDePasse,
   required String dossierDistant,
   required String horodatage,
+  required bool nextcloud,
 }) => RustLib.instance.api.crateApiSynchroSynchroniserNextcloud(
   dossierLocal: dossierLocal,
   adresse: adresse,
@@ -23,6 +31,7 @@ Future<RapportSynchro> synchroniserNextcloud({
   motDePasse: motDePasse,
   dossierDistant: dossierDistant,
   horodatage: horodatage,
+  nextcloud: nextcloud,
 );
 
 /// Vérifie l'accès au serveur (et crée le dossier distant s'il n'existe pas).
@@ -32,12 +41,32 @@ Future<int> testerNextcloud({
   required String utilisateur,
   required String motDePasse,
   required String dossierDistant,
+  required bool nextcloud,
 }) => RustLib.instance.api.crateApiSynchroTesterNextcloud(
   adresse: adresse,
   utilisateur: utilisateur,
   motDePasse: motDePasse,
   dossierDistant: dossierDistant,
+  nextcloud: nextcloud,
 );
+
+class AvancementSynchro {
+  final int faits;
+  final int total;
+
+  const AvancementSynchro({required this.faits, required this.total});
+
+  @override
+  int get hashCode => faits.hashCode ^ total.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AvancementSynchro &&
+          runtimeType == other.runtimeType &&
+          faits == other.faits &&
+          total == other.total;
+}
 
 class RapportSynchro {
   final int envoyes;

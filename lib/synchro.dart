@@ -1,6 +1,6 @@
-// Synchronisation du dossier des romans avec Nextcloud.
+// Synchronisation du dossier des romans avec Nextcloud ou un autre cloud WebDAV.
 //
-// Le compte (adresse, identifiant, mot de passe d'application) est rangé dans
+// Le compte (genre, adresse, identifiant, mot de passe d'application) est rangé dans
 // compte-nextcloud.json, dans le dossier de l'application, lisible par vous seul.
 import 'dart:convert';
 import 'dart:io';
@@ -14,7 +14,20 @@ import 'src/rust/api/synchro.dart' as rust;
 import 'stockage.dart';
 
 class CompteNextcloud {
-  CompteNextcloud({this.adresse = '', this.utilisateur = '', this.motDePasse = '', this.dossier = 'Graphiarium'});
+  CompteNextcloud({
+    this.genre = 'nextcloud',
+    this.adresse = '',
+    this.utilisateur = '',
+    this.motDePasse = '',
+    this.dossier = 'Graphiarium',
+  });
+
+  /// « nextcloud » (adresse du site) ou « webdav » (adresse WebDAV complète d'un autre service).
+  String genre;
+  bool get nextcloud => genre != 'webdav';
+
+  /// Nom du service, pour l'interface.
+  String get nomService => nextcloud ? 'Nextcloud' : 'votre cloud';
 
   String adresse;
   String utilisateur;
@@ -24,6 +37,7 @@ class CompteNextcloud {
   bool get complet => adresse.trim().isNotEmpty && utilisateur.trim().isNotEmpty && motDePasse.isNotEmpty;
 
   Map<String, dynamic> versJson() => {
+    'genre': genre,
     'adresse': adresse,
     'utilisateur': utilisateur,
     'motDePasse': motDePasse,
@@ -31,6 +45,7 @@ class CompteNextcloud {
   };
 
   static CompteNextcloud depuisJson(Map<String, dynamic> j) => CompteNextcloud(
+    genre: (j['genre'] as String?) ?? 'nextcloud',
     adresse: (j['adresse'] as String?) ?? '',
     utilisateur: (j['utilisateur'] as String?) ?? '',
     motDePasse: (j['motDePasse'] as String?) ?? '',
@@ -65,6 +80,15 @@ class Synchro extends ChangeNotifier {
   Future<rust.RapportSynchro?>? _enCours;
 
   bool get configuree => active && compte.complet;
+
+  /// La synchronisation au lancement du logiciel a eu lieu (réussie ou non).
+  bool demarrageFait = false;
+
+  /// Avancement de la synchronisation en cours : (fichiers examinés, total), total 0 au début.
+  (int, int) get avancement {
+    final a = rust.avancementSynchro();
+    return (a.faits, a.total);
+  }
 
   Future<File> _fichierCompte() async {
     if (_fichier != null) return _fichier!;
@@ -111,6 +135,7 @@ class Synchro extends ChangeNotifier {
         utilisateur: c.utilisateur,
         motDePasse: c.motDePasse,
         dossierDistant: c.dossier,
+        nextcloud: c.nextcloud,
       )
       .then((n) => n);
 
@@ -134,6 +159,7 @@ class Synchro extends ChangeNotifier {
         motDePasse: compte.motDePasse,
         dossierDistant: compte.dossier,
         horodatage: horodatage(DateTime.now()),
+        nextcloud: compte.nextcloud,
       );
       derniere = DateTime.now();
       etat = EtatSynchro.reussie;
@@ -178,22 +204,7 @@ Future<bool> synchroniserAvecMessage(BuildContext context, {VoidCallback? onRegl
   try {
     final r = await Synchro.instance.lancer();
     if (r == null) return false;
-    if (r.conflits.isNotEmpty) {
-      messager.showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 12),
-          content: Text(
-            'Modifié sur deux appareils : les deux versions sont gardées. Copies créées :\n'
-            '${r.conflits.map((c) => '• $c').join('\n')}',
-          ),
-          action: SnackBarAction(
-            label: 'Régler',
-            onPressed:
-                onRegler ?? () => navigateur.push(MaterialPageRoute<void>(builder: (_) => const EcranConflits())),
-          ),
-        ),
-      );
-    }
+    signalerConflits(messager, navigateur, r, onRegler: onRegler);
     return true;
   } catch (e) {
     messager.showSnackBar(
@@ -201,4 +212,23 @@ Future<bool> synchroniserAvecMessage(BuildContext context, {VoidCallback? onRegl
     );
     return false;
   }
+}
+
+/// Affiche en bas de l'écran les copies créées lors de conflits, s'il y en a.
+void signalerConflits(ScaffoldMessengerState messager, NavigatorState navigateur, rust.RapportSynchro r,
+    {VoidCallback? onRegler}) {
+  if (r.conflits.isEmpty) return;
+  messager.showSnackBar(
+    SnackBar(
+      duration: const Duration(seconds: 12),
+      content: Text(
+        'Modifié sur deux appareils : les deux versions sont gardées. Copies créées :\n'
+        '${r.conflits.map((c) => '• $c').join('\n')}',
+      ),
+      action: SnackBarAction(
+        label: 'Régler',
+        onPressed: onRegler ?? () => navigateur.push(MaterialPageRoute<void>(builder: (_) => const EcranConflits())),
+      ),
+    ),
+  );
 }

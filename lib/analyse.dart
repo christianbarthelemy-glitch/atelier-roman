@@ -55,6 +55,7 @@ final _image = RegExp(r'^!\[[^\]\n]*\]\([^)\s]+\)\{fiche=[^}\s]+\}\s*$');
 
 /// Retire les marques Markdown pour ne garder que le texte lu.
 String texteBrut(String ligne) => ligne
+    .replaceFirst(RegExp(r'^\s*&nbsp;\s*$'), '')
     .replaceFirst(RegExp(r'\s*\{align=\w+\}$'), '')
     .replaceFirst(RegExp(r'^(#{1,3}|>|[-+]|\d+\.)\s+'), '')
     .replaceAll(RegExp(r'</?u>|\*\*|~~|=='), '')

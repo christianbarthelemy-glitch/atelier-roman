@@ -12,6 +12,7 @@ import '../romans.dart';
 import '../stockage.dart';
 import 'projet.dart';
 import 'aide.dart';
+import 'synchro_demarrage.dart';
 import 'reglages.dart';
 import 'reglages_ia.dart' show SuiviTelechargementsIa;
 import '../synchro.dart';
@@ -37,9 +38,15 @@ class _EcranAccueilState extends State<EcranAccueil> {
     _rafraichir().then((_) => _synchroniser());
   }
 
-  /// Synchronise avec Nextcloud (si configuré) puis relit la liste des romans.
+  /// Synchronise avec le cloud (si configuré) puis relit la liste des romans. Au lancement
+  /// du logiciel, on attend la fin de la synchronisation avant de laisser travailler.
   Future<void> _synchroniser() async {
     if (!Synchro.instance.configuree || !mounted) return;
+    if (!Synchro.instance.demarrageFait) {
+      await synchroniserAuDemarrage(context);
+      if (mounted) await _rafraichir();
+      return;
+    }
     if (await synchroniserAvecMessage(context)) await _rafraichir();
   }
 
@@ -128,7 +135,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
           final c = await deplacerRoman(p.racine, parent);
           _info('Roman déplacé dans $parent.');
           if (!c.startsWith(_dossier) && Synchro.instance.configuree) {
-            _info('Roman déplacé hors du dossier des romans : il ne sera plus synchronisé avec Nextcloud.');
+            _info('Roman déplacé hors du dossier des romans : il ne sera plus synchronisé avec le cloud.');
           }
         case 'dossier':
           await launchUrl(Uri.directory(p.racine));
@@ -147,7 +154,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
                   [
                     "Le roman quitte la liste et son dossier est rangé dans la corbeille de l'application, "
                         "d'où vous pourrez le restaurer (en bas de cet écran).",
-                    if (Synchro.instance.configuree) 'À la prochaine synchronisation, il sera aussi supprimé de Nextcloud (la copie de la corbeille reste sur cet appareil).',
+                    if (Synchro.instance.configuree) 'À la prochaine synchronisation, il sera aussi supprimé du cloud (la copie de la corbeille reste sur cet appareil).',
                   ].join('\n\n'),
                 ),
               ),
@@ -367,7 +374,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Nextcloud : ${s.resume}',
+                              '${s.compte.nextcloud ? 'Nextcloud' : 'Cloud'} : ${s.resume}',
                               style: texte.bodySmall,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,

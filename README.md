@@ -78,7 +78,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 
    ```
    Status: install ok installed
-   Version: 0.21.0
+   Version: 0.22.0
    ```
 
 4. Lancez **Graphiarium** depuis le menu des applications (touche **Super**, tapez « Graphiarium »), ou dans le terminal :
@@ -140,7 +140,7 @@ Vos romans sont rangés dans **Documents\Romans**.
   - les **dates des fiches** : tout champ de type « Date » d'une fiche (par exemple « Naissance » d'un personnage).
 
   Les dates sont du **texte libre** : `1892-03-14`, `14/03/1892 08h30`, `Jour 3`, `An 12` ou `-52` (avant l'an 1) sont rangés correctement. Le bouton 📅 propose aussi un calendrier. En haut de la frise, filtrez par **personnage ou lieu** et par sorte d'élément. Touchez une scène ou une fiche pour l'ouvrir.
-- **Synchronisation Nextcloud** : voir [ci-dessous](#synchroniser-avec-nextcloud).
+- **Synchronisation** avec Nextcloud ou tout cloud WebDAV (pCloud, Koofr, kDrive…) : voir [ci-dessous](#synchroniser-avec-nextcloud) ; pour un autre cloud WebDAV, choisissez « Autre cloud WebDAV » et donnez l’adresse WebDAV du service.
 - **Aide** : bouton **?** en bas du panneau de gauche (ou en bas à gauche de l'accueil). Onglet **Guide utilisateur** : le mode d'emploi complet du logiciel ; onglet **À propos** : le **numéro de version** installé et les composants utilisés.
 - **Téléphone et tablette** : quand l'écran est étroit, la barre d'outils de l'éditeur **défile** horizontalement (faites-la glisser du doigt).
 - **Réglages** : bouton ⚙ **Réglages** en bas du panneau de gauche (ou en bas à gauche de l'accueil) :

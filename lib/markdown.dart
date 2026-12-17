@@ -7,6 +7,7 @@
 //   listes (- puce, 1. numéro), séparateur de scène (---),
 //   alignement en fin de paragraphe : {align=center}, {align=right}, {align=justify}
 //   image liée à une fiche : ![légende](medias/x.png){fiche=fiches/personnages/alice.md}
+//   ligne vide voulue (paragraphe vide) : &nbsp; seul sur sa ligne
 import 'dart:convert';
 
 /// Type d'embed de l'éditeur pour une image liée à une fiche.
@@ -21,6 +22,10 @@ final RegExp _motifImageFiche = RegExp(
 final RegExp _motifTitre = RegExp(r'^(#{1,3})\s+(.*)$');
 final RegExp _motifSeparateur = RegExp(r'^\s*(?:-{3,}|\*{3,}|\* \* \*|⁂)\s*$');
 final RegExp _motifAlignement = RegExp(r'\s*\{align=(center|right|justify)\}$');
+/// Paragraphe vide voulu par l'auteur (ligne sautée) : en Markdown, les lignes vides
+/// ne font que séparer les paragraphes, il faut donc une marque.
+const String ligneVide = '&nbsp;';
+
 final RegExp _motifPuce = RegExp(r'^[-+] (.*)$');
 final RegExp _motifNumero = RegExp(r'^\d+\. (.*)$');
 
@@ -73,6 +78,11 @@ List<Map<String, dynamic>> markdownVersDelta(String markdown) {
     var ligne = brute.trimRight();
     if (ligne.trim().isEmpty) {
       viderParagraphe();
+      continue;
+    }
+    if (ligne.trim() == ligneVide) {
+      viderParagraphe();
+      ops.add({'insert': '\n'});
       continue;
     }
     String? align;
@@ -170,7 +180,7 @@ void _ajouterEnLigne(List<Map<String, dynamic>> ops, String texte) {
   var i = 0;
   while (i < texte.length) {
     final c = texte[i];
-    if (c == '\\' && i + 1 < texte.length && r'\*_#>[]-~=<.+'.contains(texte[i + 1])) {
+    if (c == '\\' && i + 1 < texte.length && r'\*_#>[]-~=<.+&'.contains(texte[i + 1])) {
       tampon.write(texte[i + 1]);
       i += 2;
       continue;
@@ -273,6 +283,7 @@ String deltaVersMarkdown(List<dynamic> ops) {
       if (k < morceaux.length - 1) {
         // Fin de ligne : les attributs de bloc sont portés par le « \n ».
         final contenu = ligne.toString().trim();
+        final finEmbed = embedEnCours != null;
         if (embedEnCours != null) {
           blocs.add(embedEnCours);
           embedEnCours = null;
@@ -295,6 +306,9 @@ String deltaVersMarkdown(List<dynamic> ops) {
           } else {
             blocs.add('${_protegerDebut(contenu)}$suffixe');
           }
+        } else if (!finEmbed && attributs['header'] == null && attributs['list'] == null) {
+          // Ligne laissée vide exprès (après un exergue, avant une chute…).
+          blocs.add(ligneVide);
         }
         ligne.clear();
       }
@@ -303,6 +317,13 @@ String deltaVersMarkdown(List<dynamic> ops) {
   if (embedEnCours != null) blocs.add(embedEnCours);
   final reste = ligne.toString().trim();
   if (reste.isNotEmpty) blocs.add(_protegerDebut(reste));
+  // Les lignes vides au début et à la fin du texte ne servent à rien.
+  while (blocs.isNotEmpty && blocs.first == ligneVide) {
+    blocs.removeAt(0);
+  }
+  while (blocs.isNotEmpty && blocs.last == ligneVide) {
+    blocs.removeLast();
+  }
 
   // Les citations consécutives restent groupées.
   final sortie = StringBuffer();
@@ -354,6 +375,7 @@ String _enLigneVersMarkdown(String texte, Map attributs) {
 
 String _protegerDebut(String ligne) {
   if (ligne.startsWith('#') || ligne.startsWith('>')) return '\\$ligne';
+  if (ligne == ligneVide) return '\\$ligne';
   if (_motifSeparateur.hasMatch(ligne)) return '\\$ligne';
   if (_motifPuce.hasMatch(ligne)) return '\\$ligne';
   final numero = RegExp(r'^(\d+)\. ').firstMatch(ligne);

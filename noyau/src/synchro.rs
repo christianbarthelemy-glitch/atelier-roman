@@ -133,6 +133,18 @@ fn nom_conflit(chemin: &str, horodatage: &str, existe: impl Fn(&str) -> bool) ->
 
 /// Synchronise `racine` avec `distant`. `horodatage` sert à nommer les copies de conflit.
 pub fn synchroniser(racine: &Path, distant: &dyn Distant, horodatage: &str) -> Resultat<Rapport> {
+    synchroniser_suivi(racine, distant, horodatage, &|_, _| {})
+}
+
+/// Comme [synchroniser], en signalant l'avancement : `suivi(fichiers examinés, total)`
+/// (total = 0 pendant la lecture de la liste des fichiers du serveur).
+pub fn synchroniser_suivi(
+    racine: &Path,
+    distant: &dyn Distant,
+    horodatage: &str,
+    suivi: &dyn Fn(usize, usize),
+) -> Resultat<Rapport> {
+    suivi(0, 0);
     fs::create_dir_all(racine)?;
     let fichier_etat = racine.join(DOSSIER_ETAT).join("etat.json");
     let mut etat: Etat = fs::read_to_string(&fichier_etat)
@@ -167,7 +179,8 @@ pub fn synchroniser(racine: &Path, distant: &dyn Distant, horodatage: &str) -> R
     tous.extend(etat.fichiers.keys().cloned());
     let mut existants: BTreeSet<String> = tous.clone();
 
-    for chemin in &tous {
+    for (n, chemin) in tous.iter().enumerate() {
+        suivi(n, tous.len());
         let base = etat.fichiers.get(chemin);
         let local = match locaux.get(chemin) {
             Some(p) => {
@@ -264,6 +277,7 @@ pub fn synchroniser(racine: &Path, distant: &dyn Distant, horodatage: &str) -> R
         }
     }
 
+    suivi(tous.len(), tous.len());
     // Étiquettes des fichiers envoyés, lues après coup.
     if !envoyes.is_empty() {
         let apres = distant.lister()?;

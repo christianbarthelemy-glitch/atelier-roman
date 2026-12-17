@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -377896804;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 1219331264;
 
 // Section: executor
 
@@ -175,6 +175,35 @@ fn wire__crate__api__ia__architectures_prises_en_charge_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__api__synchro__avancement_synchro_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "avancement_synchro",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::api::synchro::avancement_synchro())?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -1535,6 +1564,7 @@ fn wire__crate__api__synchro__synchroniser_nextcloud_impl(
             let api_mot_de_passe = <String>::sse_decode(&mut deserializer);
             let api_dossier_distant = <String>::sse_decode(&mut deserializer);
             let api_horodatage = <String>::sse_decode(&mut deserializer);
+            let api_nextcloud = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
@@ -1545,6 +1575,7 @@ fn wire__crate__api__synchro__synchroniser_nextcloud_impl(
                         api_mot_de_passe,
                         api_dossier_distant,
                         api_horodatage,
+                        api_nextcloud,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1624,6 +1655,7 @@ fn wire__crate__api__synchro__tester_nextcloud_impl(
             let api_utilisateur = <String>::sse_decode(&mut deserializer);
             let api_mot_de_passe = <String>::sse_decode(&mut deserializer);
             let api_dossier_distant = <String>::sse_decode(&mut deserializer);
+            let api_nextcloud = <bool>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| {
                 transform_result_sse::<_, String>((move || {
@@ -1632,6 +1664,7 @@ fn wire__crate__api__synchro__tester_nextcloud_impl(
                         api_utilisateur,
                         api_mot_de_passe,
                         api_dossier_distant,
+                        api_nextcloud,
                     )?;
                     std::result::Result::Ok(output_ok)
                 })())
@@ -1754,6 +1787,18 @@ impl SseDecode for crate::api::ia::AvancementModele {
             total: var_total,
             fini: var_fini,
             erreur: var_erreur,
+        };
+    }
+}
+
+impl SseDecode for crate::api::synchro::AvancementSynchro {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_faits = <u32>::sse_decode(deserializer);
+        let mut var_total = <u32>::sse_decode(deserializer);
+        return crate::api::synchro::AvancementSynchro {
+            faits: var_faits,
+            total: var_total,
         };
     }
 }
@@ -2323,75 +2368,77 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        5 => wire__crate__api__ia__charger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__api__projet__creer_chapitre_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__api__projet__creer_chapitre_dans_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__api__chronologie__creer_evenement_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__api__projet__creer_fiche_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__api__idees__creer_idee_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__api__projet__creer_livre_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__api__projet__creer_livre_dans_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__api__projet__creer_projet_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__api__projet__creer_scene_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__api__ia__decharger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__api__orthographe__definir_mots_perso_impl(
+        6 => wire__crate__api__ia__charger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__api__projet__creer_chapitre_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__api__projet__creer_chapitre_dans_impl(port, ptr, rust_vec_len, data_len),
+        10 => {
+            wire__crate__api__chronologie__creer_evenement_impl(port, ptr, rust_vec_len, data_len)
+        }
+        11 => wire__crate__api__projet__creer_fiche_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__api__idees__creer_idee_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__api__projet__creer_livre_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__api__projet__creer_livre_dans_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__api__projet__creer_projet_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__api__projet__creer_scene_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__api__ia__decharger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__api__orthographe__definir_mots_perso_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        18 => wire__crate__api__projet__definir_niveaux_impl(port, ptr, rust_vec_len, data_len),
-        19 => {
+        19 => wire__crate__api__projet__definir_niveaux_impl(port, ptr, rust_vec_len, data_len),
+        20 => {
             wire__crate__api__grammaire__definir_typographie_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__projet__deplacer_element_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__api__projet__ecrire_document_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__api__ia__generer_ia_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__api__projet__importer_media_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__api__ia__infos_materiel_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__api__projet__init_app_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__api__projet__initialiser_modeles_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__api__dictee__installer_modele_dictee_impl(
+        21 => wire__crate__api__projet__deplacer_element_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__api__projet__ecrire_document_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__api__ia__generer_ia_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__api__projet__importer_media_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__api__ia__infos_materiel_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__api__projet__init_app_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__api__projet__initialiser_modeles_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__api__dictee__installer_modele_dictee_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__projet__lire_document_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__api__projet__lire_media_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__api__chronologie__lister_chronologie_impl(
+        29 => wire__crate__api__projet__lire_document_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__api__projet__lire_media_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__api__chronologie__lister_chronologie_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        31 => wire__crate__api__idees__lister_idees_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__projet__lister_projets_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__idees__lister_relations_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__api__projet__medias_inutilises_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__api__orthographe__mot_connu_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__api__orthographe__mots_inconnus_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
-        38 => {
+        32 => wire__crate__api__idees__lister_idees_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__projet__lister_projets_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__idees__lister_relations_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__projet__medias_inutilises_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__api__orthographe__mot_connu_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__api__orthographe__mots_inconnus_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__projet__ouvrir_projet_impl(port, ptr, rust_vec_len, data_len),
+        39 => {
             wire__crate__api__grammaire__preparer_grammaire_impl(port, ptr, rust_vec_len, data_len)
         }
-        39 => wire__crate__api__orthographe__preparer_orthographe_impl(
+        40 => wire__crate__api__orthographe__preparer_orthographe_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        40 => wire__crate__api__projet__renommer_element_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__api__orthographe__suggestions_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__synchro__synchroniser_nextcloud_impl(
+        41 => wire__crate__api__projet__renommer_element_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__orthographe__suggestions_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__synchro__synchroniser_nextcloud_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__ia__telecharger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__api__synchro__tester_nextcloud_impl(port, ptr, rust_vec_len, data_len),
-        45 => {
+        44 => wire__crate__api__ia__telecharger_modele_ia_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__synchro__tester_nextcloud_impl(port, ptr, rust_vec_len, data_len),
+        46 => {
             wire__crate__api__grammaire__verifier_grammaire_impl(port, ptr, rust_vec_len, data_len)
         }
         _ => unreachable!(),
@@ -2409,7 +2456,8 @@ fn pde_ffi_dispatcher_sync_impl(
         2 => {
             wire__crate__api__dictee__annuler_installation_dictee_impl(ptr, rust_vec_len, data_len)
         }
-        6 => wire__crate__api__chronologie__comparer_dates_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__api__synchro__avancement_synchro_impl(ptr, rust_vec_len, data_len),
+        7 => wire__crate__api__chronologie__comparer_dates_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -2460,6 +2508,27 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::ia::AvancementModele>
     for crate::api::ia::AvancementModele
 {
     fn into_into_dart(self) -> crate::api::ia::AvancementModele {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::api::synchro::AvancementSynchro {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.faits.into_into_dart().into_dart(),
+            self.total.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::api::synchro::AvancementSynchro
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::synchro::AvancementSynchro>
+    for crate::api::synchro::AvancementSynchro
+{
+    fn into_into_dart(self) -> crate::api::synchro::AvancementSynchro {
         self
     }
 }
@@ -2933,6 +3002,14 @@ impl SseEncode for crate::api::ia::AvancementModele {
         <u64>::sse_encode(self.total, serializer);
         <bool>::sse_encode(self.fini, serializer);
         <Option<String>>::sse_encode(self.erreur, serializer);
+    }
+}
+
+impl SseEncode for crate::api::synchro::AvancementSynchro {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <u32>::sse_encode(self.faits, serializer);
+        <u32>::sse_encode(self.total, serializer);
     }
 }
 
