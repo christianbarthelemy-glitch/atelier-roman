@@ -55,6 +55,8 @@ class PartieGuide {
 
 /// Découpe le guide en parties, à chaque titre de niveau 2 ou 3.
 List<PartieGuide> decouperGuide(String guide) {
+  // Fins de ligne Windows (\r\n) : sans cela, aucun titre n'est reconnu.
+  guide = guide.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
   final parties = <PartieGuide>[];
   var niveau = 1;
   var titre = '';

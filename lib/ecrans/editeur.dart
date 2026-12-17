@@ -5,7 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:flutter/services.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart' show PointerDeviceKind, kPrimaryButton;
 import 'package:material_ui/material_ui.dart';
 
 import '../analyse_style.dart' show plagesStyle;
@@ -902,6 +902,43 @@ class _EditeurSceneState extends State<EditeurScene> {
   /// Un clic : appliqué à la prochaine sélection. Double clic : reste actif (Échap pour finir).
   Map<String, Attribute>? _pinceau;
   bool _pinceauGarde = false;
+  // ---------------------------------------------------------------- triple clic
+
+  /// Clics rapprochés au même endroit : le troisième sélectionne tout le paragraphe.
+  int _clics = 0;
+  DateTime _dernierClic = DateTime(0);
+  Offset _positionClic = Offset.zero;
+
+  void _compterClics(PointerDownEvent e) {
+    if (e.buttons != kPrimaryButton) {
+      _clics = 0;
+      return;
+    }
+    final maintenant = DateTime.now();
+    final proche = (e.position - _positionClic).distance < 12;
+    _clics = proche && maintenant.difference(_dernierClic) < const Duration(milliseconds: 500) ? _clics + 1 : 1;
+    _dernierClic = maintenant;
+    _positionClic = e.position;
+  }
+
+  /// Sélectionne le paragraphe où se trouve le curseur (sans son retour à la ligne).
+  void _selectionnerParagraphe() {
+    final c = _controleur;
+    if (c == null || !c.selection.isValid) return;
+    _clics = 0;
+    final texte = c.document.toPlainText();
+    final ici = c.selection.start.clamp(0, texte.length);
+    var debut = ici;
+    while (debut > 0 && texte[debut - 1] != '\n') {
+      debut--;
+    }
+    var fin = ici;
+    while (fin < texte.length && texte[fin] != '\n') {
+      fin++;
+    }
+    c.updateSelection(TextSelection(baseOffset: debut, extentOffset: fin), ChangeSource.local);
+  }
+
   DateTime? _dernierClicPinceau;
 
   void _clicPinceau() {
@@ -1118,7 +1155,7 @@ class _EditeurSceneState extends State<EditeurScene> {
             if (widget.onTypographie != null)
               IconButton(
                 icon: const Icon(Icons.text_format),
-                tooltip: 'Format et typographie',
+                tooltip: 'Typographie à l\'écran (police, taille, interligne)',
                 onPressed: widget.onTypographie,
               ),
             IconButton(
@@ -1507,7 +1544,8 @@ class _EditeurSceneState extends State<EditeurScene> {
     final compacte = widget.compacte && !widget.concentration;
     Widget centre(Widget enfant) => Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: widget.concentration ? 860 : 1000),
+            constraints: BoxConstraints(
+                maxWidth: widget.concentration && Reglages.instance.largeurColonne > 860 ? 860 : Reglages.instance.largeurColonne),
             child: Padding(
               padding: compacte ? EdgeInsets.zero : EdgeInsets.symmetric(horizontal: etroit ? 6 : 20),
               child: enfant,
@@ -1556,8 +1594,10 @@ class _EditeurSceneState extends State<EditeurScene> {
         Expanded(
           // Pinceau : appliqué quand la sélection à la souris (ou au doigt) est terminée.
           child: Listener(
+            onPointerDown: _compterClics,
             onPointerUp: (_) {
               if (_pinceau != null) Future.delayed(const Duration(milliseconds: 80), _appliquerPinceau);
+              if (_clics >= 3) Future.delayed(const Duration(milliseconds: 40), _selectionnerParagraphe);
             },
             child: QuillEditor.basic(
             controller: c,

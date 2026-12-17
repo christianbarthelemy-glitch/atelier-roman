@@ -65,11 +65,13 @@ Quand vous changez la structure d'un roman, l'application montre ce qui va chang
 
 ### La barre d'outils
 
-Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (format et typographie), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
+Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (typographie à l'écran), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
 
 **Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
 
 Un **⁂** tapé seul sur sa ligne devient un séparateur de scène, comme celui du bouton ⁂ de la barre.
+
+**Sélectionner** : double clic sur un mot, **triple clic** pour tout le paragraphe, Ctrl + A pour toute la scène.
 
 **Pinceau** (reproduire la mise en forme) : placez le curseur dans un texte dont la mise en forme vous plaît (gras, italique, titre, citation, alignement…), touchez le pinceau, puis sélectionnez le texte à mettre pareil. Un **double clic** sur le pinceau le garde actif pour plusieurs passages ; **Échap** ou un nouveau clic l'arrête.
 
@@ -85,11 +87,11 @@ Si la fenêtre est trop étroite (téléphone, tablette), **faites défiler la b
 
 ### Mode concentration
 
-Le bouton plein écran, à gauche du titre du chapitre, masque tout sauf la page : plus de panneau, plus de barre d'outils, un texte plus grand. En haut, seuls restent le nombre de mots, le micro et le bouton de sortie. **Échap** (ou ce bouton) ramène l'affichage normal. La taille et l'interligne de ce mode se règlent à part (Réglages → Écriture).
+Le bouton plein écran, à gauche du titre du chapitre, masque tout sauf la page : plus de panneau, plus de barre d'outils, un texte plus grand. En haut, seuls restent le nombre de mots, le micro et le bouton de sortie. **Échap** (ou ce bouton) ramène l'affichage normal. La taille et l'interligne de ce mode se règlent à part (Réglages → Apparence).
 
 ### Aperçu du livre
 
-Le bouton 📖 montre le roman **mis en pages** comme un livre imprimé, au format choisi (poche, roman, A5, grand format, A4), avec le **nombre de pages** en haut. Chaque chapitre commence sur une nouvelle page ; les scènes sont séparées par ⁂. Les pages sont à l'échelle réelle à 100 % ; les loupes réduisent ou agrandissent, le bouton de format en change. L'aperçu s'ouvre sur la page de la scène en cours ; **Échap** le ferme. Police, taille, interligne, alignement et alinéa se règlent dans Réglages → Écriture.
+Le bouton 📖 montre le roman **mis en pages** comme un livre imprimé, au format choisi (poche, roman, A5, grand format, A4), avec le **nombre de pages** en haut. Chaque chapitre commence sur une nouvelle page ; les scènes sont séparées par ⁂. Les pages sont à l'échelle réelle à 100 % ; les loupes réduisent ou agrandissent, le bouton de format en change. L'aperçu s'ouvre sur la page de la scène en cours ; **Échap** le ferme. Il suit la **typographie d'impression** (Réglages → **Impression** : police du livre, corps, interligne, marges, alignement, alinéa, titres de chapitre, lettrine), et non celle de l'écran.
 
 ### Enregistrement
 
@@ -289,7 +291,7 @@ Sous le texte, **Synonymes** propose une liste de synonymes pour le mot ou l'exp
 
 **Reformuler**, **Corriger** et **Développer** travaillent sur la sélection, ou sur le paragraphe du curseur s'il n'y a pas de sélection. La proposition s'écrit au fur et à mesure ; vous pouvez la retoucher, puis **Remplacer** le passage ou **Insérer après**. Le style, le ton, le format de la reformulation et la longueur du développement se règlent dans Réglages → Assistant IA. **Imiter mon style** donne à l'IA des extraits de votre manuscrit comme modèle.
 
-En bas à droite, le nombre de pages estimé de la scène et du livre, au format choisi dans Réglages → Écriture.
+En bas à droite, le nombre de pages estimé de la scène et du livre, au format choisi dans Réglages → Impression.
 
 ### Résumés, moments clés, cohérence
 
@@ -321,7 +323,7 @@ Options de la fenêtre d'export :
 - **Notes** : *En bas de page*, *À la fin de chaque chapitre* (numérotées à partir de 1 dans chaque chapitre) ou *À la fin du livre*. En Word et LibreOffice, ce sont de vraies notes de bas de page ou de fin ; en ePub, l'appel de note est un lien qui ouvre la note.
 - **Chapitres sur une belle page** (PDF, Word, LibreOffice) : chaque chapitre, et chaque partie, commence sur une page de droite (impaire), comme dans les livres imprimés ; une page blanche est ajoutée si besoin. Désactivé par défaut.
 
-Le nom d'auteur saisi apparaît sur la page de titre. La mise en pages (format, taille du texte, interligne, alignement, alinéa) est celle de Réglages → Écriture → *Mise en pages du livre* et *Aperçu*. Les images liées aux fiches sont reprises avec leur légende. Sur Android, le fichier est rangé dans le dossier `exports` du roman.
+Le nom d'auteur saisi apparaît sur la page de titre. La présentation du livre (police, corps, interligne, format, marges, alignement, césure, alinéa, titres de chapitre, lettrine, belle page) est celle de Réglages → **Impression** ; le lien **Modifier** de la fenêtre d'export y mène. Les images liées aux fiches sont reprises avec leur légende. Sur Android, le fichier est rangé dans le dossier `exports` du roman.
 
 ## Synchronisation avec un cloud
 
@@ -346,14 +348,17 @@ Bouton ⚙ en bas du panneau de gauche, ou en bas à gauche de l'accueil.
 
 Ouverts depuis un roman, les réglages commencent par l'onglet **Ce roman** : ce qui est propre au roman ouvert (sa **structure**, son dossier). Les autres onglets sont communs à tous les romans, sauf **Modèles de fiches** et **Types de relations**, qui montrent ceux du roman ouvert.
 
-- **Apparence** : thème clair, sombre ou celui du système ; couleurs du fond et de la page ; taille de l'interface.
-- **Écriture** : structure des nouveaux romans (voir « Livres, chapitres et scènes ») ; format et typographie (police ; taille et interligne pour l'éditeur, le mode concentration et l'aperçu ; alignement du texte imprimé, alinéa de première ligne, format du livre) ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée.
+La typographie **à l'écran** et celle **du livre imprimé** sont réglées séparément : l'une ne change jamais l'autre, et le texte reste le même (avec ses apostrophes ’ et ses espaces insécables).
+
+- **Apparence** : la typographie à l'écran (police, taille et interligne de l'éditeur et du mode concentration, largeur de la colonne de texte, avec un exemple) ; thème clair, sombre ou celui du système ; interface automatique, compacte ou complète ; couleurs du fond et de la page ; taille de l'interface. Le bouton **Aa** de la barre de l'éditeur ouvre cet onglet.
+- **Écriture** : structure des nouveaux romans (voir « Livres, chapitres et scènes ») ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée.
+- **Impression** : la typographie du livre, pour l'aperçu du livre et les exports : police du livre, corps et interligne, format et marges, alignement, alinéa, **césure** (Word, LibreOffice, ePub), titre des chapitres (« Chapitre 1 » puis le titre, le titre seul, ou « Chapitre 1 » seul), **lettrine** (grande initiale au début de chaque chapitre : sur trois lignes en Word, LibreOffice et ePub, agrandie sur la première ligne dans le PDF et l'aperçu ; après un exergue, elle va au premier paragraphe), et chapitres sur une belle page. Un exemple montre le résultat.
 - **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.
 - **Sauvegarde** : dossier des romans (sous Windows, par défaut `Documents\Romans` sur le PC, jamais dans OneDrive sans le demander ; « Changer… » choisit n'importe quel dossier), sauvegarde automatique et sa fréquence, synchronisation (Nextcloud ou WebDAV), et **Données de l'application** (voir « Désinstaller »).
 - **Modèles de fiches** : voir « Fiches et Univers ».
 - **Types de relations** : voir « Relations entre fiches ».
 
-![Réglages → Écriture : la structure du manuscrit](resource:assets/captures/reglages-decoupage.png)
+![Réglages → Impression : la typographie du livre](resource:assets/captures/reglages-impression.png)
 
 ## Raccourcis clavier
 
@@ -369,6 +374,7 @@ Sur Windows et Linux, **Ctrl** est la touche Contrôle et **Maj** la touche Maju
 | Ctrl + C | Copier |
 | Ctrl + V | Coller |
 | Ctrl + A | Tout sélectionner |
+| Double clic / triple clic | Sélectionner le mot / le paragraphe |
 | Ctrl + S | Enregistrer (la sauvegarde automatique le fait aussi) |
 | Ctrl + ← / Ctrl + → | Mot précédent / mot suivant |
 | Origine / Fin | Début / fin de la ligne |
