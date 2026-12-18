@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 
 import '../conflits.dart';
+import '../journal.dart';
+import '../lecture.dart';
 import '../modele.dart';
 import '../reglages.dart';
 import '../romans.dart' show mettreDeCote;
@@ -15,6 +17,7 @@ import 'arbre_manuscrit.dart';
 import 'chronologie.dart';
 import 'conflits.dart';
 import 'idees.dart';
+import 'objectifs.dart';
 import 'aide.dart';
 import 'relations.dart';
 import 'editeur.dart';
@@ -32,7 +35,7 @@ import 'saisie.dart';
 import 'univers.dart';
 import 'icone_ia.dart';
 
-enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant }
+enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant, objectifs }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -71,6 +74,8 @@ class _EcranProjetState extends State<EcranProjet> {
     _chargerConflits();
     Synchro.instance.addListener(_apresSynchro);
     Reglages.instance.ouvrirRoman(_projet.racine);
+    JournalEcriture.instance.ouvrir(_projet.racine);
+    JournalEcriture.instance.onFinSprint = _finSprint;
     _fixerStructure();
   }
 
@@ -104,8 +109,22 @@ class _EcranProjetState extends State<EcranProjet> {
   void _apresSynchro() {
     if (Synchro.instance.etat == EtatSynchro.enCours) return;
     _chargerConflits();
-    // Réglages d'impression du roman peut-être modifiés sur un autre appareil.
+    // Réglages d'impression, objectifs et journal peut-être modifiés sur un autre appareil.
     Reglages.instance.ouvrirRoman(_projet.racine);
+    JournalEcriture.instance.relire();
+  }
+
+  void _finSprint(int mots, Duration duree) {
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        icon: const Icon(Icons.timer_outlined),
+        title: const Text('Sprint terminé'),
+        content: Text('${mots >= 0 ? '+' : ''}$mots mot${mots.abs() > 1 ? 's' : ''} en ${dureeLisible(duree.inSeconds)}.'),
+        actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+      ),
+    );
   }
 
   /// Ouvre l'écran des conflits (l'éditeur est fermé avant, pour enregistrer), puis relit le roman.
@@ -137,6 +156,9 @@ class _EcranProjetState extends State<EcranProjet> {
     HardwareKeyboard.instance.removeHandler(_touche);
     Synchro.instance.removeListener(_apresSynchro);
     Reglages.instance.fermerRoman(_projet.racine);
+    if (JournalEcriture.instance.onFinSprint == _finSprint) JournalEcriture.instance.onFinSprint = null;
+    JournalEcriture.instance.fermer();
+    LectureVoix.instance.liberer();
     super.dispose();
   }
 
@@ -654,6 +676,12 @@ class _EcranProjetState extends State<EcranProjet> {
           onTap: () => _choisir(const Selection(Genre.chronologie, '')),
         ),
         ListTile(
+          leading: const Icon(Icons.flag_outlined),
+          title: const Text('Objectifs et statistiques'),
+          selected: _selection?.genre == Genre.objectifs,
+          onTap: () => _choisir(const Selection(Genre.objectifs, '')),
+        ),
+        ListTile(
           leading: const Icon(Icons.bar_chart),
           title: const Text('Analyse'),
           selected: _selection?.genre == Genre.analyse,
@@ -850,6 +878,7 @@ class _EcranProjetState extends State<EcranProjet> {
         onNouvelleFiche: _nouvelleFiche,
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
       ),
+      Genre.objectifs => EcranObjectifs(key: ValueKey(_projet), projet: _projet),
       Genre.chronologie => EcranChronologie(
         key: ValueKey(_projet),
         projet: _projet,
@@ -861,6 +890,8 @@ class _EcranProjetState extends State<EcranProjet> {
         chemin: s.chemin,
         onModifie: _recharger,
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+        onRenommerPartout: (ancien, nouveau) =>
+            _rechercheManuscrit(RequeteRecherche(texte: ancien, remplacement: nouveau, casse: true, motEntier: true)),
         onFicheCreee: (c) async {
           await _recharger();
           _choisir(Selection(Genre.fiche, c));

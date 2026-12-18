@@ -361,18 +361,24 @@ class SceneInfo {
   final String chemin;
   final String titre;
   final String? statut;
+  final List<String> etiquettes;
   final int mots;
 
   const SceneInfo({
     required this.chemin,
     required this.titre,
     this.statut,
+    required this.etiquettes,
     required this.mots,
   });
 
   @override
   int get hashCode =>
-      chemin.hashCode ^ titre.hashCode ^ statut.hashCode ^ mots.hashCode;
+      chemin.hashCode ^
+      titre.hashCode ^
+      statut.hashCode ^
+      etiquettes.hashCode ^
+      mots.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -382,6 +388,7 @@ class SceneInfo {
           chemin == other.chemin &&
           titre == other.titre &&
           statut == other.statut &&
+          etiquettes == other.etiquettes &&
           mots == other.mots;
 }
 

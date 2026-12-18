@@ -13,6 +13,7 @@ pub struct SceneInfo {
     pub chemin: String,
     pub titre: String,
     pub statut: Option<String>,
+    pub etiquettes: Vec<String>,
     pub mots: u32,
 }
 
@@ -91,7 +92,7 @@ fn convertir(p: noyau::Projet) -> ProjetInfo {
                 scenes: c
                     .scenes
                     .into_iter()
-                    .map(|s| SceneInfo { chemin: s.chemin, titre: s.titre, statut: s.statut, mots: s.mots as u32 })
+                    .map(|s| SceneInfo { chemin: s.chemin, titre: s.titre, statut: s.statut, etiquettes: s.etiquettes, mots: s.mots as u32 })
                     .collect(),
             })
             .collect(),

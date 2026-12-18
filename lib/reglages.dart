@@ -171,6 +171,12 @@ class Reglages extends ChangeNotifier {
 
   /// Largeur maximale de la page d'écriture à l'écran, en pixels logiques.
   double largeurColonne = 1000;
+
+  /// Défilement « machine à écrire » : la ligne en cours reste au milieu de l'écran.
+  bool machineAEcrire = false;
+
+  /// Vitesse de la lecture à voix haute (1 = normale).
+  double vitesseLecture = 1.0;
   double tailleTexte = 18;
   double interligne = 1.6;
 
@@ -412,6 +418,8 @@ class Reglages extends ChangeNotifier {
       couleurPage = j['couleurPage'] as int?;
       policeTexte = (j['policeTexte'] as String?) ?? policeTexte;
       largeurColonne = (j['largeurColonne'] as num?)?.toDouble() ?? largeurColonne;
+      machineAEcrire = j['machineAEcrire'] == true;
+      vitesseLecture = ((j['vitesseLecture'] as num?)?.toDouble() ?? 1.0).clamp(0.5, 2.0);
       tailleTexte = (j['tailleTexte'] as num?)?.toDouble() ?? tailleTexte;
       interligne = (j['interligne'] as num?)?.toDouble() ?? interligne;
       tailleInterface = (j['tailleInterface'] as num?)?.toDouble() ?? tailleInterface;
@@ -502,6 +510,8 @@ class Reglages extends ChangeNotifier {
         'couleurPage': couleurPage,
         'policeTexte': policeTexte,
         'largeurColonne': largeurColonne,
+        'machineAEcrire': machineAEcrire,
+        'vitesseLecture': vitesseLecture,
         'tailleTexte': tailleTexte,
         'interligne': interligne,
         'tailleInterface': tailleInterface,

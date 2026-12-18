@@ -78,7 +78,7 @@ Fonctionne sur Ubuntu 22.04 et plus récent, ainsi que Debian 12, Linux Mint 21 
 
    ```
    Status: install ok installed
-   Version: 0.28.0
+   Version: 0.29.0
    ```
 
 4. Lancez **Graphiarium** depuis le menu des applications (touche **Super**, tapez « Graphiarium »), ou dans le terminal :
@@ -393,6 +393,7 @@ Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0,
 | Android : « Application non installée » | Libérez de la place, puis réessayez. Si une ancienne version est installée et que le message parle de conflit, signalez-le avant de désinstaller (vos romans seraient effacés). |
 | Android : la dictée ne démarre pas | Autorisez le micro : **Paramètres** → **Applications** → **Graphiarium** → **Autorisations** → **Micro**. |
 | Ubuntu : « Micro inaccessible » en lançant la dictée | Installez l'outil d'enregistrement : `sudo apt install pulseaudio-utils` (déjà présent sur la plupart des Ubuntu ; le paquet `.deb` l'installe aussi). Vérifiez aussi que le micro est choisi dans **Paramètres** → **Son** → **Entrée**. |
+| Ubuntu : la lecture à voix haute ne démarre pas | Installez `espeak-ng` (conversion du texte en sons) : `sudo apt install espeak-ng` (le paquet `.deb` l'installe aussi). |
 | Dictée hors ligne : « Le modèle … n'est pas installé » | Réglages → Écriture → Dictée → **Télécharger** (une seule fois). |
 | Dictée hors ligne : le téléchargement échoue | Vérifiez la connexion et la place libre (1 Go conseillé), puis recommencez : un téléchargement interrompu ne laisse rien de cassé. |
 | Android : « Réseau indisponible » pendant la dictée | Installez le français hors ligne ([section 1, étape 3](#1-installer-la-version-de-test-sur-android)). |

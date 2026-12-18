@@ -46,6 +46,7 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
   bool _arret = false;
   String? _erreur;
   String _audit = '';
+  String _presentation = '';
   bool _pret = false;
 
   @override
@@ -64,6 +65,7 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
   }
 
   File get _fichierAudit => File('${widget.projet.racine}/analyse/audit-coherence.md');
+  File get _fichierPresentation => File('${widget.projet.racine}/analyse/presentation.md');
 
   Future<void> _charger() async {
     final liste = <_Chapitre>[];
@@ -93,11 +95,16 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
     try {
       if (await _fichierAudit.exists()) audit = await _fichierAudit.readAsString();
     } catch (_) {}
+    var presentation = '';
+    try {
+      if (await _fichierPresentation.exists()) presentation = await _fichierPresentation.readAsString();
+    } catch (_) {}
     final pret = await AssistantIa.instance.pret();
     if (mounted) {
       setState(() {
         _chapitres = liste;
         _audit = audit;
+        _presentation = presentation;
         _pret = pret;
       });
     }
@@ -215,6 +222,64 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
         if (mounted) setState(() {});
       });
 
+  /// Synopsis, pitchs et quatrièmes de couverture, d'après les résumés des chapitres
+  /// (les résumés manquants sont faits d'abord).
+  Future<void> _presenter() => _executer('Présentation du roman', () async {
+        final mots = Reglages.instance.iaResumeMots;
+        for (final c in _chapitres!) {
+          if (_arret) return;
+          if (c.texte.trim().isEmpty || c.resume.isNotEmpty) continue;
+          _etape('Résumé du chapitre ${c.numero} : ${c.info.titre}');
+          final r = await _resumer(c.info.titre, c.texte, mots);
+          if (_arret || r.isEmpty) return;
+          c.meta['resume'] = r;
+          await _enregistrer(c);
+        }
+        final plan = StringBuffer();
+        for (final c in _chapitres!) {
+          if (c.resume.isEmpty) continue;
+          plan.writeln('Chapitre ${c.numero} « ${c.info.titre} » : ${c.resume}');
+        }
+        if (plan.isEmpty) throw IaException('Le roman est encore vide : rien à présenter.');
+        final sortie = StringBuffer('# Présentation du roman « ${widget.projet.titre} »\n\n');
+        for (final p in Presentation.values) {
+          if (_arret) return;
+          _etape(p.titre);
+          final r = await AssistantIa.instance
+              .completer(consignePresentation(p, widget.projet.titre, plan.toString()), maxJetons: p.jetons, temperature: 0.7);
+          sortie.writeln('## ${p.titre}\n\n${r.trim()}\n');
+          if (mounted) setState(() => _presentation = sortie.toString());
+        }
+        _presentation = sortie.toString();
+        await _fichierPresentation.parent.create(recursive: true);
+        await _fichierPresentation.writeAsString(_presentation);
+        if (mounted) setState(() {});
+      });
+
+  Widget _rapport(ThemeData theme, String titre, String texte, String fichier) => Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: Card(
+          elevation: 0,
+          color: theme.colorScheme.surfaceContainerLow,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(child: Text(titre, style: theme.textTheme.titleMedium)),
+                IconButton(
+                  tooltip: 'Copier',
+                  icon: const Icon(Icons.copy, size: 18),
+                  onPressed: () => Clipboard.setData(ClipboardData(text: texte)),
+                ),
+              ]),
+              SelectableText(texte.replaceAll(RegExp(r'^#+ ', multiLine: true), ''), style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 4),
+              Text('Enregistré dans $fichier, dans le dossier du roman.', style: theme.textTheme.bodySmall),
+            ]),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -239,7 +304,7 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
         ),
       ]),
       Text(
-        "Résumés, moments clés et relecture de cohérence, calculés ${AssistantIa.instance.enLigne ? 'par ${AssistantIa.instance.nomModele} (en ligne)' : 'sur cet appareil'}. "
+        "Résumés, moments clés, relecture de cohérence, synopsis, pitch et 4e de couverture, calculés ${AssistantIa.instance.enLigne ? 'par ${AssistantIa.instance.nomModele} (en ligne)' : 'sur cet appareil'}. "
         "La relecture compare chaque chapitre à sa description et à ses objectifs (au-dessus du texte dans l'éditeur).",
         style: theme.textTheme.bodySmall,
       ),
@@ -280,6 +345,11 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
           label: const Text('Audit de cohérence'),
           onPressed: occupe || !_pret ? null : _auditer,
         ),
+        FilledButton.tonalIcon(
+          icon: const Icon(Icons.campaign_outlined),
+          label: const Text('Synopsis, pitch et 4e de couverture'),
+          onPressed: occupe || !_pret ? null : _presenter,
+        ),
       ]),
       if (sansResume > 0 && sansResume < chapitres.length)
         Padding(
@@ -305,6 +375,7 @@ class _EcranAssistantIaState extends State<EcranAssistantIa> {
         const SizedBox(height: 8),
         Text(_erreur!, style: TextStyle(color: theme.colorScheme.error)),
       ],
+      if (_presentation.isNotEmpty) _rapport(theme, 'Présentation du roman', _presentation, 'analyse/presentation.md'),
       if (_audit.isNotEmpty) ...[
         const SizedBox(height: 16),
         Card(

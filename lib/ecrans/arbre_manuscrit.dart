@@ -6,6 +6,8 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../reglages.dart';
+import '../scenes.dart';
+import 'fiche_scene.dart';
 import '../src/rust/api/projet.dart';
 import 'structures.dart';
 
@@ -64,6 +66,15 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
   /// Livres repliés (dépliés par défaut) et chapitres dépliés (repliés par défaut).
   final Set<String> _livresPlies = {};
   final Set<String> _chapitresOuverts = {};
+
+  /// Filtre des scènes (statut et/ou étiquette) ; aucun : tout est affiché.
+  StatutScene? _filtreStatut;
+  String? _filtreEtiquette;
+  bool get _filtre => _filtreStatut != null || _filtreEtiquette != null;
+
+  bool _garde(SceneInfo s) =>
+      (_filtreStatut == null || StatutScene.depuis(s.statut, mots: s.mots) == _filtreStatut) &&
+      (_filtreEtiquette == null || s.etiquettes.contains(_filtreEtiquette));
 
   bool get _mobile => Platform.isAndroid || Platform.isIOS;
 
@@ -284,6 +295,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
     final theme = Theme.of(context);
     final parent = chap.livre ?? '';
     final texte = chap.scenes.firstOrNull;
+    if (_filtre && (texte == null || !_garde(texte))) return const SizedBox.shrink();
     final ligne = _cible(
       accepte: (g) => g.chemin != chap.chemin && g.genre != GenreElement.scene && _peutAllerDans(g, parent),
       depose: (g) => _deposer(g, parent, avant: chap.chemin),
@@ -293,6 +305,8 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
           dense: true,
           contentPadding: EdgeInsets.only(left: 16 + retrait, right: 4),
           selected: texte != null && widget.selection == texte.chemin,
+          leading: texte == null ? null : PastilleStatut(StatutScene.depuis(texte.statut, mots: texte.mots), taille: 8),
+          minLeadingWidth: 8,
           title: Text(chap.titre, style: theme.textTheme.titleSmall?.copyWith(color: texte != null && widget.selection == texte.chemin ? theme.colorScheme.primary : null)),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
@@ -310,7 +324,9 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
     final retrait = chap.livre == null ? 0.0 : 20.0 * ((_livre(chap.livre!)?.niveau ?? 0) + 1);
     // Sans scènes, un chapitre qui en a déjà plusieurs (roman d'avant le changement) les garde.
     if (_sansScenes && chap.scenes.length <= 1) return _chapitreSimple(chap, retrait);
-    final ouvert = _chapitresOuverts.contains(chap.chemin);
+    final scenes = [for (final s in chap.scenes) if (_garde(s)) s];
+    if (_filtre && scenes.isEmpty) return const SizedBox.shrink();
+    final ouvert = _filtre || _chapitresOuverts.contains(chap.chemin);
     final parent = chap.livre ?? '';
     final ligne = _cible(
       accepte: (g) => g.chemin != chap.chemin && _peutAllerDans(g, parent),
@@ -344,7 +360,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _glissable(Glisse(GenreElement.chapitre, chap.chemin), chap.titre, ligne),
       if (ouvert)
-        for (final sc in chap.scenes)
+        for (final sc in scenes)
           _cible(
             accepte: (g) => g.genre == GenreElement.scene && g.chemin != sc.chemin,
             depose: (g) => _deposer(g, chap.chemin, avant: sc.chemin),
@@ -357,6 +373,8 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
                   dense: true,
                   contentPadding: EdgeInsets.only(left: 40 + retrait, right: 16),
                   selected: widget.selection == sc.chemin,
+                  leading: PastilleStatut(StatutScene.depuis(sc.statut, mots: sc.mots), taille: 8),
+                  minLeadingWidth: 8,
                   title: Text(sc.titre),
                   trailing: Text('${sc.mots}', style: theme.textTheme.bodySmall),
                   onTap: () => widget.onChoisirScene(sc.chemin),
@@ -370,6 +388,43 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
           child: Text('Aucune scène', style: theme.textTheme.bodySmall),
         ),
     ]);
+  }
+
+  String _resumeFiltre() {
+    final toutes = widget.projet.chapitres.expand((c) => c.scenes).toList();
+    final n = toutes.where(_garde).length;
+    final quoi = [if (_filtreStatut != null) _filtreStatut!.libelle, if (_filtreEtiquette != null) '#$_filtreEtiquette'].join(', ');
+    return '$quoi : $n ${_sansScenes ? 'chapitre' : 'scène'}${n > 1 ? 's' : ''} sur ${toutes.length}';
+  }
+
+  Widget _boutonFiltre() {
+    final scenes = widget.projet.chapitres.expand((c) => c.scenes).toList();
+    final etiquettes = etiquettesDuRoman(widget.projet);
+    int nombre(StatutScene st) => scenes.where((s) => StatutScene.depuis(s.statut, mots: s.mots) == st).length;
+    return PopupMenuButton<Object>(
+      icon: Icon(_filtre ? Icons.filter_alt : Icons.filter_alt_outlined, size: 18),
+      tooltip: 'Filtrer par statut ou étiquette',
+      constraints: const BoxConstraints(minWidth: 240),
+      onSelected: (v) => setState(() {
+        if (v is StatutScene) _filtreStatut = _filtreStatut == v ? null : v;
+        if (v is String) _filtreEtiquette = _filtreEtiquette == v ? null : v;
+      }),
+      itemBuilder: (_) => [
+        const PopupMenuItem(enabled: false, child: Text('Statut')),
+        for (final st in StatutScene.values)
+          CheckedPopupMenuItem<Object>(
+            value: st,
+            checked: _filtreStatut == st,
+            child: Row(children: [PastilleStatut(st), const SizedBox(width: 8), Expanded(child: Text(st.libelle)), Text('${nombre(st)}')]),
+          ),
+        if (etiquettes.isNotEmpty) ...[
+          const PopupMenuDivider(),
+          const PopupMenuItem(enabled: false, child: Text('Étiquette')),
+          for (final e in etiquettes)
+            CheckedPopupMenuItem<Object>(value: e, checked: _filtreEtiquette == e, child: Text('#$e')),
+        ],
+      ],
+    );
   }
 
   @override
@@ -395,6 +450,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
           padding: const EdgeInsets.fromLTRB(16, 16, 4, 0),
           child: Row(children: [
             Expanded(child: Text('MANUSCRIT', style: theme.textTheme.labelSmall)),
+            _boutonFiltre(),
             PopupMenuButton<String>(
               icon: const Icon(Icons.add, size: 18),
               tooltip: niveaux.isEmpty ? 'Nouveau chapitre' : 'Ajouter : ${niveaux.first} ou chapitre',
@@ -436,6 +492,20 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
           ]),
         ),
       ),
+      if (_filtre)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 8, 4),
+          child: Row(children: [
+            Expanded(child: Text(_resumeFiltre(), style: theme.textTheme.bodySmall)),
+            TextButton(
+              onPressed: () => setState(() {
+                _filtreStatut = null;
+                _filtreEtiquette = null;
+              }),
+              child: const Text('Tout afficher'),
+            ),
+          ]),
+        ),
       ..._elements(_contenu('')),
       if (!_mobile && p.chapitres.isNotEmpty)
         Padding(

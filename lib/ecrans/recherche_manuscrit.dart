@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../conflits.dart' show dossierVersionsEcartees;
+import '../instantanes.dart';
 import '../markdown.dart';
 import '../src/rust/api/projet.dart';
 
@@ -184,8 +185,8 @@ class _RechercheState extends State<_Recherche> {
           child: Text(
             '« ${_texte.text} » → « ${par.isEmpty ? '(rien)' : par} » : $total occurrence${total > 1 ? 's' : ''} '
             'dans ${_resultats.length} scène${_resultats.length > 1 ? 's' : ''}.\n\n'
-            'Ctrl+Z ne pourra pas l\'annuler : une copie de chaque scène avant le remplacement est gardée '
-            'dans le dossier de l\'application (versions-ecartees), visible dans Réglages → Sauvegarde → Données de l\'application.',
+            'Ctrl+Z ne pourra pas l\'annuler, mais un instantané de chaque scène est pris avant le remplacement '
+            '(bouton Instantanés de l\'éditeur, pour comparer et restaurer).',
           ),
         ),
         actions: [
@@ -216,6 +217,7 @@ class _RechercheState extends State<_Recherche> {
         final sauvegarde = File('$copie$sep${chemin.replaceAll('/', sep)}');
         await sauvegarde.parent.create(recursive: true);
         await source.copy(sauvegarde.path);
+        await prendreInstantane(widget.projet.racine, chemin, doc.corps, note: 'Avant « ${_texte.text} » → « $par »', auto: true);
         await ecrireDocument(racine: widget.projet.racine, chemin: chemin, metaJson: doc.metaJson, corps: corps);
         scenes[i] = (chemin, lieu, corps);
         n += k;

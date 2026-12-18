@@ -32,6 +32,7 @@ class FormulaireFiche extends StatefulWidget {
     this.onOuvrirFiche,
     this.onFicheCreee,
     this.onSupprimer,
+    this.onRenommerPartout,
   });
   final ProjetInfo projet;
   final String chemin;
@@ -43,6 +44,9 @@ class FormulaireFiche extends StatefulWidget {
 
   /// Retire la fiche du roman (mise de côté dans le dossier de l'application).
   final Future<void> Function(String chemin)? onSupprimer;
+
+  /// Ouvre le remplacement dans tout le manuscrit (ancien nom → nouveau).
+  final void Function(String ancien, String nouveau)? onRenommerPartout;
 
   @override
   State<FormulaireFiche> createState() => _FormulaireFicheState();
@@ -79,6 +83,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
     try {
       final d = await lireDocument(racine: widget.projet.racine, chemin: widget.chemin);
       _meta = (jsonDecode(d.metaJson) as Map).cast<String, dynamic>();
+      _nomInitial = '${_meta['nom'] ?? ''}'.trim();
       _notes.text = d.corps;
       setState(() => _charge = true);
       await _chargerEpoques();
@@ -125,6 +130,55 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
         if (racine(c) == ici) (chemin: c, nom: infos[c]!.nom, epoque: infos[c]!.epoque),
     ]..sort((a, b) => a.epoque.compareTo(b.epoque));
     if (mounted) setState(() => _epoques = liste.length > 1 ? liste : []);
+  }
+
+  /// Nom au chargement (ou après la dernière proposition de remplacement).
+  String _nomInitial = '';
+  bool _nomEnSaisie = false;
+  Timer? _minuterieNom;
+
+  /// Remplacements proposés après un changement de nom : le nom complet, puis chaque
+  /// mot qui change quand les deux noms ont autant de mots (« Morvan » → « Lebrun »).
+  List<(String, String)> get _renommages {
+    final ancien = _nomInitial, nouveau = '${_meta['nom'] ?? ''}'.trim();
+    if (ancien.isEmpty || nouveau.isEmpty || ancien == nouveau) return const [];
+    final a = ancien.split(RegExp(r'\s+')), n = nouveau.split(RegExp(r'\s+'));
+    return [
+      (ancien, nouveau),
+      if (a.length == n.length && a.length > 1)
+        for (var i = 0; i < a.length; i++)
+          if (a[i] != n[i] && a[i].length > 1) (a[i], n[i]),
+    ];
+  }
+
+  Widget _bandeauRenommer(ThemeData theme) {
+    final r = _renommages;
+    if (r.isEmpty || _nomEnSaisie || widget.onRenommerPartout == null) return const SizedBox.shrink();
+    return Card(
+      color: theme.colorScheme.secondaryContainer,
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Vous avez renommé « ${r.first.$1} » en « ${r.first.$2} ». Remplacer aussi dans le manuscrit ?'),
+          const SizedBox(height: 4),
+          Text("Chaque bouton ouvre la recherche dans tout le manuscrit (mots entiers, majuscules respectées) : "
+              "vous voyez les passages avant de tout remplacer.", style: theme.textTheme.bodySmall),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (a, n) in r)
+              FilledButton.tonal(
+                onPressed: () async {
+                  await _enregistrer();
+                  widget.onRenommerPartout!(a, n);
+                },
+                child: Text('« $a » → « $n »'),
+              ),
+            TextButton(onPressed: () => setState(() => _nomInitial = '${_meta['nom'] ?? ''}'.trim()), child: const Text('Non merci')),
+          ]),
+        ]),
+      ),
+    );
   }
 
   bool get _estPersonnage =>
@@ -361,6 +415,13 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
       );
 
   void _changer(String cle, Object? valeur) {
+    if (cle == 'nom') {
+      _nomEnSaisie = true;
+      _minuterieNom?.cancel();
+      _minuterieNom = Timer(const Duration(milliseconds: 1500), () {
+        if (mounted) setState(() => _nomEnSaisie = false);
+      });
+    }
     setState(() {
       if (valeur == null || valeur == '') {
         _meta.remove(cle);
@@ -406,6 +467,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
       Modifications.instance.oublier(this);
     }
     _minuterie?.cancel();
+    _minuterieNom?.cancel();
     _notes.dispose();
     for (final c in _champsTexte.values) {
       c.dispose();
@@ -677,6 +739,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
                 ),
             ]),
             const SizedBox(height: 12),
+            _bandeauRenommer(theme),
             _barreActions(theme),
             const SizedBox(height: 16),
             _champEpoque(theme),

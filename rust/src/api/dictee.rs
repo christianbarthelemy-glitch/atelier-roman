@@ -44,6 +44,19 @@ pub fn installer_modele_dictee(
     Ok(())
 }
 
+/// Télécharge une voix de lecture (archive .tar.bz2 complète : modèle, jetons, espeak-ng-data).
+pub fn installer_voix(url: String, dossier: String, avancement: StreamSink<AvancementInstallation>) -> Result<(), String> {
+    ANNULER.store(false, Ordering::SeqCst);
+    let mut signaler = |recus: u64, total: u64| {
+        let _ = avancement.add(AvancementInstallation { etape: 0, recus, total, erreur: None });
+        !ANNULER.load(Ordering::SeqCst)
+    };
+    if let Err(e) = telechargement::installer_archive_complete(&url, Path::new(&dossier), &mut signaler) {
+        let _ = avancement.add(AvancementInstallation { etape: 0, recus: 0, total: 0, erreur: Some(e.to_string()) });
+    }
+    Ok(())
+}
+
 /// Interrompt l'installation en cours (les fichiers partiels sont supprimés).
 #[flutter_rust_bridge::frb(sync)]
 pub fn annuler_installation_dictee() {

@@ -21,7 +21,13 @@ import '../modifications.dart';
 import '../reglages.dart';
 import '../synchro.dart';
 import '../typographie.dart';
+import '../instantanes.dart';
+import '../journal.dart';
+import '../lecture.dart';
 import 'chronologie.dart';
+import 'fiche_scene.dart';
+import 'instantanes.dart';
+import 'sprint.dart';
 import 'icone_ia.dart';
 import 'idees.dart' show noterIdeeRapide;
 import 'dialogue_ia.dart';
@@ -123,6 +129,25 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   /// Défilement du texte, partagé avec l'ascenseur placé au bord droit.
   final _defilement = ScrollController();
+  final _cleEditeur = GlobalKey<EditorState>();
+  int? _derniereLigne;
+
+  /// Défilement « machine à écrire » : ramène la ligne du curseur au milieu de la zone de texte.
+  void _centrerCurseur() {
+    final c = _controleur;
+    if (c == null || !Reglages.instance.machineAEcrire || !c.selection.isCollapsed || !_focus.hasFocus) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final etat = _cleEditeur.currentState;
+      if (!mounted || etat == null || !_defilement.hasClients) return;
+      final rect = etat.renderEditor.getLocalRectForCaret(c.selection.extent);
+      final ligne = rect.top.round();
+      if (ligne == _derniereLigne) return;
+      _derniereLigne = ligne;
+      final pos = _defilement.position;
+      final cible = (rect.center.dy - pos.viewportDimension / 2).clamp(0.0, pos.maxScrollExtent);
+      if ((cible - pos.pixels).abs() > 2) _defilement.animateTo(cible, duration: const Duration(milliseconds: 140), curve: Curves.easeOut);
+    });
+  }
 
   @override
   void initState() {
@@ -209,17 +234,23 @@ class _EditeurSceneState extends State<EditeurScene> {
       // Les changements « remote » sont le marquage du correcteur : ils ne modifient pas le texte.
       _abonnement = controleur.document.changes.listen((e) {
         if (e.source == ChangeSource.local) {
+          JournalEcriture.instance.activite();
+          _planifierComptage();
           _typographieFrappe(e);
           _planifier();
           _planifierOrthographe();
           if (_rechercheOuverte) _chercher(garderPosition: true);
         }
       });
-      controleur.addListener(() => setState(() {})); // met à jour les boutons de style
+      controleur.addListener(() {
+        setState(() {}); // met à jour les boutons de style
+        _centrerCurseur();
+      });
       setState(() {
         _controleur = controleur;
         _mots = compterMots(doc.corps);
       });
+      JournalEcriture.instance.signaler(widget.chemin, _mots, depart: true);
       // Passage demandé depuis une analyse : il est cherché et sélectionné.
       final passage = PassageDemande.instance.prendre(widget.chemin);
       if (passage != null && passage.trim().isNotEmpty) {
@@ -236,6 +267,125 @@ class _EditeurSceneState extends State<EditeurScene> {
         _etat = _Etat.erreur;
       });
     }
+  }
+
+  String _corpsActuel() => deltaVersMarkdown(_controleur!.document.toDelta().toJson());
+
+  /// Instantané automatique du texte actuel, avant une modification d'ensemble.
+  void _instantaneAuto(String note) {
+    if (_controleur == null) return;
+    suivreEnregistrement(prendreInstantane(widget.projet.racine, widget.chemin, _corpsActuel(), note: note, auto: true));
+  }
+
+  Future<void> _instantanes() async {
+    final c = _controleur;
+    if (c == null) return;
+    final corps = await ouvrirInstantanes(context,
+        racine: widget.projet.racine, scene: widget.chemin, titre: _titre.text, corpsActuel: _corpsActuel);
+    if (corps == null || !mounted) return;
+    await prendreInstantane(widget.projet.racine, widget.chemin, _corpsActuel(), note: 'Avant restauration', auto: true);
+    // Tout le texte est remplacé en un seul changement : Ctrl+Z le défait.
+    final nouveau = Document.fromJson(markdownVersDelta(corps)).toDelta();
+    final delta = Delta();
+    for (final op in nouveau.toList()) {
+      delta.push(op);
+    }
+    delta.delete(c.document.length);
+    c.compose(delta, const TextSelection.collapsed(offset: 0), ChangeSource.local);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Instantané restauré. Ctrl+Z pour annuler.')));
+    }
+  }
+
+  /// Lit la scène depuis le curseur (ou la sélection seule), paragraphe par paragraphe ;
+  /// le paragraphe lu est sélectionné.
+  Future<void> _lireAVoixHaute() async {
+    final lecture = LectureVoix.instance;
+    if (lecture.active) return lecture.arreter();
+    final c = _controleur;
+    if (c == null) return;
+    if (!await espeakPresent()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('La lecture a besoin du paquet espeak-ng : sudo apt install espeak-ng'),
+        ));
+      }
+      return;
+    }
+    if (!await voixInstallee()) {
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: const Text('Lecture à voix haute'),
+          content: const Text('Une voix française hors ligne doit être téléchargée une fois ($tailleVoix). '
+              'Ensuite, la lecture fonctionne sans Internet.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Télécharger')),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      final avancement = ValueNotifier<double>(0);
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (d) => AlertDialog(
+          title: const Text('Téléchargement de la voix'),
+          content: ValueListenableBuilder(
+            valueListenable: avancement,
+            builder: (_, v, _) => LinearProgressIndicator(value: v > 0 ? v : null),
+          ),
+        ),
+      );
+      try {
+        await for (final a in installerVoix()) {
+          avancement.value = a;
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Échec du téléchargement : $e')));
+        }
+      } finally {
+        if (mounted) Navigator.of(context, rootNavigator: true).pop();
+      }
+      if (!await voixInstallee()) return;
+    }
+    final texte = c.document.toPlainText();
+    final sel = c.selection;
+    var morceaux = paragraphesALire(texte, depuis: sel.isValid ? sel.start.clamp(0, texte.length) : 0);
+    if (sel.isValid && !sel.isCollapsed) {
+      morceaux = [
+        for (final (d, t) in morceaux)
+          if (d < sel.end) (d, t.substring(0, (sel.end - d).clamp(0, t.length)).trim()),
+      ].where((m) => m.$2.isNotEmpty).toList();
+    }
+    if (morceaux.isEmpty) morceaux = paragraphesALire(texte);
+    if (morceaux.isEmpty) return;
+    try {
+      await lecture.lire([for (final m in morceaux) m.$2], vitesse: Reglages.instance.vitesseLecture, onMorceau: (i) {
+        if (!mounted || _controleur != c) return;
+        final (d, t) = morceaux[i];
+        c.updateSelection(TextSelection(baseOffset: d, extentOffset: d + t.length), ChangeSource.local);
+      });
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Lecture impossible : $e')));
+    }
+  }
+
+  Timer? _minuterieComptage;
+
+  /// Compte les mots peu après la frappe, pour le journal d'écriture (objectifs, sprint).
+  void _planifierComptage() {
+    _minuterieComptage?.cancel();
+    _minuterieComptage = Timer(const Duration(milliseconds: 1200), _compterPourJournal);
+  }
+
+  void _compterPourJournal() {
+    final c = _controleur;
+    if (c == null) return;
+    JournalEcriture.instance.signaler(widget.chemin, compterMots(deltaVersMarkdown(c.document.toDelta().toJson())));
   }
 
   /// Sauvegarde automatique : après une pause de frappe, ou au plus tard après
@@ -285,6 +435,9 @@ class _EditeurSceneState extends State<EditeurScene> {
       Modifications.instance.oublier(this);
     }
     if (_dictee.active) _dictee.arreter();
+    LectureVoix.instance.arreter();
+    if (_minuterieComptage?.isActive ?? false) _compterPourJournal();
+    _minuterieComptage?.cancel();
     Reglages.instance.removeListener(_reglagesChanges);
     AnalyseActive.instance.removeListener(_analyseChangee);
     _minuterie?.cancel();
@@ -431,6 +584,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     if (c == null || _resultats.isEmpty) return;
     final par = _texteRemplacement.text;
     final n = _resultats.length;
+    _instantaneAuto('Avant « Tout remplacer »');
     // Un seul changement : une seule annulation (Ctrl+Z) défait tout.
     final delta = Delta();
     var position = 0;
@@ -1158,6 +1312,20 @@ class _EditeurSceneState extends State<EditeurScene> {
                 tooltip: 'Typographie à l\'écran (police, taille, interligne)',
                 onPressed: widget.onTypographie,
               ),
+            ListenableBuilder(
+              listenable: LectureVoix.instance,
+              builder: (context, _) => IconButton(
+                icon: Icon(LectureVoix.instance.active ? Icons.stop_circle_outlined : Icons.volume_up_outlined),
+                tooltip: LectureVoix.instance.active ? 'Arrêter la lecture' : 'Lire à voix haute (depuis le curseur ou la sélection)',
+                isSelected: LectureVoix.instance.active,
+                onPressed: _lireAVoixHaute,
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.history),
+              tooltip: 'Instantanés de la scène (comparer, restaurer)',
+              onPressed: _instantanes,
+            ),
             IconButton(
               icon: const Icon(Icons.find_replace),
               tooltip: 'Rechercher et remplacer (Ctrl+F, Ctrl+H)',
@@ -1284,6 +1452,7 @@ class _EditeurSceneState extends State<EditeurScene> {
       // Espaces de début de passage (le passage a été « trim »).
       d = actuel.indexOf(passage, debut);
     }
+    _instantaneAuto("Avant l'IA");
     if (r.remplacer) {
       c.replaceText(d, passage.length, r.texte, TextSelection.collapsed(offset: d + r.texte.length));
     } else {
@@ -1408,7 +1577,10 @@ class _EditeurSceneState extends State<EditeurScene> {
           child: Padding(
             padding: const EdgeInsets.only(left: 12),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$_mots / $totalMots mots', style: theme.textTheme.labelLarge),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Text('$_mots / $totalMots mots', style: theme.textTheme.labelLarge),
+                const IndicateurEcriture(compact: true),
+              ]),
               Text(etat, style: theme.textTheme.bodySmall?.copyWith(color: _etat == _Etat.erreur ? theme.colorScheme.error : null)),
             ]),
           ),
@@ -1484,6 +1656,8 @@ class _EditeurSceneState extends State<EditeurScene> {
           ),
         ),
       const Spacer(),
+      const IndicateurEcriture(),
+      const SizedBox(width: 8),
       Flexible(
         child: Text(
           '$etat · $_mots mots · ≈ $pagesScene / ${pagesEstimees(totalMots)} page${pagesEstimees(totalMots) > 1 ? 's' : ''} ($format)',
@@ -1557,16 +1731,29 @@ class _EditeurSceneState extends State<EditeurScene> {
           padding: EdgeInsets.fromLTRB(etroit ? 12 : 24, 0, etroit ? 12 : 24, 8),
           child: Align(
             alignment: Alignment.centerLeft,
-            child: BandeauChronologie(
-              projet: widget.projet,
-              meta: _meta,
-              texte: () => c.document.toPlainText(),
-              couleur: encre,
-              onModifie: () {
-                setState(() {});
-                _planifier();
-              },
-            ),
+            child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              BandeauChronologie(
+                projet: widget.projet,
+                meta: _meta,
+                texte: () => c.document.toPlainText(),
+                couleur: encre,
+                onModifie: () {
+                  setState(() {});
+                  _planifier();
+                },
+              ),
+              BandeauScene(
+                projet: widget.projet,
+                meta: _meta,
+                mots: _mots,
+                couleur: encre,
+                onModifie: () {
+                  setState(() {});
+                  _planifier();
+                  _enregistrer();
+                },
+              ),
+            ]),
           ),
         ),
         Expanded(
@@ -1582,7 +1769,9 @@ class _EditeurSceneState extends State<EditeurScene> {
             focusNode: _focus,
             scrollController: _defilement,
             config: QuillEditorConfig(
-              padding: EdgeInsets.fromLTRB(etroit ? 16 : 28, 0, etroit ? 16 : 28, 200),
+              editorKey: _cleEditeur,
+              padding: EdgeInsets.fromLTRB(
+                  etroit ? 16 : 28, 0, etroit ? 16 : 28, r.machineAEcrire ? MediaQuery.sizeOf(context).height * 0.5 : 200),
               placeholder: 'Il était une fois…',
               textCapitalization: TextCapitalization.sentences,
               contextMenuBuilder: _menuContextuel,

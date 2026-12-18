@@ -33,7 +33,7 @@ Version: ${VERSION}
 Section: editors
 Priority: optional
 Architecture: amd64
-Depends: libgtk-3-0 | libgtk-3-0t64, pulseaudio-utils
+Depends: libgtk-3-0 | libgtk-3-0t64, pulseaudio-utils, espeak-ng
 Replaces: atelier-roman
 Conflicts: atelier-roman
 Provides: atelier-roman

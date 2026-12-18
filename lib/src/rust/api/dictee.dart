@@ -19,6 +19,15 @@ Stream<AvancementInstallation> installerModeleDictee({
   dossier: dossier,
 );
 
+/// Télécharge une voix de lecture (archive .tar.bz2 complète : modèle, jetons, espeak-ng-data).
+Stream<AvancementInstallation> installerVoix({
+  required String url,
+  required String dossier,
+}) => RustLib.instance.api.crateApiDicteeInstallerVoix(
+  url: url,
+  dossier: dossier,
+);
+
 /// Interrompt l'installation en cours (les fichiers partiels sont supprimés).
 void annulerInstallationDictee() =>
     RustLib.instance.api.crateApiDicteeAnnulerInstallationDictee();
