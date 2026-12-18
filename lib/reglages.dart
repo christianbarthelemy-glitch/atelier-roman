@@ -138,6 +138,14 @@ const titresDeChapitre = <String, String>{
   'numero': '« Chapitre 1 » seul',
 };
 
+/// Titre d'un chapitre en tête de l'éditeur, selon le réglage d'impression « Titre des
+/// chapitres » : le titre seul s'il est demandé (et qu'il existe), sinon « Chapitre N. titre ».
+String enteteChapitre(int numero, String titre, String mode) {
+  final t = titre.trim();
+  if (t.isEmpty) return 'Chapitre $numero';
+  return mode == 'titre' ? t : 'Chapitre $numero. $t';
+}
+
 final margesLivre = <double, String>{
   0: 'Celles du format',
   1.0: '1 cm',
@@ -366,6 +374,10 @@ class Reglages extends ChangeNotifier {
   String interface = 'auto';
 
   bool sauvegardeAuto = true;
+
+  /// Synchroniser aussi en revenant à l'accueil et après une action sur un roman
+  /// (renommer, restaurer…). Sinon : seulement au lancement, en quittant et au bouton.
+  bool synchroAuto = false;
   int intervalleSauvegarde = 0;
 
   /// Souligne les mots inconnus du dictionnaire.
@@ -433,6 +445,7 @@ class Reglages extends ChangeNotifier {
       premierLancement = j['premierLancementFait'] != true;
       interface = (j['interface'] as String?) ?? interface;
       sauvegardeAuto = (j['sauvegardeAuto'] as bool?) ?? sauvegardeAuto;
+      synchroAuto = (j['synchroAuto'] as bool?) ?? synchroAuto;
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
       correcteur = (j['correcteur'] as bool?) ?? correcteur;
@@ -525,6 +538,7 @@ class Reglages extends ChangeNotifier {
         'premierLancementFait': !premierLancement,
         'interface': interface,
         'sauvegardeAuto': sauvegardeAuto,
+        'synchroAuto': synchroAuto,
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,
         'correcteur': correcteur,

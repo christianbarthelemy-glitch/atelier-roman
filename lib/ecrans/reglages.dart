@@ -580,6 +580,19 @@ class _SauvegardeState extends State<_Sauvegarde> {
                 '(Nextcloud, Google Drive…). Les romans déjà créés ne sont pas déplacés.',
       ),
       const SectionNextcloud(),
+      _section(context, 'Moments de synchronisation', [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Synchroniser aussi en revenant à l\'accueil'),
+          subtitle: Text(r.synchroAuto
+              ? 'La synchronisation se fait au lancement, en revenant à la liste des romans (et après les actions '
+                  'sur un roman), en quittant, et avec le bouton Synchroniser.'
+              : 'La synchronisation se fait seulement au lancement, en quittant (après la question « Enregistrer '
+                  'avant de quitter ? ») et avec le bouton Synchroniser.'),
+          value: r.synchroAuto,
+          onChanged: (v) => r.modifier((r) => r.synchroAuto = v),
+        ),
+      ]),
       _section(context, 'Sauvegarde automatique', [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
@@ -895,7 +908,12 @@ class _SectionLectureState extends State<_SectionLecture> {
           _Curseur('Vitesse', r.vitesseLecture, 0.6, 1.6, 10, (v) => r.modifier((r) => r.vitesseLecture = (v * 10).round() / 10),
               decimales: 1),
           if (voixDuSysteme)
-            Text("La voix de synthèse d'Android est utilisée (réglable dans les paramètres d'Android → Synthèse vocale).",
+            Text(
+                Platform.isWindows
+                    ? 'La voix française de Windows est utilisée. Si le texte est lu avec un accent anglais, ajoutez '
+                        'une voix française : Paramètres de Windows → Heure et langue → Voix (ou Langue → Français → '
+                        'Options → Synthèse vocale).'
+                    : "La voix de synthèse d'Android est utilisée (réglable dans les paramètres d'Android → Synthèse vocale).",
                 style: theme.textTheme.bodySmall)
           else ...[
             Text("Sur ordinateur, une voix française hors ligne est téléchargée une fois : $tailleVoix (voix Piper « Siwis », données SIWIS de l'université d'Édimbourg, licence CC-BY 4.0).",
