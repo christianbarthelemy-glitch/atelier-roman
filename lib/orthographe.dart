@@ -5,6 +5,7 @@
 // réservée (couleurFaute), affichée comme un soulignement ondulé rouge. Ce marquage
 // n'est jamais enregistré : la conversion en Markdown ignore les couleurs, et il
 // n'entre pas dans l'historique d'annulation.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Color;
 
@@ -30,13 +31,50 @@ const String couleurRechercheCourante = '#fe0003';
 const String couleurRepetition = '#fe0004';
 const String couleurTic = '#fe0005';
 
+/// Valeur réservée qui surligne les passages commentés (commentaires de révision).
+const String couleurCommentaire = '#fe0006';
+
 bool estMarque(Object? couleur) =>
     couleur == couleurFaute ||
     couleur == couleurGrammaire ||
     couleur == couleurRecherche ||
     couleur == couleurRechercheCourante ||
     couleur == couleurRepetition ||
-    couleur == couleurTic;
+    couleur == couleurTic ||
+    couleur == couleurCommentaire;
+
+/// Un mot du lexique du roman (mot inventé, nom propre…) et sa définition.
+class EntreeLexique {
+  EntreeLexique(this.mot, [this.definition = '']);
+  String mot;
+  String definition;
+  Map<String, dynamic> versJson() => {'mot': mot, if (definition.isNotEmpty) 'definition': definition};
+}
+
+File _fichierLexique(String racine) => File('$racine${Platform.pathSeparator}lexique.json');
+
+/// Lexique du roman (fichier lexique.json du roman, synchronisé avec lui).
+Future<List<EntreeLexique>> lireLexique(String racine) async {
+  try {
+    final f = _fichierLexique(racine);
+    if (!await f.exists()) return [];
+    final j = jsonDecode(await f.readAsString());
+    return [
+      for (final e in ((j is Map ? j['mots'] : j) as List? ?? const []))
+        if (e is Map && '${e['mot'] ?? ''}'.trim().isNotEmpty) EntreeLexique('${e['mot']}'.trim(), '${e['definition'] ?? ''}'),
+    ]..sort((a, b) => a.mot.toLowerCase().compareTo(b.mot.toLowerCase()));
+  } catch (_) {
+    return [];
+  }
+}
+
+Future<void> ecrireLexique(String racine, List<EntreeLexique> mots) async {
+  final f = _fichierLexique(racine);
+  final tmp = File('${f.path}.tmp');
+  await tmp.writeAsString(
+      const JsonEncoder.withIndent('  ').convert({'mots': [for (final e in mots) e.versJson()]}), flush: true);
+  await tmp.rename(f.path);
+}
 
 class Orthographe {
   Orthographe._();
@@ -84,12 +122,14 @@ class Orthographe {
   Future<void> _transmettre() => rust.definirMotsPerso(mots: [..._perso, ..._extra]);
 
   /// Prépare le correcteur pour un roman : les noms de ses fiches (personnages,
-  /// lieux…) sont acceptés.
+  /// lieux…) et les mots de son lexique sont acceptés.
   Future<void> preparer(ProjetInfo projet) async {
     await _charger();
+    final lexique = await lireLexique(projet.racine);
     _extra = {
       for (final t in projet.typesFiches)
         for (final f in t.fiches) ...f.nom.split(RegExp(r"[\s'’-]+")).where((m) => m.isNotEmpty),
+      for (final e in lexique) ...e.mot.split(RegExp(r"[\s'’-]+")).where((m) => m.isNotEmpty),
     };
     await _transmettre();
   }
@@ -126,6 +166,7 @@ List<Map<String, dynamic>> calculerMarquage(
   (int, int)? rechercheCourante,
   List<(int, int)> repetitions = const [],
   List<(int, int)> tics = const [],
+  List<(int, int)> commentaires = const [],
 ]) {
   // Marquage actuel, caractère par caractère, et caractères marquables (texte).
   final actuel = <String?>[];
@@ -146,6 +187,7 @@ List<Map<String, dynamic>> calculerMarquage(
   final voulu = List<String?>.filled(actuel.length, null);
   // Les derniers posés l'emportent : la recherche passe devant les fautes.
   for (final (couleur, liste) in [
+    (couleurCommentaire, commentaires),
     (couleurRepetition, repetitions),
     (couleurTic, tics),
     (couleurGrammaire, grammaire),

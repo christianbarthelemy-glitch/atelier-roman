@@ -11,7 +11,7 @@ import 'chronologie.dart' show AnnuaireFiches;
 /// Petits mots qui ne suffisent pas à reconnaître une fiche (« Le port » → « port »).
 const _motsVides = {'le', 'la', 'les', 'de', 'du', 'des', 'un', 'une', 'et', 'en', 'au', 'aux', 'sur', 'dans'};
 
-String _sansAccents(String s) {
+String sansAccents(String s) {
   const avec = 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿœæ';
   const sans = 'aaaaaaceeeeiiiinooooouuuuyyoa';
   final b = StringBuffer();
@@ -24,8 +24,8 @@ String _sansAccents(String s) {
 
 /// Mots qui désignent une fiche dans un texte : son nom entier, et chacun de ses mots
 /// d'au moins 4 lettres qui n'est pas un petit mot (« Alice Morvan » → alice, morvan).
-List<String> _cles(String nom) {
-  final n = _sansAccents(nom).trim();
+List<String> clesDeNom(String nom) {
+  final n = sansAccents(nom).trim();
   final mots = n
       .split(RegExp(r"[\s'’\-]+"))
       .where((m) => m.length >= 4 && !_motsVides.contains(m))
@@ -36,12 +36,12 @@ List<String> _cles(String nom) {
 /// Fiches non encore liées dont le nom est cité dans [texte].
 List<String> fichesCitees(AnnuaireFiches annuaire, String texte, Iterable<String> dejaLiees) {
   if (texte.trim().isEmpty) return [];
-  final t = ' ${_sansAccents(texte).replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), ' ')} ';
+  final t = ' ${sansAccents(texte).replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), ' ')} ';
   final deja = dejaLiees.toSet();
   final sortie = <String>[];
   for (final e in annuaire.fiches.entries) {
     if (deja.contains(e.key)) continue;
-    final cles = _cles(e.value.nom).map((c) => c.replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), ' ').trim());
+    final cles = clesDeNom(e.value.nom).map((c) => c.replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), ' ').trim());
     if (cles.any((c) => c.isNotEmpty && t.contains(' $c '))) sortie.add(e.key);
   }
   sortie.sort((a, b) => annuaire.nom(a).toLowerCase().compareTo(annuaire.nom(b).toLowerCase()));
@@ -108,10 +108,10 @@ class _ChoixFichesState extends State<_ChoixFiches> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final q = _sansAccents(_recherche.text.trim());
+    final q = sansAccents(_recherche.text.trim());
     final libres = widget.annuaire.fiches.entries
         .where((e) => !widget.liees.contains(e.key))
-        .where((e) => q.isEmpty || _sansAccents('${e.value.nom} ${e.value.type}').contains(q))
+        .where((e) => q.isEmpty || sansAccents('${e.value.nom} ${e.value.type}').contains(q))
         .toList();
     // Rangées par type, les plus récemment modifiées d'abord.
     final parType = <String, List<String>>{};

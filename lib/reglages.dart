@@ -203,6 +203,12 @@ class Reglages extends ChangeNotifier {
   /// Nom d'auteur repris dans les exports (page de titre, métadonnées).
   String auteur = '';
 
+  /// Coordonnées de l'auteur (page de titre du manuscrit pour éditeur).
+  String contactAuteur = '';
+
+  /// Export en « manuscrit pour éditeur » (A4, double interligne, page de garde avec les signes).
+  bool exportEditeur = false;
+
   /// Dernier format d'export choisi.
   String formatExport = 'pdf';
 
@@ -356,6 +362,9 @@ class Reglages extends ChangeNotifier {
   /// Romans rangés hors du dossier des romans (ouverts ou déplacés ailleurs).
   List<String> romansAilleurs = [];
 
+  /// Vue Plan : colonnes affichées dans le tableau des scènes.
+  List<String> colonnesPlan = ['chapitre', 'scene', 'statut', 'pov', 'jour', 'mots', 'but'];
+
   /// Analyse du style : tics personnels, distance des répétitions (en mots),
   /// longueur d'une phrase très longue, répliques de suite sans incise.
   List<String> ticsPerso = [];
@@ -437,6 +446,7 @@ class Reglages extends ChangeNotifier {
       tailleInterface = (j['tailleInterface'] as num?)?.toDouble() ?? tailleInterface;
       dossierRomans = j['dossierRomans'] as String?;
       romansAilleurs = ((j['romansAilleurs'] as List?) ?? const []).map((e) => '$e').toList();
+      if (j['colonnesPlan'] case final List l) colonnesPlan = l.map((e) => '$e').toList();
       ticsPerso = ((j['ticsPerso'] as List?) ?? const []).map((e) => '$e').toList();
       distanceRepetitions = (j['distanceRepetitions'] as int?) ?? distanceRepetitions;
       phraseLongue = (j['phraseLongue'] as int?) ?? phraseLongue;
@@ -478,6 +488,8 @@ class Reglages extends ChangeNotifier {
       }
       if (!structures.any((s) => memesNiveaux(s, niveaux))) structures.add([...niveaux]);
       auteur = (j['auteur'] as String?) ?? auteur;
+      contactAuteur = (j['contactAuteur'] as String?) ?? contactAuteur;
+      exportEditeur = (j['exportEditeur'] as bool?) ?? exportEditeur;
       formatExport = (j['formatExport'] as String?) ?? formatExport;
       // Avant la séparation écran / impression, le livre prenait la police de l'éditeur.
       impressionApp.lire({if (j['policeTexte'] != null) 'policeLivre': j['policeTexte'], ...j});
@@ -530,6 +542,7 @@ class Reglages extends ChangeNotifier {
         'tailleInterface': tailleInterface,
         'dossierRomans': dossierRomans,
         'romansAilleurs': romansAilleurs,
+        'colonnesPlan': colonnesPlan,
         'ticsPerso': ticsPerso,
         'distanceRepetitions': distanceRepetitions,
         'phraseLongue': phraseLongue,
@@ -553,6 +566,8 @@ class Reglages extends ChangeNotifier {
         'structures': structures,
         'structureChapitreSeul': true,
         'auteur': auteur,
+        'contactAuteur': contactAuteur,
+        'exportEditeur': exportEditeur,
         'formatExport': formatExport,
         ...impressionApp.versJson(),
         'iaModele': iaModele,

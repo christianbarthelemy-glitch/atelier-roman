@@ -187,6 +187,8 @@ class _DialogueExportState extends State<DialogueExport> {
 
   late String _format = formatsExport.containsKey(Reglages.instance.formatExport) ? Reglages.instance.formatExport : 'pdf';
   late final _auteur = TextEditingController(text: Reglages.instance.auteur);
+  late final _contact = TextEditingController(text: Reglages.instance.contactAuteur);
+  late bool _editeur = Reglages.instance.exportEditeur;
   late bool _bellePage = Reglages.instance.exportBellePage;
   late String _sommaire = Reglages.instance.exportSommaire;
   late String _notes = Reglages.instance.exportNotes;
@@ -197,10 +199,13 @@ class _DialogueExportState extends State<DialogueExport> {
   @override
   void dispose() {
     _auteur.dispose();
+    _contact.dispose();
     super.dispose();
   }
 
   bool get _mobile => Platform.isAndroid || Platform.isIOS;
+
+  bool get _paginable => _format == 'pdf' || _format == 'docx' || _format == 'odt';
 
   Future<void> _exporter() async {
     final f = formatsExport[_format]!;
@@ -213,6 +218,8 @@ class _DialogueExportState extends State<DialogueExport> {
     try {
       await Reglages.instance.modifier((r) {
         r.auteur = _auteur.text.trim();
+        r.contactAuteur = _contact.text.trim();
+        r.exportEditeur = _editeur;
         r.formatExport = _format;
         r.exportBellePage = _bellePage;
         r.exportSommaire = _sommaire;
@@ -237,9 +244,10 @@ class _DialogueExportState extends State<DialogueExport> {
         chemin = ou.path.toLowerCase().endsWith('.${f.extension}') ? ou.path : '${ou.path}.${f.extension}';
       }
       final livre = await chargerLivre(widget.projet, auteur: _auteur.text.trim());
-      final mp = miseEnPageDesReglages();
-      final polices = _format == 'pdf' || (_sommaire != 'aucun' && (_format == 'docx' || _format == 'odt'))
-          ? await chargerPolicesPdf(Reglages.instance.policeLivre)
+      final editeur = _editeur && _paginable;
+      final mp = editeur ? miseEnPageDesReglages().pourEditeur(gardeEditeur(livre, _contact.text)) : miseEnPageDesReglages();
+      final polices = _format == 'pdf' || (mp.sommaire != 'aucun' && (_format == 'docx' || _format == 'odt'))
+          ? await chargerPolicesPdf(editeur ? 'Liberation Serif' : Reglages.instance.policeLivre)
           : null;
       final octets = await fabriquerExport(_format, livre, mp, polices);
       await File(chemin).writeAsBytes(octets, flush: true);
@@ -302,14 +310,38 @@ class _DialogueExportState extends State<DialogueExport> {
                 border: OutlineInputBorder(),
               ),
             ),
+            if (_paginable)
+              CheckboxListTile(
+                value: _editeur,
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: const Text('Manuscrit pour éditeur'),
+                subtitle: const Text('A4, Times 12, double interligne, aligné à gauche, pages numérotées ; '
+                    'page de garde avec vos coordonnées et le nombre de signes et de feuillets. '
+                    'Remplace la mise en pages du livre pour cet export.'),
+                onChanged: _enCours ? null : (v) => setState(() => _editeur = v ?? false),
+              ),
+            if (_paginable && _editeur)
+              TextField(
+                controller: _contact,
+                enabled: !_enCours,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Coordonnées (adresse, téléphone, e-mail)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
             const SizedBox(height: 12),
+            if (!(_paginable && _editeur))
             Wrap(spacing: 12, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
               _choix('Sommaire', _sommaire, const {'aucun': 'Aucun', 'debut': 'Au début', 'fin': 'À la fin'},
                   (v) => setState(() => _sommaire = v)),
               _choix('Notes', _notes, const {'bas': 'En bas de page', 'chapitre': 'En fin de chapitre', 'livre': 'En fin de livre'},
                   (v) => setState(() => _notes = v)),
             ]),
-            if (_format != 'epub' && _format != 'md')
+            if (_format != 'epub' && _format != 'md' && !_editeur)
               CheckboxListTile(
                 value: _bellePage,
                 dense: true,
@@ -319,7 +351,7 @@ class _DialogueExportState extends State<DialogueExport> {
                 subtitle: const Text('Chaque chapitre commence sur une page de droite (impaire) ; une page blanche est ajoutée si besoin.'),
                 onChanged: _enCours ? null : (v) => setState(() => _bellePage = v ?? false),
               ),
-            if (_sommaire != 'aucun' && (_format == 'docx' || _format == 'odt'))
+            if (_sommaire != 'aucun' && !_editeur && (_format == 'docx' || _format == 'odt'))
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(

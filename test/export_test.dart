@@ -159,4 +159,27 @@ void main() {
     File('${_sortie.path}/lettrine.docx').writeAsBytesSync(exporterDocx(livre, mp));
     File('${_sortie.path}/lettrine.odt').writeAsBytesSync(exporterOdt(livre, mp));
   });
+
+  test('manuscrit pour éditeur', () async {
+    final livre = _livre();
+    final garde = gardeEditeur(livre, 'Rue des Lilas\n06 00 00 00 00');
+    expect(garde.first, 'Rue des Lilas');
+    expect(garde.last, contains('feuillets de 1\u00a0500 signes'));
+    expect(signesDuLivre(livre), greaterThan(5000));
+    final mp = const MiseEnPage(lettrine: true, sommaire: 'debut').pourEditeur(garde);
+    expect(mp.largeurCm, 21);
+    expect(mp.interligne, 2);
+    expect(mp.lettrine, isFalse);
+    expect(mp.sommaire, 'aucun');
+    final docx = ZipDecoder().decodeBytes(exporterDocx(livre, mp));
+    expect(utf8.decode(docx.findFile('word/document.xml')!.content as List<int>), contains('signes, espaces comprises'));
+    final odt = ZipDecoder().decodeBytes(exporterOdt(livre, mp));
+    expect(utf8.decode(odt.findFile('content.xml')!.content as List<int>), contains('text:style-name="Garde">Rue des Lilas'));
+    ByteData lire(String n) => ByteData.sublistView(File('assets/polices/PT_Serif-Web-$n.ttf').readAsBytesSync());
+    final pdf = await exporterPdf(livre, mp,
+        PolicesPdf(normal: lire('Regular'), italique: lire('Italic'), gras: lire('Bold'), grasItalique: lire('BoldItalic')));
+    File('${_sortie.path}/editeur.pdf').writeAsBytesSync(pdf);
+    File('${_sortie.path}/editeur.docx').writeAsBytesSync(exporterDocx(livre, mp));
+    File('${_sortie.path}/editeur.odt').writeAsBytesSync(exporterOdt(livre, mp));
+  });
 }

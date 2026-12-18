@@ -10,6 +10,7 @@ import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import 'chronologie.dart' show AnnuaireFiches;
 import '../types_relations.dart';
+import 'genealogie.dart';
 import 'fiche.dart' show DialogueRelation;
 
 class EcranRelations extends StatefulWidget {
@@ -26,6 +27,7 @@ class _EcranRelationsState extends State<EcranRelations> {
   List<RelationInfo>? _relations;
   String? _erreur;
   String? _fiche; // filtre : relations de cette fiche
+  bool _arbre = false; // arbre généalogique plutôt que schéma
 
   @override
   void initState() {
@@ -116,6 +118,14 @@ class _EcranRelationsState extends State<EcranRelations> {
                 ],
                 onChanged: (v) => setState(() => _fiche = v),
               ),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, icon: Icon(Icons.hub_outlined), label: Text('Schéma')),
+                  ButtonSegment(value: true, icon: Icon(Icons.account_tree_outlined), label: Text('Arbre généalogique')),
+                ],
+                selected: {_arbre},
+                onSelectionChanged: (s) => setState(() => _arbre = s.first),
+              ),
               FilledButton.icon(
                 onPressed: annuaire.fiches.length < 2 ? null : _ajouter,
                 icon: const Icon(Icons.add_link),
@@ -126,7 +136,16 @@ class _EcranRelationsState extends State<EcranRelations> {
         ),
         const Divider(height: 1),
         Expanded(
-          child: relations.isEmpty
+          child: _arbre
+              ? ArbreGenealogique(
+                  relations: [
+                    for (final r in toutes)
+                      if (annuaire.fiches.containsKey(r.de) && annuaire.fiches.containsKey(r.vers)) r,
+                  ],
+                  annuaire: annuaire,
+                  onOuvrir: widget.onOuvrirFiche,
+                )
+              : relations.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(32),
