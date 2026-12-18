@@ -39,6 +39,10 @@ const modelesWhisper = <ModeleWhisper>[
       '640 Mo', '360 Mo'),
   ModeleWhisper('base', 'Whisper base (léger)', 'Plus rapide, mais fait plus de fautes. Pour les appareils modestes.', '200 Mo',
       '160 Mo'),
+  ModeleWhisper('medium', 'Whisper medium', "Plus précis que small, mais nettement plus lent. Pour un ordinateur puissant ; trop lent sur téléphone.",
+      '1,9 Go', '950 Mo'),
+  ModeleWhisper('turbo', 'Whisper large-v3 turbo',
+      'Le plus précis, et plus rapide que medium. Pour un ordinateur puissant (2 Go de mémoire libre au moins).', '560 Mo', '1 Go'),
 ];
 
 ModeleWhisper modeleWhisper(String id) => modelesWhisper.firstWhere((m) => m.id == id, orElse: () => modelesWhisper.first);

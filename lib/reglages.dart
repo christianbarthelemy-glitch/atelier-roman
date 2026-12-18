@@ -247,7 +247,7 @@ class Reglages extends ChangeNotifier {
   String iaStyle = 'litteraire';
   String iaTon = 'neutre';
   String iaFormat = 'identique';
-  String iaLongueur = 'moyen';
+  String iaLongueur = 'similaire';
 
   /// Donner des extraits du manuscrit en exemple pour imiter le style de l'auteur.
   bool iaImiterStyle = false;
@@ -415,8 +415,16 @@ class Reglages extends ChangeNotifier {
       iaContexte = (j['iaContexte'] as int?) ?? iaContexte;
       iaStyle = (j['iaStyle'] as String?) ?? iaStyle;
       iaTon = (j['iaTon'] as String?) ?? iaTon;
-      iaFormat = (j['iaFormat'] as String?) ?? iaFormat;
-      iaLongueur = (j['iaLongueur'] as String?) ?? iaLongueur;
+      // Avant 0.27 : le format mêlait forme et longueur (court/long), la longueur ne
+      // valait que pour le développement (court/moyen/long).
+      final ancienFormat = (j['iaFormat'] as String?) ?? iaFormat;
+      iaFormat = ancienFormat == 'court' || ancienFormat == 'long' ? 'identique' : ancienFormat;
+      iaLongueur = switch ((j['iaLongueur'] as String?) ?? iaLongueur) {
+        'court' => 'plus15',
+        'moyen' => 'plus2',
+        'long' => 'plus3',
+        final v => v,
+      };
       iaImiterStyle = (j['iaImiterStyle'] as bool?) ?? iaImiterStyle;
       iaResumeMots = (j['iaResumeMots'] as int?) ?? iaResumeMots;
       iaMomentsCles = (j['iaMomentsCles'] as int?) ?? iaMomentsCles;

@@ -40,19 +40,26 @@ void main() {
   });
 
   test('les cinq réglages choisis dans la fenêtre passent dans les consignes', () {
-    final o = OptionsIa(style: 'poetique', ton: 'tendu', format: 'dialogue', longueur: 'long', imiter: true);
+    final o = OptionsIa(style: 'poetique', ton: 'tendu', format: 'dialogue', longueur: 'plus3', imiter: true);
     final ref = consigneReformuler('Il pleut.', options: o).last.contenu;
     expect(ref, contains('poétique'));
     expect(ref, contains('tendu'));
     expect(ref, contains('dialoguée'));
     final dev = consigneDevelopper('Il pleut.', options: o, extraits: 'Mon style à moi.');
-    expect(dev.last.contenu, contains('trois fois'));
+    expect(dev.last.contenu, contains('trois fois plus long'));
     expect(dev.last.contenu, contains('dialoguée'));
     expect(dev.first.contenu, contains('Mon style à moi.'));
     final img = consigneDecrireImage(demande: 'décris juste le visage', sujet: 'Alice', options: o).last.contenu;
     expect(img, contains('décris juste le visage'));
     expect(img, contains('« Alice »'));
-    expect(img, contains('250 mots'));
-    expect(consigneDecrireImage(options: o..longueur = 'court').last.contenu, allOf(contains('Décris ce que montre'), contains('60 mots')));
+    expect(img, contains('390 mots'));
+    expect(consigneDecrireImage(options: o..longueur = 'moins2').last.contenu, allOf(contains('Décris ce que montre'), contains('70 mots')));
+    // Longueur relative au passage : 3× moins long, similaire, 2× plus long.
+    final passage = List.filled(30, 'mot').join(' ');
+    expect(consigneReformuler(passage, options: o..longueur = 'moins3').last.contenu,
+        allOf(contains('trois fois plus court'), contains('environ 10 mots')));
+    expect(consigneReformuler(passage, options: o..longueur = 'similaire').last.contenu, contains('même longueur (environ 30 mots)'));
+    expect(consigneDevelopper(passage, options: o..longueur = 'plus2').last.contenu,
+        allOf(contains('deux fois plus long'), contains('environ 60 mots')));
   });
 }

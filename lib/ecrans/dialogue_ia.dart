@@ -141,9 +141,9 @@ class _DialogueIaState extends State<DialogueIa> {
       final messages = await widget.consigne(_options, _demande.text.trim());
       final longueur = jetonsEstimes(widget.passage);
       final maxJetons = switch (widget.action) {
-        ActionIa.developper => (longueur * 4 + 200).clamp(256, 3000),
-        ActionIa.decrireImage => 900,
-        _ => (longueur * 2 + 200).clamp(256, 3000),
+        ActionIa.decrireImage => (500 * _options.rapport + 200).round().clamp(256, 3000),
+        ActionIa.corriger => (longueur * 2 + 200).clamp(256, 3000),
+        _ => (longueur * (_options.rapport * 1.5).clamp(1.5, 5) + 200).round().clamp(256, 4000),
       };
       _flux = AssistantIa.instance
           .generer(messages,
