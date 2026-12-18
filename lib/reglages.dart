@@ -186,6 +186,9 @@ class Reglages extends ChangeNotifier {
 
   /// Vitesse de la lecture à voix haute (1 = normale).
   double vitesseLecture = 1.0;
+
+  /// Voix de lecture sur ordinateur Linux : « piper » ou « kokoro ».
+  String voixLecture = 'piper';
   double tailleTexte = 18;
   double interligne = 1.6;
 
@@ -449,6 +452,7 @@ class Reglages extends ChangeNotifier {
       largeurColonne = (j['largeurColonne'] as num?)?.toDouble() ?? largeurColonne;
       machineAEcrire = j['machineAEcrire'] == true;
       vitesseLecture = ((j['vitesseLecture'] as num?)?.toDouble() ?? 1.0).clamp(0.5, 2.0);
+      voixLecture = j['voixLecture'] as String? ?? 'piper';
       tailleTexte = (j['tailleTexte'] as num?)?.toDouble() ?? tailleTexte;
       interligne = (j['interligne'] as num?)?.toDouble() ?? interligne;
       tailleInterface = (j['tailleInterface'] as num?)?.toDouble() ?? tailleInterface;
@@ -550,6 +554,7 @@ class Reglages extends ChangeNotifier {
         'largeurColonne': largeurColonne,
         'machineAEcrire': machineAEcrire,
         'vitesseLecture': vitesseLecture,
+        'voixLecture': voixLecture,
         'tailleTexte': tailleTexte,
         'interligne': interligne,
         'tailleInterface': tailleInterface,

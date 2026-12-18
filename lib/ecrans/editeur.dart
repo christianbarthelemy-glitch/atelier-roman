@@ -331,7 +331,7 @@ class _EditeurSceneState extends State<EditeurScene> {
         context: context,
         builder: (d) => AlertDialog(
           title: const Text('Lecture à voix haute'),
-          content: const Text('Une voix française hors ligne doit être téléchargée une fois ($tailleVoix). '
+          content: Text('Une voix française hors ligne doit être téléchargée une fois ($tailleVoix). '
               'Ensuite, la lecture fonctionne sans Internet.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),

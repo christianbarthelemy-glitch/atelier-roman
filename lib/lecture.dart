@@ -2,7 +2,7 @@
 //
 // - Android : la voix de synthèse du système (canal « graphiarium/voix »).
 // - Windows : la voix française du système (System.Speech, par PowerShell).
-// - Linux : une voix Piper hors ligne (sherpa-onnx), téléchargée une fois. Le texte
+// - Linux : une voix hors ligne (sherpa-onnx), Piper « Siwis » ou Kokoro, téléchargée une fois. Le texte
 //   est d'abord converti en phonèmes par espeak-ng (paquet espeak-ng), puis chaque
 //   paragraphe est synthétisé dans un isolat (pendant la lecture du précédent) et
 //   joué par paplay ou aplay.
@@ -17,23 +17,46 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as so;
 
+import 'reglages.dart';
 import 'src/rust/api/dictee.dart' as rust;
 
-/// Voix française proposée (publiée par le projet sherpa-onnx, licence de la voix : voir sa fiche).
-const voixPiper = 'vits-piper-fr_FR-siwis-medium';
-const tailleVoix = '67 Mo';
+/// Voix françaises proposées sur ordinateur (archives publiées par le projet sherpa-onnx).
+class VoixOrdinateur {
+  const VoixOrdinateur(this.id, this.nom, this.archive, this.taille, this.description, {this.locuteur = 0});
+  final String id;
+  final String nom;
+  final String archive;
+  final String taille;
+  final String description;
+
+  /// Numéro de la voix dans le modèle (Kokoro contient plusieurs voix).
+  final int locuteur;
+  bool get kokoro => id == 'kokoro';
+}
+
+const voixOrdinateur = [
+  VoixOrdinateur('piper', 'Piper « Siwis »', 'vits-piper-fr_FR-siwis-medium', '67 Mo',
+      "Légère et rapide. Données SIWIS de l'université d'Édimbourg, licence CC-BY 4.0."),
+  VoixOrdinateur('kokoro', 'Kokoro-82M « Siwis »', 'kokoro-int8-multi-lang-v1_0', '132 Mo',
+      'Plus naturelle, un peu plus lente à préparer chaque paragraphe. Modèle Kokoro-82M (licence Apache 2.0).',
+      locuteur: 30),
+];
+
+VoixOrdinateur get voixChoisie =>
+    voixOrdinateur.firstWhere((v) => v.id == Reglages.instance.voixLecture, orElse: () => voixOrdinateur.first);
+String get tailleVoix => voixChoisie.taille;
 final _depotVoix =
     Platform.environment['ATELIER_VOIX_URL'] ?? 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models';
 
 bool get voixDuSysteme => Platform.isAndroid || Platform.isIOS || Platform.isWindows;
 
-Future<Directory> dossierVoix() async {
+Future<Directory> dossierVoix([VoixOrdinateur? v]) async {
   final base = await getApplicationSupportDirectory();
-  return Directory('${base.path}${Platform.pathSeparator}voix${Platform.pathSeparator}$voixPiper');
+  return Directory('${base.path}${Platform.pathSeparator}voix${Platform.pathSeparator}${(v ?? voixChoisie).archive}');
 }
 
-Future<File?> _modeleVoix() async {
-  final d = await dossierVoix();
+Future<File?> _modeleVoix([VoixOrdinateur? v]) async {
+  final d = await dossierVoix(v);
   if (!await d.exists()) return null;
   await for (final e in d.list()) {
     if (e is File && e.path.endsWith('.onnx')) return e;
@@ -41,7 +64,7 @@ Future<File?> _modeleVoix() async {
   return null;
 }
 
-Future<bool> voixInstallee() async => voixDuSysteme || await _modeleVoix() != null;
+Future<bool> voixInstallee([VoixOrdinateur? v]) async => voixDuSysteme || await _modeleVoix(v) != null;
 
 /// Linux : espeak-ng (conversion du texte en phonèmes) est-il présent ?
 Future<bool> espeakPresent() async {
@@ -54,18 +77,19 @@ Future<bool> espeakPresent() async {
 }
 
 /// Télécharge la voix ; le flux donne l'avancement de 0 à 1.
-Stream<double> installerVoix() async* {
-  final d = await dossierVoix();
+Stream<double> installerVoix([VoixOrdinateur? v]) async* {
+  final voix = v ?? voixChoisie;
+  final d = await dossierVoix(voix);
   await d.parent.create(recursive: true);
-  await for (final a in rust.installerVoix(url: '$_depotVoix/$voixPiper.tar.bz2', dossier: d.path)) {
+  await for (final a in rust.installerVoix(url: '$_depotVoix/${voix.archive}.tar.bz2', dossier: d.path)) {
     if (a.erreur != null) throw Exception(a.erreur);
     if (a.total > BigInt.zero) yield 0.99 * a.recus.toDouble() / a.total.toDouble();
   }
   yield 1;
 }
 
-Future<void> supprimerVoix() async {
-  final d = await dossierVoix();
+Future<void> supprimerVoix([VoixOrdinateur? v]) async {
+  final d = await dossierVoix(v);
   if (await d.exists()) await d.delete(recursive: true);
 }
 
@@ -82,6 +106,7 @@ class LectureVoix extends ChangeNotifier {
   // Synthèse (ordinateur).
   Isolate? _isolat;
   SendPort? _versIsolat;
+  String? _voixIsolat;
   final _reponses = StreamController<Object>.broadcast();
   Directory? _temp;
 
@@ -160,8 +185,10 @@ if (\$v) { \$s.SelectVoice(\$v.VoiceInfo.Name) }
   }
 
   Future<void> _demarrerIsolat() async {
-    if (_versIsolat != null) return;
-    final modele = await _modeleVoix();
+    final voix = voixChoisie;
+    if (_versIsolat != null && _voixIsolat == voix.id) return;
+    if (_isolat != null) liberer();
+    final modele = await _modeleVoix(voix);
     if (modele == null) throw Exception("La voix n'est pas installée.");
     final d = modele.parent.path;
     _temp ??= await Directory.systemTemp.createTemp('graphiarium-voix');
@@ -180,8 +207,11 @@ if (\$v) { \$s.SelectVoice(\$v.VoiceInfo.Name) }
       '$d${Platform.pathSeparator}tokens.txt',
       d,
       min(4, Platform.numberOfProcessors),
+      voix.kokoro,
+      voix.locuteur,
     ]);
     _versIsolat = await pret.future.timeout(const Duration(seconds: 60));
+    _voixIsolat = voix.id;
   }
 
   Future<String> _synthetiser(String texte, double vitesse, int n) async {
@@ -218,10 +248,22 @@ if (\$v) { \$s.SelectVoice(\$v.VoiceInfo.Name) }
 void _travail(List<Object> args) {
   final retour = args[0] as SendPort;
   final dossier = args[3] as String;
+  final kokoro = args[5] as bool;
+  final locuteur = args[6] as int;
   so.initBindings();
+  final sep = Platform.pathSeparator;
   final tts = so.OfflineTts(so.OfflineTtsConfig(
     model: so.OfflineTtsModelConfig(
-      vits: so.OfflineTtsVitsModelConfig(model: args[1] as String, tokens: args[2] as String),
+      vits: kokoro ? const so.OfflineTtsVitsModelConfig() : so.OfflineTtsVitsModelConfig(model: args[1] as String, tokens: args[2] as String),
+      kokoro: kokoro
+          ? so.OfflineTtsKokoroModelConfig(
+              model: args[1] as String,
+              voices: '$dossier${sep}voices.bin',
+              tokens: args[2] as String,
+              dictDir: '$dossier${sep}dict',
+              lexicon: '$dossier${sep}lexicon-us-en.txt,$dossier${sep}lexicon-zh.txt',
+            )
+          : const so.OfflineTtsKokoroModelConfig(),
       numThreads: args[4] as int,
     ),
   ));
@@ -244,7 +286,7 @@ void _travail(List<Object> args) {
           if (p.runes.where(symboles.contains).isNotEmpty) p.runes.where(symboles.contains).toList(),
       ];
       if (codes.isEmpty) throw Exception('rien à lire');
-      final audio = tts.generateWithConfig(text: '', config: so.OfflineTtsGenerationConfig(speed: vitesse, phonemeCodepoints: codes));
+      final audio = tts.generateWithConfig(text: '', config: so.OfflineTtsGenerationConfig(sid: locuteur, speed: vitesse, phonemeCodepoints: codes));
       so.writeWave(filename: fichier, samples: audio.samples, sampleRate: audio.sampleRate);
       retour.send((fichier, null));
     } catch (e) {
