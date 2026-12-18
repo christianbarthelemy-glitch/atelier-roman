@@ -414,7 +414,6 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
               icon: const Icon(Icons.more_vert, size: 18),
               tooltip: 'Structure de ce roman',
               onSelected: (i) async {
-                if (i == -1) return widget.onStructure(null);
                 if (i == -2) {
                   final n = await demanderStructure(context, initiale: structure);
                   if (n == null) return;
@@ -425,11 +424,6 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
               },
               itemBuilder: (_) => [
                 const PopupMenuItem(enabled: false, child: Text('Structure de ce roman')),
-                CheckedPopupMenuItem(
-                  value: -1,
-                  checked: propres == null,
-                  child: Text('Comme les réglages (${nomStructure(Reglages.instance.niveaux)})'),
-                ),
                 for (final (i, s) in structures.indexed)
                   CheckedPopupMenuItem(value: i, checked: propres != null && memesNiveaux(propres, s), child: Text(nomStructure(s))),
                 const PopupMenuDivider(),

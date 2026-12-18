@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../export/formats.dart';
 import '../export/livre.dart';
+import '../polices.dart';
+import 'reglages.dart' show AvertissementPolice;
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 
@@ -85,6 +87,10 @@ MiseEnPage miseEnPageDesReglages() {
 /// Polices pour le PDF : sous Linux, celle des réglages si elle est installée
 /// en TrueType ; sinon PT Serif, livrée avec l'application.
 Future<PolicesPdf> chargerPolicesPdf(String police) async {
+  await PolicesInstallees.instance.charger();
+  // Police choisie sur un autre appareil et absente ici : fc-match en proposerait une
+  // quelconque ; on prend la police de secours, toujours la même.
+  if (PolicesInstallees.instance.installee(police) == false) return policesPdfIntegrees();
   if (Platform.isLinux) {
     try {
       // fc-match propose toujours une police : on vérifie qu'elle a bien le style demandé
@@ -328,7 +334,7 @@ class _DialogueExportState extends State<DialogueExport> {
             Row(children: [
               Expanded(
                 child: Text(
-                  'Typographie d\'impression : ${format.nom}, ${policesProposees[r.policeLivre] ?? r.policeLivre}, '
+                  'Typographie d\'impression de ce roman : ${format.nom}, ${policesProposees[r.policeLivre] ?? r.policeLivre}, '
                   '${r.tailleApercu.toStringAsFixed(1).replaceAll('.', ',')} pt, '
                   '${alignementsImprime[r.alignementImprime] ?? ''}, ${alineas[r.alinea] ?? ''}'
                   '${r.lettrine ? ', lettrine' : ''}.',
@@ -345,6 +351,7 @@ class _DialogueExportState extends State<DialogueExport> {
                 child: const Text('Modifier'),
               ),
             ]),
+            AvertissementPolice(police: r.policeLivre),
             if (_enCours) ...[
               const SizedBox(height: 12),
               const LinearProgressIndicator(),

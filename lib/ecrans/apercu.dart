@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../markdown.dart';
+import '../polices.dart';
 import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 import 'export.dart' show groupesQuiCommencent;
@@ -189,7 +190,7 @@ class _EcranApercuState extends State<EcranApercu> {
   TextStyle _styleBase() {
     final r = Reglages.instance;
     return TextStyle(
-      fontFamily: r.policeLivre,
+      fontFamily: PolicesInstallees.instance.pourAfficher(r.policeLivre),
       fontSize: r.tailleApercu * _pxParPoint,
       height: r.interligneApercu,
       color: const Color(0xFF1E1B18),

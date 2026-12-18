@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 0.27.0+30
+version: 0.28.0+31
 
 environment:
   sdk: ^3.14.3
@@ -87,6 +87,19 @@ flutter:
     - exemples/le-port-des-brumes/fiches/lieux/
     - exemples/le-port-des-brumes/medias/
     - exemples/le-port-des-brumes/chronologie/
+
+  # Police de secours du livre (aperçu, PDF) quand la police choisie manque sur l'appareil.
+  fonts:
+    - family: PT Serif Graphiarium
+      fonts:
+        - asset: assets/polices/PT_Serif-Web-Regular.ttf
+        - asset: assets/polices/PT_Serif-Web-Italic.ttf
+          style: italic
+        - asset: assets/polices/PT_Serif-Web-Bold.ttf
+          weight: 700
+        - asset: assets/polices/PT_Serif-Web-BoldItalic.ttf
+          style: italic
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

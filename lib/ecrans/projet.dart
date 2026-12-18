@@ -70,6 +70,19 @@ class _EcranProjetState extends State<EcranProjet> {
     if (premiere != null) _selection = Selection(Genre.scene, premiere.chemin);
     _chargerConflits();
     Synchro.instance.addListener(_apresSynchro);
+    Reglages.instance.ouvrirRoman(_projet.racine);
+    _fixerStructure();
+  }
+
+  /// Roman d'avant 0.28 qui suivait la structure des réglages de l'application : elle
+  /// est inscrite dans le roman, pour être la même sur tous les appareils synchronisés.
+  Future<void> _fixerStructure() async {
+    if (_projet.niveaux != null) return;
+    final n = [...Reglages.instance.niveaux];
+    try {
+      await definirNiveaux(racine: _projet.racine, propres: n, avant: regroupements(n), apres: regroupements(n));
+      await _recharger();
+    } catch (_) {}
   }
 
   /// Copies créées par des conflits de synchronisation (tous romans confondus).
@@ -89,7 +102,10 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   void _apresSynchro() {
-    if (Synchro.instance.etat != EtatSynchro.enCours) _chargerConflits();
+    if (Synchro.instance.etat == EtatSynchro.enCours) return;
+    _chargerConflits();
+    // Réglages d'impression du roman peut-être modifiés sur un autre appareil.
+    Reglages.instance.ouvrirRoman(_projet.racine);
   }
 
   /// Ouvre l'écran des conflits (l'éditeur est fermé avant, pour enregistrer), puis relit le roman.
@@ -120,6 +136,7 @@ class _EcranProjetState extends State<EcranProjet> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_touche);
     Synchro.instance.removeListener(_apresSynchro);
+    Reglages.instance.fermerRoman(_projet.racine);
     super.dispose();
   }
 
