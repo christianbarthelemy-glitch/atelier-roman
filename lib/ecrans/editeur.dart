@@ -22,9 +22,11 @@ import '../reglages.dart';
 import '../synchro.dart';
 import '../typographie.dart';
 import '../instantanes.dart';
+import '../commentaires.dart';
 import '../journal.dart';
 import '../lecture.dart';
 import 'chronologie.dart';
+import 'commentaires.dart';
 import 'fiche_scene.dart';
 import 'instantanes.dart';
 import 'sprint.dart';
@@ -58,7 +60,11 @@ class EditeurScene extends StatefulWidget {
     this.onRechercheManuscrit,
     this.sansTitreScene = false,
     this.compacte = false,
+    this.onOuvrirPassage,
   });
+
+  /// Ouvre une scène (peut-être celle-ci) et y sélectionne un passage.
+  final void Function(String scene, String passage)? onOuvrirPassage;
 
   final ProjetInfo projet;
 
@@ -112,6 +118,9 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   /// Analyse du style active : répétitions proches et tics personnels à surligner.
   List<(int, int)> _repetitions = [];
+
+  /// Commentaires de révision de la scène (meta « commentaires »).
+  List<Commentaire> _commentaires = [];
   List<(int, int)> _tics = [];
   Timer? _minuterieOrtho;
 
@@ -227,6 +236,7 @@ class _EditeurSceneState extends State<EditeurScene> {
       final doc = await lireDocument(racine: widget.projet.racine, chemin: widget.chemin);
       _meta = (jsonDecode(doc.metaJson) as Map).cast<String, dynamic>();
       _titre.text = (_meta['titre'] as String?) ?? '';
+      _commentaires = commentairesDe(_meta);
       final controleur = QuillController(
         document: Document.fromJson(markdownVersDelta(doc.corps)),
         selection: const TextSelection.collapsed(offset: 0),
@@ -772,6 +782,7 @@ class _EditeurSceneState extends State<EditeurScene> {
       _rechercheOuverte && _courant >= 0 && _courant < _resultats.length ? _resultats[_courant] : null,
       _repetitions,
       _tics,
+      _plagesCommentaires(c),
     );
     if (ops.isEmpty) return;
     final historique = c.document.history;
@@ -780,6 +791,64 @@ class _EditeurSceneState extends State<EditeurScene> {
       c.compose(Delta.fromJson(ops), c.selection, ChangeSource.remote);
     } finally {
       historique.ignoreChange = false;
+    }
+  }
+
+  /// Passages commentés (non traités) dans le texte actuel.
+  List<(int, int)> _plagesCommentaires(QuillController c) {
+    if (_commentaires.isEmpty) return const [];
+    final texte = c.document.toPlainText();
+    return [
+      for (final k in _commentaires)
+        if (!k.fait)
+          if (placeDuCommentaire(texte, k) case final p?) (p, k.extrait.length),
+    ];
+  }
+
+  void _commentairesModifies() {
+    poserCommentaires(_meta, _commentaires);
+    _planifier();
+    _appliquerMarquage();
+    if (mounted) setState(() {});
+  }
+
+  /// Bouton « Commenter » : sur une sélection, un nouveau commentaire ; sinon la liste.
+  Future<void> _commenter() async {
+    final c = _controleur;
+    if (c == null) return;
+    final sel = c.selection;
+    if (!sel.isCollapsed) {
+      final debut = sel.start;
+      final extrait = c.document.getPlainText(debut, sel.end - debut).trim();
+      if (extrait.isEmpty) return;
+      final texte = await demanderCommentaire(context, extrait: extrait);
+      if (texte == null) return;
+      final position = c.document.toPlainText().indexOf(extrait, debut);
+      _commentaires.add(Commentaire(
+        id: '${DateTime.now().microsecondsSinceEpoch}',
+        extrait: extrait,
+        texte: texte,
+        position: position < 0 ? debut : position,
+      ));
+      _commentairesModifies();
+      return;
+    }
+    final action = await ouvrirCommentairesScene(context,
+        liste: _commentaires, texte: c.document.toPlainText(), onModifie: _commentairesModifies);
+    if (!mounted) return;
+    switch (action) {
+      case AllerAuCommentaire(:final commentaire):
+        final p = placeDuCommentaire(c.document.toPlainText(), commentaire);
+        if (p == null) return;
+        _focus.requestFocus();
+        c.updateSelection(TextSelection(baseOffset: p, extentOffset: p + commentaire.extrait.length), ChangeSource.local);
+      case VoirTousLesCommentaires():
+        await _enregistrer();
+        if (!mounted) return;
+        final r = await ouvrirCommentairesDuRoman(context, widget.projet);
+        if (r != null) widget.onOuvrirPassage?.call(r.$1, r.$2);
+      case null:
+        break;
     }
   }
 
@@ -1327,6 +1396,15 @@ class _EditeurSceneState extends State<EditeurScene> {
               onPressed: _instantanes,
             ),
             IconButton(
+              icon: Badge(
+                isLabelVisible: _commentaires.any((k) => !k.fait),
+                label: Text('${_commentaires.where((k) => !k.fait).length}'),
+                child: const Icon(Icons.add_comment_outlined),
+              ),
+              tooltip: 'Commenter le passage sélectionné ; sans sélection : les commentaires de la scène',
+              onPressed: _commenter,
+            ),
+            IconButton(
               icon: const Icon(Icons.find_replace),
               tooltip: 'Rechercher et remplacer (Ctrl+F, Ctrl+H)',
               isSelected: _rechercheOuverte,
@@ -1793,6 +1871,8 @@ class _EditeurSceneState extends State<EditeurScene> {
                       decorationColor: couleurSoulignementGrammaire,
                       decorationThickness: 1.6,
                     )
+                  : attribut.key == 'color' && attribut.value == couleurCommentaire
+                  ? TextStyle(color: encre, backgroundColor: const Color(0x55FFB300))
                   : attribut.key == 'color' && attribut.value == couleurRechercheCourante
                   ? TextStyle(color: Colors.black, backgroundColor: const Color(0xFFFF9800))
                   : attribut.key == 'color' && attribut.value == couleurRecherche

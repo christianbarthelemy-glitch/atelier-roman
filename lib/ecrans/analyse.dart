@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../analyse.dart';
 import '../src/rust/api/projet.dart';
 import 'onglet_historique.dart';
+import 'onglet_lisibilite.dart';
+import 'onglet_presence.dart';
 import 'onglet_relecture.dart';
 import 'onglet_style.dart';
 
@@ -24,7 +26,7 @@ class EcranAnalyse extends StatefulWidget {
 var _ongletAnalyse = 0;
 
 class _EcranAnalyseState extends State<EcranAnalyse> with SingleTickerProviderStateMixin {
-  late final TabController _onglets = TabController(length: 4, vsync: this, initialIndex: _ongletAnalyse)
+  late final TabController _onglets = TabController(length: 6, vsync: this, initialIndex: _ongletAnalyse)
     ..addListener(() => setState(() => _ongletAnalyse = _onglets.index));
   final _historique = GlobalKey<OngletHistoriqueState>();
 
@@ -50,6 +52,8 @@ class _EcranAnalyseState extends State<EcranAnalyse> with SingleTickerProviderSt
         tabs: const [
           Tab(text: 'Volumes'),
           Tab(text: 'Style'),
+          Tab(text: 'Lisibilité'),
+          Tab(text: 'Personnages'),
           Tab(text: 'Relecture par l’IA'),
           Tab(text: 'Historique'),
         ],
@@ -58,6 +62,8 @@ class _EcranAnalyseState extends State<EcranAnalyse> with SingleTickerProviderSt
         child: IndexedStack(index: _onglets.index, children: [
           OngletVolumes(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene),
           OngletStyle(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene, onConservee: conservee),
+          OngletLisibilite(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene),
+          OngletPresence(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene),
           OngletRelecture(projet: widget.projet, onOuvrirScene: widget.onOuvrirScene, onConservee: conservee),
           OngletHistorique(key: _historique, projet: widget.projet, onOuvrirScene: widget.onOuvrirScene),
         ]),

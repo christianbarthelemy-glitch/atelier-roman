@@ -356,6 +356,9 @@ class Reglages extends ChangeNotifier {
   /// Romans rangés hors du dossier des romans (ouverts ou déplacés ailleurs).
   List<String> romansAilleurs = [];
 
+  /// Vue Plan : colonnes affichées dans le tableau des scènes.
+  List<String> colonnesPlan = ['chapitre', 'scene', 'statut', 'pov', 'jour', 'mots', 'but'];
+
   /// Analyse du style : tics personnels, distance des répétitions (en mots),
   /// longueur d'une phrase très longue, répliques de suite sans incise.
   List<String> ticsPerso = [];
@@ -437,6 +440,7 @@ class Reglages extends ChangeNotifier {
       tailleInterface = (j['tailleInterface'] as num?)?.toDouble() ?? tailleInterface;
       dossierRomans = j['dossierRomans'] as String?;
       romansAilleurs = ((j['romansAilleurs'] as List?) ?? const []).map((e) => '$e').toList();
+      if (j['colonnesPlan'] case final List l) colonnesPlan = l.map((e) => '$e').toList();
       ticsPerso = ((j['ticsPerso'] as List?) ?? const []).map((e) => '$e').toList();
       distanceRepetitions = (j['distanceRepetitions'] as int?) ?? distanceRepetitions;
       phraseLongue = (j['phraseLongue'] as int?) ?? phraseLongue;
@@ -530,6 +534,7 @@ class Reglages extends ChangeNotifier {
         'tailleInterface': tailleInterface,
         'dossierRomans': dossierRomans,
         'romansAilleurs': romansAilleurs,
+        'colonnesPlan': colonnesPlan,
         'ticsPerso': ticsPerso,
         'distanceRepetitions': distanceRepetitions,
         'phraseLongue': phraseLongue,

@@ -18,6 +18,9 @@ import 'chronologie.dart';
 import 'conflits.dart';
 import 'idees.dart';
 import 'objectifs.dart';
+import 'plan.dart';
+import 'cartes.dart';
+import 'lexique.dart';
 import 'aide.dart';
 import 'relations.dart';
 import 'editeur.dart';
@@ -35,7 +38,7 @@ import 'saisie.dart';
 import 'univers.dart';
 import 'icone_ia.dart';
 
-enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant, objectifs }
+enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant, objectifs, plan, cartes, lexique }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -406,7 +409,9 @@ class _EcranProjetState extends State<EcranProjet> {
     }
     await _recharger();
     if (!mounted) return;
-    final existe = sel != null && await File('${_projet.racine}${Platform.pathSeparator}${sel.chemin}').exists();
+    // Écran sans fichier (plan, analyse…) : on y reste.
+    final existe = sel != null &&
+        (sel.chemin.isEmpty || await File('${_projet.racine}${Platform.pathSeparator}${sel.chemin}').exists());
     if (!mounted) return;
     setState(() => _selection = existe ? sel : _projet.chapitres.expand((c) => c.scenes).map((s) => Selection(Genre.scene, s.chemin)).firstOrNull);
   }
@@ -676,6 +681,15 @@ class _EcranProjetState extends State<EcranProjet> {
     }
   }
 
+  /// Ouvre une scène et y sélectionne un passage (l'éditeur est rouvert s'il l'affichait déjà).
+  Future<void> _ouvrirPassage(String scene, String passage) async {
+    setState(() => _selection = null);
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    PassageDemande.instance.demander(scene, passage);
+    setState(() => _selection = Selection(Genre.scene, scene));
+  }
+
   Future<void> _exporter() async {
     if (_tiroirOuvert) Navigator.of(context).pop();
     await DialogueExport.ouvrir(context, _projet, onReglages: () => _reglages(OngletReglages.impression));
@@ -688,6 +702,12 @@ class _EcranProjetState extends State<EcranProjet> {
       mainAxisSize: MainAxisSize.min,
       children: [
         ListTile(
+          leading: const Icon(Icons.dashboard_outlined),
+          title: const Text('Plan du roman'),
+          selected: _selection?.genre == Genre.plan,
+          onTap: () => _choisir(const Selection(Genre.plan, '')),
+        ),
+        ListTile(
           leading: const Icon(Icons.sticky_note_2_outlined),
           title: const Text('Notes et idées'),
           selected: _selection?.genre == Genre.idees,
@@ -698,6 +718,18 @@ class _EcranProjetState extends State<EcranProjet> {
           title: const Text('Relations'),
           selected: _selection?.genre == Genre.relations,
           onTap: () => _choisir(const Selection(Genre.relations, '')),
+        ),
+        ListTile(
+          leading: const Icon(Icons.map_outlined),
+          title: const Text('Cartes'),
+          selected: _selection?.genre == Genre.cartes,
+          onTap: () => _choisir(const Selection(Genre.cartes, '')),
+        ),
+        ListTile(
+          leading: const Icon(Icons.menu_book_outlined),
+          title: const Text('Lexique'),
+          selected: _selection?.genre == Genre.lexique,
+          onTap: () => _choisir(const Selection(Genre.lexique, '')),
         ),
         ListTile(
           leading: const Icon(Icons.view_timeline_outlined),
@@ -876,6 +908,7 @@ class _EcranProjetState extends State<EcranProjet> {
         concentration: _concentration,
         onConcentration: () => setState(() => _concentration = !_concentration),
         onRechercheManuscrit: _rechercheManuscrit,
+        onOuvrirPassage: _ouvrirPassage,
         chemin: s.chemin,
         onModifie: _recharger,
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
@@ -909,6 +942,21 @@ class _EcranProjetState extends State<EcranProjet> {
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
       ),
       Genre.objectifs => EcranObjectifs(key: ValueKey(_projet), projet: _projet),
+      Genre.cartes => EcranCartes(
+        key: ValueKey(_projet.racine),
+        projet: _projet,
+        onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
+      ),
+      Genre.lexique => EcranLexique(key: ValueKey(_projet.racine), projet: _projet),
+      Genre.plan => EcranPlan(
+        key: const ValueKey('plan'),
+        projet: _projet,
+        sansScenes: sansScenes(_niveaux),
+        onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+        onDeplacer: (element, parent, position) => _modifierStructure(
+            () => deplacerElement(racine: _projet.racine, element: element, parent: parent, position: position)
+                .then((d) => [for (var i = 0; i < d.anciens.length; i++) (d.anciens[i], d.nouveaux[i])])),
+      ),
       Genre.chronologie => EcranChronologie(
         key: ValueKey(_projet),
         projet: _projet,
