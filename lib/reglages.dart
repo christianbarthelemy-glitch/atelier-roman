@@ -178,12 +178,6 @@ class Reglages extends ChangeNotifier {
   double tailleConcentration = 20;
   double interligneConcentration = 1.7;
 
-  /// Mode aperçu (mise en pages du livre) : taille en points typographiques.
-  double tailleApercu = 10;
-  double interligneApercu = 1.4;
-
-  /// Alignement du texte imprimé : « editeur » (fidèle à l'éditeur), « justifie » ou « gauche ».
-  String alignementImprime = 'justifie';
 
   /// Structure du manuscrit par défaut ; chaque roman peut en choisir une autre.
   Niveaux niveaux = [];
@@ -191,11 +185,6 @@ class Reglages extends ChangeNotifier {
   /// Structures proposées (les deux de base, et celles que l'auteur a créées).
   List<Niveaux> structures = [for (final s in structuresParDefaut) [...s]];
 
-  /// Alinéa de première ligne des paragraphes, en centimètres (0 = aucun).
-  double alinea = 0.5;
-
-  /// Format du livre visé (voir formatsLivre).
-  String formatCible = 'poche';
 
   /// Nom d'auteur repris dans les exports (page de titre, métadonnées).
   String auteur = '';
@@ -203,34 +192,107 @@ class Reglages extends ChangeNotifier {
   /// Dernier format d'export choisi.
   String formatExport = 'pdf';
 
-  /// Export : chapitres sur une page impaire (« belle page »).
-  bool exportBellePage = false;
-
-  /// Export : sommaire 'aucun', 'debut' ou 'fin'.
-  String exportSommaire = 'aucun';
-
-  /// Export : notes en 'bas' de page, en fin de 'chapitre' ou en fin de 'livre'.
-  String exportNotes = 'bas';
 
   // ----- Typographie d'impression (aperçu du livre et exports), distincte de celle de l'écran.
+  // Celle de l'application sert aux nouveaux romans ; le roman ouvert a la sienne,
+  // rangée dans son dossier (synchronisée avec lui). Les lectures et écritures
+  // ci-dessous portent sur celle du roman ouvert s'il y en a un.
 
-  /// Police du livre imprimé.
-  String policeLivre = 'serif';
+  final Impression impressionApp = Impression();
+  Impression? impressionRoman;
+  String? _racineRoman;
+  String? _impressionEcrite;
 
-  /// Marges du livre en cm (0 : celles du format choisi).
-  double margeLivre = 0;
+  /// Réglages d'impression en vigueur : ceux du roman ouvert, sinon ceux de l'application.
+  Impression get impression => impressionRoman ?? impressionApp;
 
-  /// Césure (coupure des mots en fin de ligne) : Word, LibreOffice et ePub.
-  bool cesure = true;
-
-  /// Lettrine au début de chaque chapitre.
-  bool lettrine = false;
-
-  /// Titres de chapitre : 'numero_titre' (« Chapitre 1 » puis le titre), 'titre' ou 'numero'.
-  String titresChapitre = 'numero_titre';
+  double get tailleApercu => impression.tailleApercu;
+  set tailleApercu(double v) => impression.tailleApercu = v;
+  double get interligneApercu => impression.interligneApercu;
+  set interligneApercu(double v) => impression.interligneApercu = v;
+  String get alignementImprime => impression.alignementImprime;
+  set alignementImprime(String v) => impression.alignementImprime = v;
+  double get alinea => impression.alinea;
+  set alinea(double v) => impression.alinea = v;
+  String get formatCible => impression.formatCible;
+  set formatCible(String v) => impression.formatCible = v;
+  bool get exportBellePage => impression.exportBellePage;
+  set exportBellePage(bool v) => impression.exportBellePage = v;
+  String get exportSommaire => impression.exportSommaire;
+  set exportSommaire(String v) => impression.exportSommaire = v;
+  String get exportNotes => impression.exportNotes;
+  set exportNotes(String v) => impression.exportNotes = v;
+  String get policeLivre => impression.policeLivre;
+  set policeLivre(String v) => impression.policeLivre = v;
+  double get margeLivre => impression.margeLivre;
+  set margeLivre(double v) => impression.margeLivre = v;
+  bool get cesure => impression.cesure;
+  set cesure(bool v) => impression.cesure = v;
+  bool get lettrine => impression.lettrine;
+  set lettrine(bool v) => impression.lettrine = v;
+  String get titresChapitre => impression.titresChapitre;
+  set titresChapitre(String v) => impression.titresChapitre = v;
 
   /// Marge effective du livre, en cm.
-  double get margeEffective => margeLivre > 0 ? margeLivre : (formatsLivre[formatCible] ?? formatsLivre.values.first).marge;
+  double get margeEffective => impression.margeEffective;
+
+  /// Fichier des réglages d'impression d'un roman.
+  static String fichierImpression(String racine) => '$racine${Platform.pathSeparator}$nomFichierImpression';
+
+  /// Ouvre un roman : lit ses réglages d'impression, ou lui donne une copie de ceux
+  /// de l'application s'il n'en a pas encore (romans d'avant 0.28).
+  Future<void> ouvrirRoman(String racine) async {
+    if (racine != _racineRoman) _impressionEcrite = null;
+    _racineRoman = racine;
+    final f = File(fichierImpression(racine));
+    Impression? lue;
+    try {
+      if (await f.exists()) {
+        final texte = await f.readAsString();
+        lue = Impression()..lire(jsonDecode(texte) as Map<String, dynamic>);
+        _impressionEcrite = texte;
+      }
+    } catch (_) {}
+    impressionRoman = lue ?? impressionApp.copie();
+    if (lue == null) await _enregistrerImpressionRoman();
+    notifyListeners();
+  }
+
+  /// Retour à la liste des romans : les réglages de l'application reprennent la main.
+  void fermerRoman([String? racine]) {
+    if (racine != null && racine != _racineRoman) return;
+    _racineRoman = null;
+    impressionRoman = null;
+    _impressionEcrite = null;
+    notifyListeners();
+  }
+
+  /// Remplace les réglages d'impression du roman ouvert par ceux de l'application.
+  Future<void> reprendreImpressionApp() async {
+    if (impressionRoman == null) return;
+    impressionRoman = impressionApp.copie();
+    notifyListeners();
+    await _enregistrerImpressionRoman();
+  }
+
+  /// Modifie les réglages d'impression de l'application (et non ceux du roman ouvert).
+  Future<void> modifierImpressionApp(void Function(Impression i) changement) => modifier((_) => changement(impressionApp));
+
+  Future<void> _enregistrerImpressionRoman() async {
+    final racine = _racineRoman;
+    final i = impressionRoman;
+    if (racine == null || i == null) return;
+    final texte = const JsonEncoder.withIndent('  ').convert(i.versJson());
+    // Inchangé : pas de réécriture (rien à synchroniser).
+    if (texte == _impressionEcrite) return;
+    try {
+      final f = File(fichierImpression(racine));
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(texte, flush: true);
+      await tmp.rename(f.path);
+      _impressionEcrite = texte;
+    } catch (_) {}
+  }
 
   // ----- Assistant IA (local)
 
@@ -378,9 +440,6 @@ class Reglages extends ChangeNotifier {
       moteurDictee = (j['moteurDictee'] as String?) ?? moteurDictee;
       tailleConcentration = (j['tailleConcentration'] as num?)?.toDouble() ?? tailleConcentration;
       interligneConcentration = (j['interligneConcentration'] as num?)?.toDouble() ?? interligneConcentration;
-      tailleApercu = (j['tailleApercu'] as num?)?.toDouble() ?? tailleApercu;
-      interligneApercu = (j['interligneApercu'] as num?)?.toDouble() ?? interligneApercu;
-      alignementImprime = (j['alignementImprime'] as String?) ?? alignementImprime;
       if (j['niveaux'] is List) {
         niveaux = [for (final n in j['niveaux'] as List) '$n'];
       } else if (j['decoupage'] == 'livres') {
@@ -397,19 +456,10 @@ class Reglages extends ChangeNotifier {
         structures.add([marqueSansScene]);
       }
       if (!structures.any((s) => memesNiveaux(s, niveaux))) structures.add([...niveaux]);
-      alinea = (j['alinea'] as num?)?.toDouble() ?? alinea;
-      formatCible = (j['formatCible'] as String?) ?? formatCible;
       auteur = (j['auteur'] as String?) ?? auteur;
       formatExport = (j['formatExport'] as String?) ?? formatExport;
-      exportBellePage = (j['exportBellePage'] as bool?) ?? exportBellePage;
-      exportSommaire = (j['exportSommaire'] as String?) ?? exportSommaire;
-      exportNotes = (j['exportNotes'] as String?) ?? exportNotes;
       // Avant la séparation écran / impression, le livre prenait la police de l'éditeur.
-      policeLivre = (j['policeLivre'] as String?) ?? (j['policeTexte'] as String?) ?? policeLivre;
-      margeLivre = (j['margeLivre'] as num?)?.toDouble() ?? margeLivre;
-      cesure = (j['cesure'] as bool?) ?? cesure;
-      lettrine = (j['lettrine'] as bool?) ?? lettrine;
-      titresChapitre = (j['titresChapitre'] as String?) ?? titresChapitre;
+      impressionApp.lire({if (j['policeTexte'] != null) 'policeLivre': j['policeTexte'], ...j});
       iaModele = (j['iaModele'] as Map?)?.cast<String, dynamic>();
       iaInstalles = [for (final m in (j['iaInstalles'] as List? ?? const [])) (m as Map).cast<String, dynamic>()];
       iaContexte = (j['iaContexte'] as int?) ?? iaContexte;
@@ -475,24 +525,12 @@ class Reglages extends ChangeNotifier {
         'modeleWhisper': modeleWhisper,
         'tailleConcentration': tailleConcentration,
         'interligneConcentration': interligneConcentration,
-        'tailleApercu': tailleApercu,
-        'interligneApercu': interligneApercu,
-        'alignementImprime': alignementImprime,
         'niveaux': niveaux,
         'structures': structures,
         'structureChapitreSeul': true,
-        'alinea': alinea,
-        'formatCible': formatCible,
         'auteur': auteur,
         'formatExport': formatExport,
-        'exportBellePage': exportBellePage,
-        'exportSommaire': exportSommaire,
-        'exportNotes': exportNotes,
-        'policeLivre': policeLivre,
-        'margeLivre': margeLivre,
-        'cesure': cesure,
-        'lettrine': lettrine,
-        'titresChapitre': titresChapitre,
+        ...impressionApp.versJson(),
         'iaModele': iaModele,
         'iaInstalles': iaInstalles,
         'iaContexte': iaContexte,
@@ -521,6 +559,7 @@ class Reglages extends ChangeNotifier {
   Future<void> modifier(void Function(Reglages r) changement) async {
     changement(this);
     notifyListeners();
+    await _enregistrerImpressionRoman();
     try {
       final f = await _fichierReglages();
       await f.parent.create(recursive: true);
@@ -543,3 +582,83 @@ class Reglages extends ChangeNotifier {
   }
 }
 
+
+/// Nom du fichier des réglages d'impression, dans le dossier de chaque roman.
+const nomFichierImpression = 'reglages-impression.json';
+
+/// Réglages d'impression : aperçu du livre et exports.
+class Impression {
+  /// Corps du texte (points) et interligne.
+  double tailleApercu = 10;
+  double interligneApercu = 1.4;
+
+  /// Alignement du texte imprimé : « editeur » (fidèle à l'éditeur), « justifie » ou « gauche ».
+  String alignementImprime = 'justifie';
+
+  /// Alinéa de première ligne des paragraphes, en centimètres (0 = aucun).
+  double alinea = 0.5;
+
+  /// Format du livre visé (voir formatsLivre).
+  String formatCible = 'poche';
+
+  /// Chapitres sur une page impaire (« belle page »).
+  bool exportBellePage = false;
+
+  /// Sommaire 'aucun', 'debut' ou 'fin'.
+  String exportSommaire = 'aucun';
+
+  /// Notes en 'bas' de page, en fin de 'chapitre' ou en fin de 'livre'.
+  String exportNotes = 'bas';
+
+  /// Police du livre imprimé.
+  String policeLivre = 'serif';
+
+  /// Marges du livre en cm (0 : celles du format choisi).
+  double margeLivre = 0;
+
+  /// Césure (coupure des mots en fin de ligne) : Word, LibreOffice et ePub.
+  bool cesure = true;
+
+  /// Lettrine au début de chaque chapitre.
+  bool lettrine = false;
+
+  /// Titres de chapitre : 'numero_titre' (« Chapitre 1 » puis le titre), 'titre' ou 'numero'.
+  String titresChapitre = 'numero_titre';
+
+  /// Marge effective du livre, en cm.
+  double get margeEffective => margeLivre > 0 ? margeLivre : (formatsLivre[formatCible] ?? formatsLivre.values.first).marge;
+
+  void lire(Map<String, dynamic> j) {
+    tailleApercu = (j['tailleApercu'] as num?)?.toDouble() ?? tailleApercu;
+    interligneApercu = (j['interligneApercu'] as num?)?.toDouble() ?? interligneApercu;
+    alignementImprime = (j['alignementImprime'] as String?) ?? alignementImprime;
+    alinea = (j['alinea'] as num?)?.toDouble() ?? alinea;
+    formatCible = (j['formatCible'] as String?) ?? formatCible;
+    exportBellePage = (j['exportBellePage'] as bool?) ?? exportBellePage;
+    exportSommaire = (j['exportSommaire'] as String?) ?? exportSommaire;
+    exportNotes = (j['exportNotes'] as String?) ?? exportNotes;
+    policeLivre = (j['policeLivre'] as String?) ?? policeLivre;
+    margeLivre = (j['margeLivre'] as num?)?.toDouble() ?? margeLivre;
+    cesure = (j['cesure'] as bool?) ?? cesure;
+    lettrine = (j['lettrine'] as bool?) ?? lettrine;
+    titresChapitre = (j['titresChapitre'] as String?) ?? titresChapitre;
+  }
+
+  Map<String, dynamic> versJson() => {
+        'tailleApercu': tailleApercu,
+        'interligneApercu': interligneApercu,
+        'alignementImprime': alignementImprime,
+        'alinea': alinea,
+        'formatCible': formatCible,
+        'exportBellePage': exportBellePage,
+        'exportSommaire': exportSommaire,
+        'exportNotes': exportNotes,
+        'policeLivre': policeLivre,
+        'margeLivre': margeLivre,
+        'cesure': cesure,
+        'lettrine': lettrine,
+        'titresChapitre': titresChapitre,
+      };
+
+  Impression copie() => Impression()..lire(versJson());
+}

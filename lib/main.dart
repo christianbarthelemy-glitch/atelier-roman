@@ -11,6 +11,7 @@ import 'dart:ui' show AppExitResponse;
 import 'ecrans/accueil.dart';
 import 'ecrans/premier_lancement.dart';
 import 'modifications.dart';
+import 'polices.dart';
 import 'reglages.dart';
 import 'synchro.dart';
 import 'src/rust/api/grammaire.dart' show definirTypographie, preparerGrammaire;
@@ -28,6 +29,7 @@ Future<void> main() async {
     return;
   }
   await Reglages.instance.charger();
+  PolicesInstallees.instance.charger();
   await Synchro.instance.charger();
   preparerOrthographe(); // charge le dictionnaire en arrière-plan
   if (Reglages.instance.typographieVerifiee) definirTypographie(active: true);

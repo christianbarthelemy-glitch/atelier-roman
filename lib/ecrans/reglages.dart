@@ -10,6 +10,7 @@ import 'choix_dossier.dart';
 import 'donnees_appli.dart';
 import 'structures.dart';
 import '../orthographe.dart';
+import '../polices.dart';
 import '../reglages.dart';
 import '../stockage.dart' show ouvrirRoman;
 import '../src/rust/api/grammaire.dart' show definirTypographie;
@@ -80,8 +81,7 @@ class EcranReglages extends StatelessWidget {
             _Apparence(),
             // ignore: prefer_const_constructors
             _Ecriture(),
-            // ignore: prefer_const_constructors
-            _Impression(),
+            _Impression(projet: projet),
             _Univers(projet: projet),
             const ReglagesIa(),
             // ignore: prefer_const_constructors
@@ -326,73 +326,112 @@ class _EcritureState extends State<_Ecriture> {
 
 /// Typographie du livre imprimé : aperçu du livre et exports (PDF, Word, LibreOffice, ePub).
 class _Impression extends StatefulWidget {
-  const _Impression();
+  const _Impression({this.projet});
+
+  /// Roman ouvert (ses réglages d'impression propres), ou null depuis l'accueil.
+  final ProjetInfo? projet;
 
   @override
   State<_Impression> createState() => _ImpressionState();
 }
 
 class _ImpressionState extends State<_Impression> {
+  /// Réglages de l'application (nouveaux romans) plutôt que ceux du roman ouvert.
+  late bool _app = widget.projet == null;
+
   @override
   Widget build(BuildContext context) {
-    final r = Reglages.instance;
+    final r0 = Reglages.instance;
+    final app = _app || r0.impressionRoman == null;
+    final r = app ? r0.impressionApp : r0.impression;
+    void changer(void Function(Impression i) f) => app ? r0.modifierImpressionApp(f) : r0.modifier((x) => f(x.impression));
     final theme = Theme.of(context);
     final format = formatsLivre[r.formatCible] ?? formatsLivre.values.first;
     final marges = {...margesLivre, 0.0: 'Celles du format (${format.marge.toString().replaceAll('.', ',')} cm)'};
     return _page([
+      if (widget.projet != null && r0.impressionRoman != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(
+                value: false,
+                icon: const Icon(Icons.menu_book_outlined),
+                label: Text('Ce roman : ${widget.projet!.titre}', overflow: TextOverflow.ellipsis),
+              ),
+              const ButtonSegment(value: true, icon: Icon(Icons.apps), label: Text('Application')),
+            ],
+            selected: {_app},
+            onSelectionChanged: (v) => setState(() => _app = v.first),
+          ),
+        ),
       Padding(
         padding: const EdgeInsets.only(bottom: 16),
         child: Text(
           "La présentation du livre : utilisée par l'aperçu du livre et par les exports (PDF, Word, LibreOffice, ePub). "
-          "Elle ne change rien à l'écran d'écriture (onglet « Apparence »), et le texte reste le même.",
+          "Elle ne change rien à l'écran d'écriture (onglet « Apparence »), et le texte reste le même. "
+          "${app ? "Réglages de l'application : ils servent de départ aux nouveaux romans (et aux romans plus anciens à leur première ouverture)." : "Réglages de ce roman : rangés dans son dossier, ils le suivent sur tous vos appareils synchronisés."}",
           style: theme.textTheme.bodySmall,
         ),
       ),
+      if (!app)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.restart_alt),
+              label: const Text("Reprendre les réglages de l'application"),
+              onPressed: r0.reprendreImpressionApp,
+            ),
+          ),
+        ),
       _section(context, 'Police du livre', [
-        _ChoixPolice(valeur: r.policeLivre, onChanged: (v) => r.modifier((r) => r.policeLivre = v)),
+        _ChoixPolice(valeur: r.policeLivre, onChanged: (v) => changer((r) => r.policeLivre = v)),
+        AvertissementPolice(police: r.policeLivre),
       ], aide: "PDF : la police doit être installée sur l'ordinateur (sinon PT Serif, livrée avec Graphiarium). "
           'Word, LibreOffice et ePub : son nom est indiqué, le lecteur la remplace s\'il ne l\'a pas.'),
       _section(context, 'Corps et interligne', [
-        _Curseur('Corps (points)', r.tailleApercu, 7, 16, 18, (v) => r.modifier((r) => r.tailleApercu = v), decimales: 1),
+        _Curseur('Corps (points)', r.tailleApercu, 7, 16, 18, (v) => changer((r) => r.tailleApercu = v), decimales: 1),
         _Curseur('Interligne', r.interligneApercu, 1, 2, 20,
-            (v) => r.modifier((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
+            (v) => changer((r) => r.interligneApercu = (v * 20).round() / 20), decimales: 2),
       ]),
       _section(context, 'Page', [
         _Choix<String>('Format du livre', r.formatCible, {for (final e in formatsLivre.entries) e.key: e.value.nom},
-            (v) => r.modifier((r) => r.formatCible = v)),
+            (v) => changer((r) => r.formatCible = v)),
         const SizedBox(height: 12),
         _Choix<double>('Marges', marges.containsKey(r.margeLivre) ? r.margeLivre : 0, marges,
-            (v) => r.modifier((r) => r.margeLivre = v)),
+            (v) => changer((r) => r.margeLivre = v)),
       ]),
       _section(context, 'Paragraphes', [
-        _Choix<String>('Alignement', r.alignementImprime, alignementsImprime, (v) => r.modifier((r) => r.alignementImprime = v)),
+        _Choix<String>('Alignement', r.alignementImprime, alignementsImprime, (v) => changer((r) => r.alignementImprime = v)),
         const SizedBox(height: 12),
-        _Choix<double>('Alinéa de première ligne', r.alinea, alineas, (v) => r.modifier((r) => r.alinea = v)),
+        _Choix<double>('Alinéa de première ligne', r.alinea, alineas, (v) => changer((r) => r.alinea = v)),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Césure'),
           subtitle: const Text('Coupe les mots en fin de ligne (avec un tiret) pour un texte justifié plus régulier. '
               'Word, LibreOffice et ePub ; le PDF ne coupe pas les mots.'),
           value: r.cesure,
-          onChanged: (v) => r.modifier((r) => r.cesure = v),
+          onChanged: (v) => changer((r) => r.cesure = v),
         ),
       ]),
       _section(context, 'Chapitres', [
-        _Choix<String>('Titre des chapitres', r.titresChapitre, titresDeChapitre, (v) => r.modifier((r) => r.titresChapitre = v)),
+        _Choix<String>('Titre des chapitres', r.titresChapitre, titresDeChapitre, (v) => changer((r) => r.titresChapitre = v)),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Lettrine'),
           subtitle: const Text('Grande initiale au début de chaque chapitre : sur trois lignes en Word, LibreOffice et ePub ; '
               'agrandie sur la première ligne dans le PDF et l\'aperçu.'),
           value: r.lettrine,
-          onChanged: (v) => r.modifier((r) => r.lettrine = v),
+          onChanged: (v) => changer((r) => r.lettrine = v),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('Chapitres sur une belle page'),
           subtitle: const Text('Chaque chapitre commence sur une page de droite (impaire) : PDF, Word, LibreOffice.'),
           value: r.exportBellePage,
-          onChanged: (v) => r.modifier((r) => r.exportBellePage = v),
+          onChanged: (v) => changer((r) => r.exportBellePage = v),
         ),
       ]),
       _section(context, 'Exemple', [
@@ -405,13 +444,13 @@ class _ImpressionState extends State<_Impression> {
 /// Un début de chapitre avec la typographie d'impression (sans césure).
 class _ExempleImpression extends StatelessWidget {
   const _ExempleImpression({required this.r});
-  final Reglages r;
+  final Impression r;
 
   @override
   Widget build(BuildContext context) {
     const encre = Color(0xFF1E1B18);
     const t = 15.0;
-    final police = r.policeLivre;
+    final police = PolicesInstallees.instance.pourAfficher(r.policeLivre);
     final texte = TextStyle(fontFamily: police, fontSize: t, height: r.interligneApercu, color: encre);
     final (numero, titre) = switch (r.titresChapitre) {
       'titre' => (null, 'Le mistral'),
@@ -1077,8 +1116,9 @@ class _CeRomanState extends State<_CeRoman> {
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 20),
         child: Text(
-          "Réglages propres à ce roman. Les autres onglets (Apparence, Écriture…) sont communs à tous les romans ; "
-          "« Modèles de fiches » et « Types de relations » montrent ceux de ce roman.",
+          "Réglages propres à ce roman, rangés dans son dossier et synchronisés avec lui. « Impression », "
+          "« Modèles de fiches » et « Types de relations » montrent aussi ceux de ce roman (ou, au choix, ceux de "
+          "l'application). Les autres onglets (Apparence, Écriture…) sont propres à cet appareil.",
           style: theme.textTheme.bodySmall,
         ),
       ),
@@ -1087,7 +1127,8 @@ class _CeRomanState extends State<_CeRoman> {
         Padding(
           padding: const EdgeInsets.only(top: 2, bottom: 10),
           child: Text(
-            propres == null ? 'Celle des réglages de l\'application (structure des nouveaux romans).' : 'Choisie pour ce roman.',
+            'Inscrite dans le roman : la même sur tous vos appareils synchronisés. '
+            'Celle des nouveaux romans se choisit dans l\'onglet « Écriture ».',
             style: theme.textTheme.bodySmall,
           ),
         ),
@@ -1099,11 +1140,6 @@ class _CeRomanState extends State<_CeRoman> {
                 selected: propres != null && memesNiveaux(propres, s),
                 onSelected: _enCours ? null : (_) => _changer([...s]),
               ),
-            ChoiceChip(
-              label: Text('Comme les réglages (${nomStructure(r.niveaux)})'),
-              selected: propres == null,
-              onSelected: _enCours ? null : (_) => _changer(null),
-            ),
             ActionChip(
               avatar: const Icon(Icons.add, size: 18),
               label: const Text('Nouvelle structure…'),
@@ -1121,4 +1157,34 @@ class _CeRomanState extends State<_CeRoman> {
       _section(context, 'Dossier du roman', [SelectableText(widget.projet.racine)]),
     ]);
   }
+}
+
+/// Avertit quand la police du livre n'est pas installée sur cet appareil.
+class AvertissementPolice extends StatelessWidget {
+  const AvertissementPolice({super.key, required this.police});
+  final String police;
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+        future: PolicesInstallees.instance.charger(),
+        builder: (context, _) {
+          if (PolicesInstallees.instance.installee(police) != false) return const SizedBox.shrink();
+          final theme = Theme.of(context);
+          return Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: theme.colorScheme.error),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  "La police « $police » n'est pas installée sur cet appareil : l'aperçu et le PDF utilisent PT Serif "
+                  "(livrée avec Graphiarium) à la place. Word, LibreOffice et ePub gardent son nom : elle s'affichera "
+                  "sur un appareil qui l'a.",
+                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+                ),
+              ),
+            ]),
+          );
+        },
+      );
 }
