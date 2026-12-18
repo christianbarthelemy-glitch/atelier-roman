@@ -67,7 +67,19 @@ class _ReglagesIaState extends State<ReglagesIa> {
     if (f == null || !mounted) return;
     final taille = await f.length();
     String? projection;
+    final verif = await verifierFichiers(f.path, null);
     if (!mounted) return;
+    if (verif.erreur != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Modèle inutilisable'),
+          content: SizedBox(width: 460, child: Text(verif.erreur!)),
+          actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))],
+        ),
+      );
+      return;
+    }
     final avecImages = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -88,13 +100,15 @@ class _ReglagesIaState extends State<ReglagesIa> {
         tailleProjection = await p.length();
       }
     }
-    await TelechargementsIa.instance.importer(FichierModele(
-      depot: FichierModele.local_,
-      fichier: f.path,
-      taille: taille,
-      projection: projection,
-      tailleProjection: tailleProjection,
-    ));
+    await TelechargementsIa.instance.importer(await completerDepuisFichier(
+        FichierModele(
+          depot: FichierModele.local_,
+          fichier: f.path,
+          taille: taille,
+          projection: projection,
+          tailleProjection: tailleProjection,
+        ),
+        await dossierModelesIa()));
   }
 
   @override
@@ -303,7 +317,10 @@ class _CarteModele extends StatelessWidget {
           Wrap(spacing: 8, children: [
             if (installe && !actif)
               FilledButton.tonal(
-                onPressed: () => Reglages.instance.modifier((r) => r.iaModele = modele.versJson()),
+                onPressed: () async {
+                  await effacerTraceIa(); // « Utiliser » autorise un nouvel essai après une fermeture
+                  await Reglages.instance.modifier((r) => r.iaModele = modele.versJson());
+                },
                 child: const Text('Utiliser'),
               ),
             if (installe && actif) const Chip(avatar: Icon(Icons.check, size: 16), label: Text('Modèle utilisé')),

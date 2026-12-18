@@ -3,9 +3,11 @@
 // Par défaut tout se passe sur l'appareil ; si l'utilisateur le choisit, un
 // service en ligne (lib/ia/en_ligne.dart) remplace le modèle local.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../reglages.dart';
 import '../src/rust/api/ia.dart';
@@ -157,15 +159,30 @@ class AssistantIa extends ChangeNotifier {
     }
     final contexte = Reglages.instance.iaContexte;
     if (_charge != null && _cheminCharge == chemin && _contexteCharge == contexte) return _charge!;
+    // Le moteur (llama.cpp) arrête tout le programme sur certaines erreurs : une trace
+    // est laissée avant de charger ou de générer ; si elle est encore là au lancement
+    // suivant, le modèle a fait fermer Graphiarium, et on ne recommence pas sans le dire.
+    final trace = await traceIa();
+    if (trace != null && trace.chemin == chemin) {
+      throw IaException("La dernière fois, Graphiarium s'est fermé pendant que ce modèle ${trace.etape}. "
+          "Le moteur de cette version ne sait sans doute pas l'exécuter (famille trop récente, fichier incomplet ou mémoire "
+          "insuffisante). Choisissez un autre modèle dans Réglages → Assistant IA ; « Utiliser » sur ce modèle permet de réessayer.");
+    }
+    var projection = m.cheminProjection(racine);
+    if (projection != null && !await File(projection).exists()) projection = null;
+    final verif = await verifierFichiers(chemin, projection);
+    if (verif.erreur != null) throw IaException(verif.erreur!);
+    if (verif.projection != null) projection = null; // lecture des images indisponible, le texte reste possible
     chargement = true;
     notifyListeners();
     try {
-      final projection = m.cheminProjection(racine);
+      await poserTraceIa(chemin, 'se chargeait');
       _charge = await chargerModeleIa(
         modele: chemin,
-        projection: projection != null && await File(projection).exists() ? projection : null,
+        projection: projection,
         contexte: contexte,
       );
+      await effacerTraceIa();
       _cheminCharge = chemin;
       _contexteCharge = contexte;
       return _charge!;
@@ -200,12 +217,15 @@ class AssistantIa extends ChangeNotifier {
         }
         return;
       }
+      final chemin = _cheminCharge;
+      if (chemin != null) await poserTraceIa(chemin, 'rédigeait une réponse');
       await for (final f in genererIa(messages: messages, image: image, maxJetons: maxJetons, temperature: temperature)) {
         if (f.erreur != null) throw IaException(f.erreur!);
         if (f.fini) break;
         if (f.texte.isNotEmpty) yield f.texte;
       }
     } finally {
+      if (!enLigne) await effacerTraceIa();
       generation = false;
       notifyListeners();
     }
@@ -224,6 +244,35 @@ class AssistantIa extends ChangeNotifier {
 
   /// Jetons disponibles pour le texte à traiter, une fois la consigne et la réponse comptées.
   int placePourTexte({int reponse = 1024}) => contexte - reponse - 600;
+}
+
+/// Trace laissée pendant le chargement ou la génération (voir [AssistantIa.preparer]).
+Future<File> _fichierTrace() async => File('${(await getApplicationSupportDirectory()).path}/ia-en-cours.json');
+
+Future<void> poserTraceIa(String chemin, String etape) async {
+  try {
+    await (await _fichierTrace()).writeAsString(jsonEncode({'chemin': chemin, 'etape': etape, 'pid': pid}), flush: true);
+  } catch (_) {}
+}
+
+Future<void> effacerTraceIa() async {
+  try {
+    final f = await _fichierTrace();
+    if (await f.exists()) await f.delete();
+  } catch (_) {}
+}
+
+/// Trace d'un lancement précédent (le programme s'est fermé pendant le travail du modèle).
+Future<({String chemin, String etape})?> traceIa() async {
+  try {
+    final f = await _fichierTrace();
+    if (!await f.exists()) return null;
+    final j = jsonDecode(await f.readAsString()) as Map;
+    if (j['pid'] == pid) return null; // ce lancement-ci
+    return (chemin: '${j['chemin']}', etape: '${j['etape'] ?? 'travaillait'}');
+  } catch (_) {
+    return null;
+  }
 }
 
 class IaException implements Exception {

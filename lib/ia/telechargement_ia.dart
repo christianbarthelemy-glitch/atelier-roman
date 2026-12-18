@@ -100,7 +100,7 @@ class TelechargementsIa extends ChangeNotifier {
     final liste = <FichierModele>[];
     for (final j in Reglages.instance.iaInstalles) {
       final m = FichierModele.depuisJson(j);
-      if (await File(m.chemin(racine)).exists()) liste.add(m);
+      if (await File(m.chemin(racine)).exists()) liste.add(await completerDepuisFichier(m, racine));
     }
     return liste;
   }

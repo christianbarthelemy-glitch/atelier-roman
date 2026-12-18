@@ -97,6 +97,85 @@ class FichierModele {
       );
 }
 
+/// Morceaux d'un modèle découpé (« …-00001-of-00003.gguf ») : les chemins de tous les morceaux.
+List<String> morceauxDe(String chemin) {
+  final m = RegExp(r'-(\d{5})-of-(\d{5})\.gguf$').firstMatch(chemin);
+  if (m == null) return [chemin];
+  final n = int.parse(m.group(2)!);
+  final base = chemin.substring(0, m.start);
+  return [for (var i = 1; i <= n; i++) '$base-${'$i'.padLeft(5, '0')}-of-${m.group(2)}.gguf'];
+}
+
+/// Complète un modèle de l'appareil d'après son fichier : famille (lue dans l'en-tête GGUF)
+/// et taille totale d'un modèle en plusieurs morceaux.
+Future<FichierModele> completerDepuisFichier(FichierModele m, String racine) async {
+  final chemin = m.chemin(racine);
+  if (!await File(chemin).exists()) return m;
+  var architecture = m.architecture;
+  var taille = m.taille;
+  try {
+    final i = await infosGguf(chemin: chemin);
+    if (i.architecture.isNotEmpty) architecture = i.architecture;
+    if (i.morceaux > 1) {
+      var total = 0;
+      for (final c in morceauxDe(chemin)) {
+        final f = File(c);
+        if (await f.exists()) total += await f.length();
+      }
+      if (total > taille) taille = total;
+    }
+  } catch (_) {}
+  if (architecture == m.architecture && taille == m.taille) return m;
+  return FichierModele(
+    depot: m.depot,
+    fichier: m.fichier,
+    taille: taille,
+    projection: m.projection,
+    tailleProjection: m.tailleProjection,
+    nom: m.nom,
+    parametres: m.parametres,
+    architecture: architecture,
+    contexteMax: m.contexteMax,
+    licence: m.licence,
+  );
+}
+
+/// Ce qui empêche de charger un modèle avec cette version, ou null s'il est utilisable :
+/// famille inconnue, morceau manquant. [projection] : null si la projection d'images
+/// (mmproj) est utilisable ou absente, sinon la raison pour laquelle elle sera ignorée.
+Future<({String? erreur, String? projection})> verifierFichiers(String chemin, String? cheminProjection) async {
+  String? erreur;
+  String? projection;
+  try {
+    final i = await infosGguf(chemin: chemin);
+    final familles = await architecturesPrisesEnCharge();
+    if (i.architecture.isNotEmpty && !familles.contains(i.architecture)) {
+      erreur = "La famille de ce modèle, « ${i.architecture} », n'est pas encore connue du moteur de cette version "
+          "de Graphiarium (llama.cpp). D'autres logiciels, comme LM Studio, utilisent parfois un moteur plus récent. "
+          'Choisissez un autre modèle dans Réglages → Assistant IA.';
+    } else if (i.morceaux > 1) {
+      final manquants = [for (final c in morceauxDe(chemin)) if (!await File(c).exists()) c.split(RegExp(r'[/\\]')).last];
+      if (manquants.isNotEmpty) {
+        erreur = 'Ce modèle est en ${i.morceaux} morceaux, et il en manque à côté du premier : ${manquants.join(', ')}.';
+      }
+    }
+  } catch (e) {
+    erreur = 'Ce fichier ne peut pas être lu comme un modèle GGUF ($e).';
+  }
+  if (erreur == null && cheminProjection != null) {
+    try {
+      final p = await infosGguf(chemin: cheminProjection);
+      final types = await projectionsPrisesEnCharge();
+      if (p.projection.isNotEmpty && !types.contains(p.projection)) {
+        projection = 'type de projection « ${p.projection} » inconnu de cette version';
+      }
+    } catch (e) {
+      projection = 'fichier de projection illisible';
+    }
+  }
+  return (erreur: erreur, projection: projection);
+}
+
 /// Modèles conseillés : Gemma 4 de Google (licence Apache 2.0), bon en français,
 /// capable de lire des images (manuscrit photographié).
 const modelesConseilles = <FichierModele>[
