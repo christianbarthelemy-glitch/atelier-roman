@@ -363,6 +363,27 @@ impl Distant for WebDav {
         Ok(())
     }
 
+    fn dossiers(&self) -> BTreeSet<String> {
+        self.dossiers_connus.borrow().clone()
+    }
+
+    fn dossier_vide(&self, chemin: &str) -> Resultat<bool> {
+        Ok(match self.propfind(chemin)? {
+            Some(entrees) => !entrees.iter().any(|(rel, ..)| !rel.is_empty() && rel != chemin),
+            None => false,
+        })
+    }
+
+    fn supprimer_dossier(&self, chemin: &str) -> Resultat<()> {
+        let url = format!("{}/", self.url(chemin));
+        let (statut, _) = self.requete("DELETE", &url, None, None)?;
+        if !((200..300).contains(&statut) || statut == 404) {
+            return Err(Erreur::Autre(format!("suppression du dossier « {chemin} » refusée ({statut})")));
+        }
+        self.dossiers_connus.borrow_mut().remove(chemin);
+        Ok(())
+    }
+
     fn identite(&self) -> String {
         self.base.clone()
     }
@@ -409,3 +430,4 @@ mod tests {
         assert_eq!(date_http("n'importe quoi"), None);
     }
 }
+
