@@ -1,3 +1,5 @@
+import 'package:atelier_roman/export/formats.dart';
+import 'package:atelier_roman/export/livre.dart';
 import 'package:atelier_roman/ia/fiches_ia.dart';
 import 'package:atelier_roman/recit.dart';
 import 'package:atelier_roman/reglages.dart';
@@ -38,5 +40,18 @@ void main() {
     expect(l.map((f) => '${f.type}:${f.nom}'), ['personnage:Marin', 'lieu:Le vieux phare']);
     expect(lireReperage('[]', const []), isEmpty);
     expect(() => lireReperage('rien', const []), throwsA(anything));
+  });
+
+  test('export : une page hors récit garde son seul titre', () {
+    final livre = Livre(titre: 'T', chapitres: [
+      chapitreDepuisScenes(0, 'Avertissement', ['Toute ressemblance…']),
+      chapitreDepuisScenes(1, 'Le port', ['Texte.']),
+    ]);
+    expect(const MiseEnPage().entete(livre.chapitres[0]), (null, 'Avertissement'));
+    expect(const MiseEnPage(titres: 'numero').entete(livre.chapitres[0]), (null, 'Avertissement'));
+    expect(const MiseEnPage().entete(livre.chapitres[1]), ('Chapitre 1', 'Le port'));
+    final md = exporterMarkdown(livre);
+    expect(md, contains('## Avertissement'));
+    expect(md, contains('## Chapitre 1. Le port'));
   });
 }

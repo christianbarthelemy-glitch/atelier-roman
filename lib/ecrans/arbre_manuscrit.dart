@@ -206,7 +206,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
             value: 'recit',
             child: ListTile(
               leading: Icon(chapitre.horsRecit ? Icons.auto_stories_outlined : Icons.article_outlined),
-              title: Text(chapitre.horsRecit ? 'Remettre dans le récit' : 'Hors récit…'),
+              title: Text(chapitre.horsRecit ? 'Remettre dans le récit' : 'Classer hors récit'),
               subtitle: Text(chapitre.horsRecit ? 'Numéroté, compté et analysé' : 'Avertissement, remerciements…'),
               dense: true,
             ),
@@ -367,9 +367,11 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
           child: Row(children: [
             Icon(ouvert ? Icons.expand_more : Icons.chevron_right, size: 20),
             const SizedBox(width: 4),
-            Expanded(child: Text(chap.titre, style: theme.textTheme.titleSmall)),
-            Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
-            PopupMenuButton<String>(
+            Expanded(
+                child: Text(chap.titre,
+                    style: theme.textTheme.titleSmall?.copyWith(fontStyle: chap.horsRecit ? FontStyle.italic : null))),
+            if (!chap.horsRecit) Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
+            if (!chap.horsRecit) PopupMenuButton<String>(
               icon: const Icon(Icons.add, size: 18),
               tooltip: 'Nouvelle scène',
               onSelected: (v) {
