@@ -27,6 +27,7 @@ class MiseEnPage {
     this.cesure = true,
     this.lettrine = false,
     this.titres = 'numero_titre',
+    this.garde = const [],
   });
   final double largeurCm;
   final double hauteurCm;
@@ -58,6 +59,29 @@ class MiseEnPage {
 
   /// Titres de chapitre : 'numero_titre', 'titre' ou 'numero'.
   final String titres;
+
+  /// Lignes ajoutées sous l'auteur sur la page de titre (manuscrit pour éditeur : contact, signes).
+  final List<String> garde;
+
+  /// Mise en pages normalisée d'un manuscrit envoyé à un éditeur : A4, Times 12, double
+  /// interligne, texte aligné à gauche, alinéas, pages numérotées, sans lettrine ni césure.
+  MiseEnPage pourEditeur(List<String> garde) => MiseEnPage(
+        largeurCm: 21,
+        hauteurCm: 29.7,
+        margeCm: 2.5,
+        taillePt: 12,
+        interligne: 2,
+        alignement: 'gauche',
+        alineaCm: 1.25,
+        police: 'Liberation Serif',
+        bellePage: false,
+        sommaire: 'aucun',
+        notes: notes == 'bas' ? 'bas' : 'livre',
+        cesure: false,
+        lettrine: false,
+        titres: titres,
+        garde: garde,
+      );
 
   /// Lignes du titre d'un chapitre : le numéro (« Chapitre 3 ») et le titre, l'un ou l'autre absent.
   (String?, String?) entete(ChapitreLivre c) {
@@ -355,6 +379,9 @@ Uint8List exporterDocx(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
   // Page de titre.
   corps.write(para(run(Segment(livre.titre), echelle: 2.2), align: 'center', avant: 2400, apresP: 400, style: 'Title'));
   if (livre.auteur.isNotEmpty) corps.write(para(run(Segment(livre.auteur), echelle: 1.3), align: 'center'));
+  for (final l in mp.garde) {
+    corps.write(para(run(Segment(l)), align: 'center'));
+  }
   if (mp.sommaire == 'debut') sommaire();
 
   final largeurUtile = mp.largeurCm - 2 * mp.margeCm;
@@ -896,6 +923,8 @@ Future<_PassePdf> _passePdf(Livre livre, MiseEnPage mp, PolicesPdf polices, List
       pw.Text(nettoyer(livre.titre), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: t * 2.2, fontWeight: pw.FontWeight.bold)),
       if (livre.auteur.isNotEmpty) pw.SizedBox(height: t * 2),
       if (livre.auteur.isNotEmpty) pw.Text(nettoyer(livre.auteur), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: t * 1.3)),
+      if (mp.garde.isNotEmpty) pw.SizedBox(height: t * 3),
+      for (final l in mp.garde) pw.Text(nettoyer(l), textAlign: pw.TextAlign.center, style: pw.TextStyle(fontSize: t)),
     ]),
   ));
 
@@ -1166,6 +1195,9 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
   final largeurUtile = mp.largeurCm - 2 * mp.margeCm;
   corps.write('<text:p text:style-name="TitreLivre">${texte(livre.titre)}</text:p>');
   if (livre.auteur.isNotEmpty) corps.write('<text:p text:style-name="Auteur">${texte(livre.auteur)}</text:p>');
+  for (final l in mp.garde) {
+    corps.write('<text:p text:style-name="Garde">${texte(l)}</text:p>');
+  }
   if (mp.sommaire == 'debut') sommaire();
   for (final c in livre.chapitres) {
     if (mp.notesParChapitre) n = 0;
@@ -1267,6 +1299,8 @@ Uint8List exporterOdt(Livre livre, MiseEnPage mp, {List<int>? pagesSommaire}) {
       '<style:text-properties fo:font-size="${t * 2.2}pt" fo:font-weight="bold"/></style:style>'
       '<style:style style:name="Auteur" style:family="paragraph" style:parent-style-name="Standard">'
       '<style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="${t * 1.3}pt"/></style:style>'
+      '<style:style style:name="Garde" style:family="paragraph" style:parent-style-name="Standard">'
+      '<style:paragraph-properties fo:text-align="center"/></style:style>'
       '<style:style style:name="Chapitre" style:family="paragraph" style:parent-style-name="Standard" style:default-outline-level="1"${mp.bellePage ? ' style:master-page-name="Droite"' : ''}>'
       '<style:paragraph-properties fo:text-align="center" ${mp.bellePage ? '' : 'fo:break-before="page" '}fo:margin-top="${(mp.hauteurCm * 0.15).toStringAsFixed(1)}cm" '
       'fo:margin-bottom="${t * mp.interligne * 2}pt" fo:keep-with-next="always"/>'

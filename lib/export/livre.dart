@@ -196,3 +196,30 @@ String typeImage(String chemin) {
     _ => 'image/png',
   };
 }
+
+/// Nombre de signes (espaces comprises) du texte du livre, titres de chapitre compris.
+int signesDuLivre(Livre livre) {
+  var n = 0;
+  for (final c in livre.chapitres) {
+    n += c.titre.length;
+    for (final b in c.blocs) {
+      if (b.nature == NatureBloc.image || b.nature == NatureBloc.separateur) continue;
+      n += b.texte.replaceAll(RegExp(r'\s+'), ' ').trim().length;
+    }
+  }
+  return n;
+}
+
+/// Lignes de la page de garde d'un manuscrit pour éditeur : coordonnées, signes, feuillets de 1 500 signes.
+List<String> gardeEditeur(Livre livre, String contact) {
+  final signes = signesDuLivre(livre);
+  final feuillets = (signes / 1500).ceil();
+  String nombre(int v) => v.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '\u00a0');
+  return [
+    for (final l in contact.split('\n'))
+      if (l.trim().isNotEmpty) l.trim(),
+    '',
+    '${nombre(signes)} signes, espaces comprises',
+    'soit environ ${nombre(feuillets)} feuillets de 1\u00a0500 signes',
+  ];
+}

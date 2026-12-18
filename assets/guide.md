@@ -15,10 +15,11 @@ Au **premier lancement**, deux réglages vous sont demandés avant d'arriver à 
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes ». Il contient un personnage, un lieu, une image liée et une petite chronologie : idéal pour essayer.
 - **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés. Le roman reçoit sa **propre copie** des modèles de fiches, des types de relations et du découpage choisis dans les réglages : si vous les modifiez plus tard dans l'application (par exemple en retirant un champ de la fiche Personnage), les romans déjà commencés ne changent pas.
+- **Importer un manuscrit…** : crée un roman à partir d'un fichier **Word (.docx)**, **LibreOffice (.odt)**, **Markdown** ou **texte**. Les titres (styles « Titre 1 », « Titre 2 »…) deviennent les chapitres : le niveau de titre utilisé au moins deux fois sert de chapitre, et un titre unique au-dessus devient le titre du roman. Sans styles de titre, les lignes « Chapitre… », « Prologue », « Épilogue » sont reconnues. Les séparateurs ⁂, `***` ou `* * *` coupent les scènes ; gras, italique, souligné et barré sont gardés. Le numéro écrit dans un titre (« Chapitre 3 – La tempête ») est retiré, Graphiarium numérote lui-même. Une fenêtre montre le titre (modifiable) et le nombre de chapitres et de scènes trouvés avant de créer le roman. Depuis Scrivener, novelWriter ou un autre logiciel, exportez d'abord en DOCX ou ODT.
 - **Ouvrir un dossier…** : ouvre un roman rangé ailleurs. Il reste ensuite dans la liste « Mes romans ».
 - **Gérer un roman** : le bouton ⋮ à droite de chaque roman permet de le **renommer** (titre et, au choix, nom du dossier), le **dupliquer**, le **déplacer** dans un autre dossier, **ouvrir son dossier** (sur ordinateur) ou le **mettre à la corbeille**. La **corbeille**, en bas de l'écran d'accueil, permet de restaurer un roman ou de le supprimer définitivement. Elle reste sur l'appareil : avec la synchronisation, un roman mis à la corbeille est aussi retiré du cloud, mais sa copie de la corbeille reste récupérable ici.
 
-Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Notes et idées, Relations, Chronologie, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
+Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Plan du roman, Notes et idées, Relations, Cartes, Lexique, Chronologie, Objectifs et statistiques, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
 
 **Ce guide** : sur grand écran, le sommaire est à gauche ; sur téléphone, bouton **Sommaire**. Touchez un titre pour y aller. Le champ **Chercher dans le guide** n'affiche que les parties qui contiennent tous les mots tapés (sans tenir compte des accents ni des majuscules), mots surlignés. Pour chercher une expression exacte, mettez-la entre guillemets : `point de vue` trouve les parties qui contiennent ces trois mots, n'importe où ; `"point de vue"` (ou « point de vue ») ne trouve que l'expression entière.
 
@@ -73,7 +74,7 @@ Quand vous changez la structure d'un roman, l'application montre ce qui va chang
 
 ### La barre d'outils
 
-Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (typographie à l'écran), **lecture à voix haute**, **instantanés**, **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
+Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (typographie à l'écran), **lecture à voix haute**, **instantanés**, **commentaires**, **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
 
 **Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
 
@@ -90,6 +91,10 @@ Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** 
 Avant une grosse réécriture, le bouton **horloge** de la barre ouvre les **instantanés** de la scène : **Prendre un instantané** garde une copie datée du texte, avec une note facultative (« avant de réécrire la fin »). Choisissez un instantané pour le **comparer** au texte actuel (les passages qui diffèrent sont surlignés), puis **Restaurer cet instantané** si vous préférez l'ancienne version : le texte actuel est d'abord gardé dans un instantané, et **Ctrl + Z** annule la restauration.
 
 Graphiarium prend aussi un instantané **automatique** avant chaque remplacement par l'IA (Reformuler, Développer, Corriger), avant **Tout remplacer** dans la scène et avant un remplacement dans tout le manuscrit. Les 30 derniers automatiques sont gardés par scène ; ceux que vous prenez vous-même ne sont jamais effacés (la corbeille d'un instantané le supprime). Les instantanés sont rangés dans le dossier `instantanes` du roman, donc synchronisés.
+
+### Commentaires en marge
+
+Pour noter une remarque sur un passage sans toucher au texte (« à vérifier », « trop long ? ») : sélectionnez le passage, puis le bouton **bulle +** de la barre. Le passage commenté est **surligné en orange** ; le nombre de commentaires de la scène s'affiche sur le bouton. Sans sélection, ce bouton ouvre la **liste des commentaires** de la scène : cochez ceux qui sont traités, **Aller** sélectionne le passage dans le texte, **Modifier** ou **Retirer** le commentaire. **Tous les commentaires du roman** les liste scène par scène ; touchez-en un pour ouvrir sa scène au bon endroit. Les commentaires sont gardés dans la scène (ils ne sont jamais exportés dans le livre) et suivent le passage même si le texte autour change ; si le passage est réécrit, le commentaire reste dans la liste.
 
 ### Lecture à voix haute
 
@@ -175,6 +180,13 @@ En français, un roman s'écrit avec l'apostrophe courbe **’** (et non l'apost
 - **Signaler (Grammalecte)** : les écarts déjà présents dans le texte sont soulignés en bleu, avec la correction au clic droit (si la grammaire est activée).
 - **Corriger automatiquement** : la correction se fait d'elle-même pendant que vous tapez ou dictez (' devient ’, la deuxième espace est ignorée, l'espace devant ? devient insécable, ou est ajoutée si vous l'avez oubliée). **Ctrl+Z** annule une correction dont vous ne voulez pas. Les deux-points ne reçoivent d'espace que si vous en tapez une, pour respecter les heures (10:30) et les adresses. Les mêmes corrections servent à **Importer avec corrections** et **Coller avec corrections** (voir *Importer un texte ou une image*).
 
+## Plan du roman
+
+**Plan du roman**, en bas du panneau de gauche, montre tout le manuscrit d'un coup d'œil, de deux façons :
+
+- **Tableau de liège** : une carte par scène, rangées par chapitre, avec le statut (pastille de couleur), le résumé de la fiche de scène ou, à défaut, le début du texte, et le nombre de mots. **Appuyez longuement** sur une carte et glissez-la sur une autre pour placer la scène juste avant, ou sur le titre d'un chapitre pour la mettre à la fin de ce chapitre. Touchez une carte pour ouvrir la scène.
+- **Tableau des scènes** : un tableau avec une ligne par scène : chapitre, scène, statut, point de vue, date dans l'histoire, mots, but… Touchez un en-tête pour **trier**, une ligne pour ouvrir la scène. Le bouton à colonnes, à droite, choisit les colonnes affichées (les champs de la fiche de scène y sont proposés) ; ce choix est retenu.
+
 ## Fiches et Univers
 
 - Dans le panneau de gauche, la section **Univers** regroupe les fiches par type (Personnages, Lieux…). Chaque type est **fermé** par défaut : touchez-le pour l'ouvrir et voir ses fiches, retouchez-le pour le refermer. La flèche à côté d'« Univers » replie toute la section.
@@ -228,6 +240,24 @@ Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival d
 - **Dans une fiche** : la section **Relations** est tout en haut. **Ajouter une relation** : la nature du lien (des propositions s'affichent en tapant), la fiche concernée et une précision facultative. La relation apparaît aussi dans l'autre fiche, sous « Indiquées dans d'autres fiches » : si le type de relation a un **inverse**, il est utilisé (Alice « parent de » Jean → la fiche de Jean indique « enfant de Alice »).
 - **Types de relations** : la liste proposée se modifie dans Réglages → **Types de relations** : pour chaque type, son nom et son inverse (« mentor de » ↔ « élève de » ; pour un lien réciproque, le même mot des deux côtés : « ami de » ↔ « ami de »). **Application** : la liste de tous vos romans ; **Ce roman** : une liste propre à ce roman. On peut toujours taper une relation absente de la liste.
 - **Vue d'ensemble** : **Relations**, en bas du panneau de gauche. Un schéma montre les fiches reliées par des flèches, avec la nature du lien ; la liste à côté (ou en dessous sur téléphone) les reprend. Touchez une fiche du schéma pour ne voir que ses relations ; touchez un nom de la liste pour ouvrir la fiche. Le schéma se déplace et s'agrandit avec la souris ou les doigts.
+- **Arbre généalogique** : en haut de l'écran Relations, choisissez **Arbre généalogique**. Il est construit à partir des relations familiales : « parent de », « père de », « mère de », « enfant de », « fils de », « fille de » placent les générations les unes sous les autres ; « conjoint de », « époux de », « épouse de », « marié à », « compagnon de »… placent les couples côte à côte. Touchez une fiche de l'arbre pour l'ouvrir.
+
+## Cartes
+
+**Cartes**, en bas du panneau de gauche : des plans de votre monde (un pays, une ville, un bâtiment) avec des repères.
+
+- **Nouvelle carte** : choisissez une image (dessin, plan scanné, carte faite dans un autre logiciel) et donnez un nom. L'image est copiée dans le dossier `medias` du roman.
+- **Ajouter un repère** : activez le mode, touchez la carte à l'endroit voulu, puis choisissez la ou les fiches à y placer (un lieu, un personnage…). Le repère porte le nom de la fiche.
+- Touchez un **repère** pour ouvrir sa fiche, lui ajouter une **note** ou le **retirer**. La carte s'agrandit et se déplace avec la souris ou les doigts.
+- Le menu de la carte permet de la **renommer** ou de la **supprimer**. Les cartes sont rangées dans le dossier `cartes` du roman, donc synchronisées.
+
+## Lexique du roman
+
+**Lexique**, en bas du panneau de gauche : les mots propres à votre roman (noms inventés, termes de votre univers, mots anciens), avec une définition facultative. Les mots du lexique ne sont **plus soulignés** par le correcteur d'orthographe dans ce roman.
+
+- **Ajouter** un mot, le **modifier** ou le **supprimer** ; le champ de recherche filtre la liste.
+- **Relever les mots du manuscrit** : liste les mots du manuscrit inconnus du dictionnaire, avec leur nombre d'apparitions (ceux vus au moins deux fois, ou tous avec le filtre). Ajoutez au lexique ceux qui sont voulus ; les autres sont sans doute des fautes.
+- Le lexique est rangé dans le fichier `lexique.json` du roman, donc synchronisé.
 
 ## Chronologie
 
@@ -262,7 +292,7 @@ Les objectifs sont rangés dans `objectifs.json` et le journal dans le dossier `
 
 ## Analyse
 
-Bouton **Analyse** en bas du panneau de gauche. L'écran a quatre onglets.
+Bouton **Analyse** en bas du panneau de gauche. L'écran a six onglets.
 
 ![Analyse → Style](resource:assets/captures/analyse.png)
 
@@ -284,6 +314,14 @@ Choisissez **Tout le roman** ou un chapitre, puis **Analyser le style**. Le calc
 **Réglages de l'analyse et liste de tics** : distance des répétitions, longueur d'une phrase très longue, nombre de répliques. Dans **Ma liste de tics**, ajoutez les mots ou expressions que vous voulez surveiller (« en effet », « d'ailleurs »…).
 
 **Surligner dans le texte** : après une analyse, et tant que c'est activé, l'éditeur surligne en violet les répétitions proches et souligne en orange pointillé les mots de votre liste de tics. Une pastille **Analyse du style** apparaît en bas de l'éditeur ; sa croix arrête le surlignage. Ce surlignage n'est jamais enregistré dans le texte.
+
+### Lisibilité
+
+L'onglet **Lisibilité** donne l'**indice de Kandel et Moles**, l'adaptation française de l'indice de Flesch : il dépend de la longueur des phrases et du nombre de syllabes par mot. Plus il est haut, plus le texte se lit facilement (au-dessus de 70 : très facile ; 60 à 70 : facile, la plupart des romans ; 50 à 60 : assez difficile ; en dessous : difficile). Une carte résume le roman entier (mots par phrase, syllabes par mot, appréciation) ; le tableau donne l'indice de chaque chapitre, pour repérer ceux qui tranchent avec le reste. C'est un repère, pas une note : un chapitre de réflexion peut être volontairement plus dense.
+
+### Personnages
+
+L'onglet **Personnages** montre **qui apparaît où** : une grille avec une ligne par fiche et une colonne par chapitre, d'autant plus foncée que la fiche y est nommée souvent (le nom, le prénom seul ou le nom de famille seul sont reconnus, sans tenir compte des accents). La liste au-dessus choisit le type de fiches (personnages, lieux…). Les **absences longues** sont signalées : un personnage qui disparaît pendant plusieurs chapitres d'affilée. Enfin, si vos fiches de scène indiquent le **point de vue**, des barres montrent combien de scènes et de mots sont racontés par chaque personnage.
 
 ### Relecture par l'IA
 
@@ -385,6 +423,8 @@ Options de la fenêtre d'export :
 - **Sommaire** : *Aucun*, *Au début* (après la page de titre) ou *À la fin*. Il liste les parties (tomes, livres…) et les chapitres, **avec leur numéro de page** en PDF, Word et LibreOffice. En ePub, la liseuse affiche sa propre table des matières ; le sommaire est en plus placé dans le livre au début ou à la fin. En Word, le sommaire est un vrai champ « Table des matières » : si Word demande de **mettre à jour les champs**, répondez Oui pour recalculer les pages (dans LibreOffice : Outils → Mettre à jour → Tout mettre à jour). Les numéros d'origine sont calculés par Graphiarium d'après la mise en pages, ils peuvent différer d'une page si la police n'est pas la même.
 - **Notes** : *En bas de page*, *À la fin de chaque chapitre* (numérotées à partir de 1 dans chaque chapitre) ou *À la fin du livre*. En Word et LibreOffice, ce sont de vraies notes de bas de page ou de fin ; en ePub, l'appel de note est un lien qui ouvre la note.
 - **Chapitres sur une belle page** (PDF, Word, LibreOffice) : chaque chapitre, et chaque partie, commence sur une page de droite (impaire), comme dans les livres imprimés ; une page blanche est ajoutée si besoin. Désactivé par défaut.
+
+- **Manuscrit pour éditeur** (PDF, Word, LibreOffice) : la présentation attendue par les maisons d'édition, à la place de la mise en pages du livre : A4, police Times (Liberation Serif) en corps 12, **double interligne**, texte aligné à gauche avec alinéas, sans césure ni lettrine, pages numérotées. La page de garde porte le titre, votre nom, vos **coordonnées** (champ qui apparaît quand l'option est cochée, retenu pour la prochaine fois) et le **nombre de signes** (espaces comprises) et de **feuillets** de 1 500 signes.
 
 Le nom d'auteur saisi apparaît sur la page de titre. La présentation du livre (police, corps, interligne, format, marges, alignement, césure, alinéa, titres de chapitre, lettrine, belle page) est celle de Réglages → **Impression** ; le lien **Modifier** de la fenêtre d'export y mène. Les images liées aux fiches sont reprises avec leur légende. Sur Android, le fichier est rangé dans le dossier `exports` du roman.
 

@@ -203,6 +203,12 @@ class Reglages extends ChangeNotifier {
   /// Nom d'auteur repris dans les exports (page de titre, métadonnées).
   String auteur = '';
 
+  /// Coordonnées de l'auteur (page de titre du manuscrit pour éditeur).
+  String contactAuteur = '';
+
+  /// Export en « manuscrit pour éditeur » (A4, double interligne, page de garde avec les signes).
+  bool exportEditeur = false;
+
   /// Dernier format d'export choisi.
   String formatExport = 'pdf';
 
@@ -482,6 +488,8 @@ class Reglages extends ChangeNotifier {
       }
       if (!structures.any((s) => memesNiveaux(s, niveaux))) structures.add([...niveaux]);
       auteur = (j['auteur'] as String?) ?? auteur;
+      contactAuteur = (j['contactAuteur'] as String?) ?? contactAuteur;
+      exportEditeur = (j['exportEditeur'] as bool?) ?? exportEditeur;
       formatExport = (j['formatExport'] as String?) ?? formatExport;
       // Avant la séparation écran / impression, le livre prenait la police de l'éditeur.
       impressionApp.lire({if (j['policeTexte'] != null) 'policeLivre': j['policeTexte'], ...j});
@@ -558,6 +566,8 @@ class Reglages extends ChangeNotifier {
         'structures': structures,
         'structureChapitreSeul': true,
         'auteur': auteur,
+        'contactAuteur': contactAuteur,
+        'exportEditeur': exportEditeur,
         'formatExport': formatExport,
         ...impressionApp.versJson(),
         'iaModele': iaModele,
