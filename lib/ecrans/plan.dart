@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../recit.dart';
 import '../reglages.dart';
 import '../scenes.dart';
 import '../src/rust/api/projet.dart';
@@ -61,7 +62,7 @@ Future<List<ScenePlan>> lireScenesDuPlan(ProjetInfo projet) async {
   final noms = {for (final f in projet.typesFiches.expand((t) => t.fiches)) f.chemin: f.nom};
   final sortie = <ScenePlan>[];
   var n = 0;
-  for (final (i, c) in projet.chapitres.indexed) {
+  for (final c in projet.chapitresDuRecit) {
     for (final s in c.scenes) {
       n++;
       var meta = <String, dynamic>{};
@@ -75,7 +76,7 @@ Future<List<ScenePlan>> lireScenesDuPlan(ProjetInfo projet) async {
       sortie.add(ScenePlan(
         scene: s,
         chapitre: c,
-        numeroChapitre: i + 1,
+        numeroChapitre: projet.numeroDe(c),
         numero: n,
         meta: meta,
         debut: debut,
@@ -205,7 +206,7 @@ class _EcranPlanState extends State<EcranPlan> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       _aide(theme, 'Glissez une carte sur une autre pour placer la scène juste avant, '
           'ou sur le titre d\'un chapitre pour la mettre à la fin de ce chapitre.'),
-      for (final (i, c) in widget.projet.chapitres.indexed) ...[
+      for (final c in widget.projet.chapitresDuRecit) ...[
         DragTarget<String>(
           onWillAcceptWithDetails: (d) => true,
           onAcceptWithDetails: (d) => widget.onDeplacer(d.data, c.chemin, c.scenes.length),
@@ -218,7 +219,7 @@ class _EcranPlanState extends State<EcranPlan> {
             ),
             child: Row(children: [
               Expanded(
-                child: Text(enteteChapitre(i + 1, c.titre, Reglages.instance.titresChapitre),
+                child: Text(enteteChapitre(widget.projet.numeroDe(c), c.titre, Reglages.instance.titresChapitre),
                     style: theme.textTheme.titleMedium),
               ),
               Text('${c.scenes.fold<int>(0, (n, s) => n + s.mots)} mots', style: theme.textTheme.labelSmall),

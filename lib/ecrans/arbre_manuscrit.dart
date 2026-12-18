@@ -34,6 +34,8 @@ class ArbreManuscrit extends StatefulWidget {
     required this.onRenommer,
     required this.onSupprimer,
     required this.onStructure,
+    required this.onElementsSupprimes,
+    required this.onHorsRecit,
   });
 
   final ProjetInfo projet;
@@ -57,6 +59,12 @@ class ArbreManuscrit extends StatefulWidget {
 
   /// Nouvelle structure du roman (`null` : suivre le réglage de l'application).
   final void Function(Niveaux? niveaux) onStructure;
+
+  /// Classe un chapitre « hors récit » (true) ou le remet dans le récit (false).
+  final void Function(ChapitreInfo chapitre, bool horsRecit) onHorsRecit;
+
+  /// Ouvre la liste des éléments supprimés (pour les restaurer).
+  final VoidCallback onElementsSupprimes;
 
   @override
   State<ArbreManuscrit> createState() => _ArbreManuscritState();
@@ -122,7 +130,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
       widget.projet.chapitres.where((c) => c.chemin.startsWith('$livre/'));
 
   int _mots(Iterable<ChapitreInfo> chapitres) =>
-      chapitres.expand((c) => c.scenes).fold<int>(0, (n, s) => n + s.mots);
+      chapitres.where((c) => !c.horsRecit).expand((c) => c.scenes).fold<int>(0, (n, s) => n + s.mots);
 
   /// Contenu direct d'un conteneur (vide : racine du manuscrit), dans l'ordre :
   /// regroupements et chapitres mêlés.
@@ -187,14 +195,26 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
   }
 
   Future<void> _menuElement(Offset position, GenreElement genre, String chemin, String titre) async {
+    final chapitre = genre == GenreElement.chapitre ? widget.projet.chapitres.where((c) => c.chemin == chemin).firstOrNull : null;
     final choix = await showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(position.dx, position.dy, position.dx, position.dy),
       items: [
         const PopupMenuItem(value: 'renommer', child: ListTile(leading: Icon(Icons.edit_outlined), title: Text('Renommer…'), dense: true)),
+        if (chapitre != null)
+          PopupMenuItem(
+            value: 'recit',
+            child: ListTile(
+              leading: Icon(chapitre.horsRecit ? Icons.auto_stories_outlined : Icons.article_outlined),
+              title: Text(chapitre.horsRecit ? 'Remettre dans le récit' : 'Classer hors récit'),
+              subtitle: Text(chapitre.horsRecit ? 'Numéroté, compté et analysé' : 'Avertissement, remerciements…'),
+              dense: true,
+            ),
+          ),
         const PopupMenuItem(value: 'supprimer', child: ListTile(leading: Icon(Icons.delete_outline), title: Text('Supprimer…'), dense: true)),
       ],
     );
+    if (choix == 'recit' && chapitre != null) widget.onHorsRecit(chapitre, !chapitre.horsRecit);
     if (choix == 'renommer') widget.onRenommer(genre, chemin, titre);
     if (choix == 'supprimer') widget.onSupprimer(genre, chemin, titre);
   }
@@ -202,7 +222,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
   Widget _boutonMenu(GenreElement genre, String chemin, String titre) => Builder(
         builder: (context) => IconButton(
           icon: const Icon(Icons.more_vert, size: 18),
-          tooltip: 'Renommer, supprimer',
+          tooltip: genre == GenreElement.chapitre ? 'Renommer, hors récit, supprimer' : 'Renommer, supprimer',
           visualDensity: VisualDensity.compact,
           onPressed: () {
             final boite = context.findRenderObject() as RenderBox;
@@ -305,11 +325,17 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
           dense: true,
           contentPadding: EdgeInsets.only(left: 16 + retrait, right: 4),
           selected: texte != null && widget.selection == texte.chemin,
-          leading: texte == null ? null : PastilleStatut(StatutScene.depuis(texte.statut, mots: texte.mots), taille: 8),
+          leading: chap.horsRecit
+              ? Tooltip(message: 'Hors récit : ni numéroté, ni compté, ni analysé', child: Icon(Icons.article_outlined, size: 16, color: theme.colorScheme.outline))
+              : texte == null ? null : PastilleStatut(StatutScene.depuis(texte.statut, mots: texte.mots), taille: 8),
           minLeadingWidth: 8,
-          title: Text(chap.titre, style: theme.textTheme.titleSmall?.copyWith(color: texte != null && widget.selection == texte.chemin ? theme.colorScheme.primary : null)),
+          title: Text(chap.titre,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: texte != null && widget.selection == texte.chemin ? theme.colorScheme.primary : null,
+                fontStyle: chap.horsRecit ? FontStyle.italic : null,
+              )),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
+            if (!chap.horsRecit) Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
             _boutonMenu(GenreElement.chapitre, chap.chemin, chap.titre),
           ]),
           onTap: () => texte != null ? widget.onChoisirScene(texte.chemin) : widget.onAjouterAuChapitre(chap.chemin, 'auto'),
@@ -323,7 +349,7 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
     final theme = Theme.of(context);
     final retrait = chap.livre == null ? 0.0 : 20.0 * ((_livre(chap.livre!)?.niveau ?? 0) + 1);
     // Sans scènes, un chapitre qui en a déjà plusieurs (roman d'avant le changement) les garde.
-    if (_sansScenes && chap.scenes.length <= 1) return _chapitreSimple(chap, retrait);
+    if ((_sansScenes || chap.horsRecit) && chap.scenes.length <= 1) return _chapitreSimple(chap, retrait);
     final scenes = [for (final s in chap.scenes) if (_garde(s)) s];
     if (_filtre && scenes.isEmpty) return const SizedBox.shrink();
     final ouvert = _filtre || _chapitresOuverts.contains(chap.chemin);
@@ -341,9 +367,11 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
           child: Row(children: [
             Icon(ouvert ? Icons.expand_more : Icons.chevron_right, size: 20),
             const SizedBox(width: 4),
-            Expanded(child: Text(chap.titre, style: theme.textTheme.titleSmall)),
-            Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
-            PopupMenuButton<String>(
+            Expanded(
+                child: Text(chap.titre,
+                    style: theme.textTheme.titleSmall?.copyWith(fontStyle: chap.horsRecit ? FontStyle.italic : null))),
+            if (!chap.horsRecit) Text('${_mots([chap])}', style: theme.textTheme.bodySmall),
+            if (!chap.horsRecit) PopupMenuButton<String>(
               icon: const Icon(Icons.add, size: 18),
               tooltip: 'Nouvelle scène',
               onSelected: (v) {
@@ -468,8 +496,9 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
             ),
             PopupMenuButton<int>(
               icon: const Icon(Icons.more_vert, size: 18),
-              tooltip: 'Structure de ce roman',
+              tooltip: 'Structure, éléments supprimés',
               onSelected: (i) async {
+                if (i == -3) return widget.onElementsSupprimes();
                 if (i == -2) {
                   final n = await demanderStructure(context, initiale: structure);
                   if (n == null) return;
@@ -486,6 +515,11 @@ class _ArbreManuscritState extends State<ArbreManuscrit> {
                 const PopupMenuItem(
                   value: -2,
                   child: ListTile(leading: Icon(Icons.add), title: Text('Nouvelle structure…'), dense: true),
+                ),
+                const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: -3,
+                  child: ListTile(leading: Icon(Icons.restore_from_trash_outlined), title: Text('Éléments supprimés…'), dense: true),
                 ),
               ],
             ),

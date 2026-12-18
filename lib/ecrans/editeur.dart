@@ -18,6 +18,7 @@ import '../orthographe.dart';
 import '../src/rust/api/grammaire.dart' show FauteGrammaire, verifierGrammaire;
 import '../src/rust/api/orthographe.dart' show motsInconnus, suggestions;
 import '../modifications.dart';
+import '../recit.dart';
 import '../reglages.dart';
 import '../synchro.dart';
 import '../typographie.dart';
@@ -32,6 +33,7 @@ import 'instantanes.dart';
 import 'sprint.dart';
 import 'icone_ia.dart';
 import 'idees.dart' show noterIdeeRapide;
+import 'reperage_ia.dart';
 import 'dialogue_ia.dart';
 import 'dialogue_synonymes.dart';
 import '../src/rust/api/projet.dart';
@@ -260,7 +262,8 @@ class _EditeurSceneState extends State<EditeurScene> {
         _controleur = controleur;
         _mots = compterMots(doc.corps);
       });
-      JournalEcriture.instance.signaler(widget.chemin, _mots, depart: true);
+      // Page hors récit : ses mots ne comptent pas dans le journal d'écriture.
+      if (!widget.chapitre.horsRecit) JournalEcriture.instance.signaler(widget.chemin, _mots, depart: true);
       // Passage demandé depuis une analyse : il est cherché et sélectionné.
       final passage = PassageDemande.instance.prendre(widget.chemin);
       if (passage != null && passage.trim().isNotEmpty) {
@@ -394,7 +397,7 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   void _compterPourJournal() {
     final c = _controleur;
-    if (c == null) return;
+    if (c == null || widget.chapitre.horsRecit) return;
     JournalEcriture.instance.signaler(widget.chemin, compterMots(deltaVersMarkdown(c.document.toDelta().toJson())));
   }
 
@@ -1610,6 +1613,25 @@ class _EditeurSceneState extends State<EditeurScene> {
     _focus.requestFocus();
   }
 
+  static const _infoReperer = "Repérer les personnages et lieux sans fiche (IA) : dans la sélection, ou toute la scène";
+
+  /// L'IA repère dans la sélection (ou toute la scène) les personnages et lieux sans fiche.
+  Future<void> _reperer() async {
+    final c = _controleur;
+    if (c == null) return;
+    final texte = c.selection.isValid && !c.selection.isCollapsed
+        ? c.document.toPlainText().substring(c.selection.start, c.selection.end)
+        : c.document.toPlainText();
+    if (texte.trim().isEmpty) return;
+    final n = await ouvrirReperageIa(context, widget.projet, texte);
+    if (n > 0) {
+      widget.onModifie();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(n > 1 ? '$n fiches créées dans l\'Univers.' : 'Fiche créée dans l\'Univers.')));
+      }
+    }
+  }
+
   Widget _boutonsIa(BuildContext context) {
     final etroit = MediaQuery.sizeOf(context).width < 600;
     String nom(ActionIa a) => switch (a) { ActionIa.reformuler => 'Reformuler', ActionIa.corriger => 'Corriger', ActionIa.developper => 'Développer', ActionIa.decrireImage => 'Décrire' };
@@ -1624,6 +1646,13 @@ class _EditeurSceneState extends State<EditeurScene> {
       bouton(ActionIa.reformuler, Icons.autorenew),
       bouton(ActionIa.corriger, Icons.spellcheck),
       bouton(ActionIa.developper, Icons.unfold_more),
+      if (etroit)
+        IconButton(icon: const Icon(Icons.person_search_outlined, size: 20), tooltip: _infoReperer, onPressed: _reperer)
+      else
+        Tooltip(
+          message: _infoReperer,
+          child: TextButton.icon(icon: const Icon(Icons.person_search_outlined, size: 18), label: const Text('Repérer'), onPressed: _reperer),
+        ),
     ]);
   }
 
@@ -1631,7 +1660,7 @@ class _EditeurSceneState extends State<EditeurScene> {
   Widget _barreBasCompacte(BuildContext context) {
     final theme = Theme.of(context);
     final auto = Reglages.instance.sauvegardeAuto;
-    final totalMots = widget.projet.chapitres.expand((ch) => ch.scenes).fold<int>(0, (n, sc) => n + (sc.chemin == widget.chemin ? _mots : sc.mots));
+    final totalMots = widget.projet.chapitresDuRecit.expand((ch) => ch.scenes).fold<int>(0, (n, sc) => n + (sc.chemin == widget.chemin ? _mots : sc.mots));
     final etat = switch (_etat) {
       _Etat.enregistre => 'Enregistré',
       _Etat.modifie => auto ? 'Modifié…' : 'Non enregistré',
@@ -1675,6 +1704,7 @@ class _EditeurSceneState extends State<EditeurScene> {
                 'reformuler' => _actionIa(ActionIa.reformuler),
                 'corriger' => _actionIa(ActionIa.corriger),
                 'developper' => _actionIa(ActionIa.developper),
+                'reperer' => _reperer(),
                 'concentration' => widget.onConcentration?.call(),
                 'enregistrer' => _enregistrer(force: true),
                 _ => null,
@@ -1684,6 +1714,7 @@ class _EditeurSceneState extends State<EditeurScene> {
                 const PopupMenuItem(value: 'reformuler', child: ListTile(leading: Icon(Icons.autorenew), title: Text('Reformuler'), dense: true)),
                 const PopupMenuItem(value: 'corriger', child: ListTile(leading: Icon(Icons.spellcheck), title: Text('Corriger'), dense: true)),
                 const PopupMenuItem(value: 'developper', child: ListTile(leading: Icon(Icons.unfold_more), title: Text('Développer'), dense: true)),
+                const PopupMenuItem(value: 'reperer', child: ListTile(leading: Icon(Icons.person_search_outlined), title: Text('Repérer personnages et lieux'), dense: true)),
                 const PopupMenuDivider(),
                 if (widget.onConcentration != null)
                   const PopupMenuItem(value: 'concentration', child: ListTile(leading: Icon(Icons.fullscreen), title: Text('Mode concentration'), dense: true)),
@@ -1715,7 +1746,7 @@ class _EditeurSceneState extends State<EditeurScene> {
       _Etat.erreur => "Erreur d'enregistrement",
     };
     final pagesScene = pagesEstimees(_mots);
-    final totalMots = widget.projet.chapitres.expand((ch) => ch.scenes).fold<int>(0, (n, sc) => n + (sc.chemin == widget.chemin ? _mots : sc.mots));
+    final totalMots = widget.projet.chapitresDuRecit.expand((ch) => ch.scenes).fold<int>(0, (n, sc) => n + (sc.chemin == widget.chemin ? _mots : sc.mots));
     final format = (formatsLivre[r.formatCible] ?? formatsLivre.values.first).nom.split(' (').first;
     return Row(children: [
       _boutonsIa(context),

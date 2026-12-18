@@ -1862,11 +1862,13 @@ impl SseDecode for crate::api::projet::ChapitreInfo {
         let mut var_titre = <String>::sse_decode(deserializer);
         let mut var_livre = <Option<String>>::sse_decode(deserializer);
         let mut var_scenes = <Vec<crate::api::projet::SceneInfo>>::sse_decode(deserializer);
+        let mut var_horsRecit = <bool>::sse_decode(deserializer);
         return crate::api::projet::ChapitreInfo {
             chemin: var_chemin,
             titre: var_titre,
             livre: var_livre,
             scenes: var_scenes,
+            hors_recit: var_horsRecit,
         };
     }
 }
@@ -2603,6 +2605,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::projet::ChapitreInfo {
             self.titre.into_into_dart().into_dart(),
             self.livre.into_into_dart().into_dart(),
             self.scenes.into_into_dart().into_dart(),
+            self.hors_recit.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -3095,6 +3098,7 @@ impl SseEncode for crate::api::projet::ChapitreInfo {
         <String>::sse_encode(self.titre, serializer);
         <Option<String>>::sse_encode(self.livre, serializer);
         <Vec<crate::api::projet::SceneInfo>>::sse_encode(self.scenes, serializer);
+        <bool>::sse_encode(self.hors_recit, serializer);
     }
 }
 
