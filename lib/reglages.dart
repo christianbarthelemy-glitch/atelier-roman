@@ -365,6 +365,13 @@ class Reglages extends ChangeNotifier {
   /// Vue Plan : colonnes affichées dans le tableau des scènes.
   List<String> colonnesPlan = ['chapitre', 'scene', 'statut', 'pov', 'jour', 'mots', 'but'];
 
+  /// Parts de la hauteur du panneau de gauche : Manuscrit, Univers, fonctions (somme 1).
+  List<double> panneauParts = [0.45, 0.25, 0.30];
+
+  /// Taille de la fenêtre (ordinateur), en pixels logiques ; null tant qu'elle n'a pas été retenue.
+  double? fenetreLargeur;
+  double? fenetreHauteur;
+
   /// Analyse du style : tics personnels, distance des répétitions (en mots),
   /// longueur d'une phrase très longue, répliques de suite sans incise.
   List<String> ticsPerso = [];
@@ -447,6 +454,11 @@ class Reglages extends ChangeNotifier {
       dossierRomans = j['dossierRomans'] as String?;
       romansAilleurs = ((j['romansAilleurs'] as List?) ?? const []).map((e) => '$e').toList();
       if (j['colonnesPlan'] case final List l) colonnesPlan = l.map((e) => '$e').toList();
+      if (j['panneauParts'] case final List l when l.length == 3 && l.every((e) => e is num && e > 0)) {
+        panneauParts = l.map((e) => (e as num).toDouble()).toList();
+      }
+      fenetreLargeur = (j['fenetreLargeur'] as num?)?.toDouble();
+      fenetreHauteur = (j['fenetreHauteur'] as num?)?.toDouble();
       ticsPerso = ((j['ticsPerso'] as List?) ?? const []).map((e) => '$e').toList();
       distanceRepetitions = (j['distanceRepetitions'] as int?) ?? distanceRepetitions;
       phraseLongue = (j['phraseLongue'] as int?) ?? phraseLongue;
@@ -543,6 +555,9 @@ class Reglages extends ChangeNotifier {
         'dossierRomans': dossierRomans,
         'romansAilleurs': romansAilleurs,
         'colonnesPlan': colonnesPlan,
+        'panneauParts': panneauParts,
+        if (fenetreLargeur != null) 'fenetreLargeur': fenetreLargeur,
+        if (fenetreHauteur != null) 'fenetreHauteur': fenetreHauteur,
         'ticsPerso': ticsPerso,
         'distanceRepetitions': distanceRepetitions,
         'phraseLongue': phraseLongue,

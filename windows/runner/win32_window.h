@@ -52,6 +52,13 @@ class Win32Window {
   // If true, closing this window will quit the application.
   void SetQuitOnClose(bool quit_on_close);
 
+  // Taille retenue à la dernière fermeture (%APPDATA%\\Graphiarium\\fenetre), en pixels
+  // logiques ; renvoie false s'il n'y en a pas. |maximized| : la fenêtre était agrandie.
+  static bool ReadSavedSize(Size* size, bool* maximized);
+
+  // Affiche la fenêtre agrandie au premier Show().
+  void SetMaximizeOnShow(bool maximize) { maximize_on_show_ = maximize; }
+
   // Return a RECT representing the bounds of the current client area.
   RECT GetClientArea();
 
@@ -91,6 +98,11 @@ class Win32Window {
   static void UpdateTheme(HWND const window);
 
   bool quit_on_close_ = false;
+
+  bool maximize_on_show_ = false;
+
+  // Enregistre la taille (hors agrandissement) et l'état agrandi de la fenêtre.
+  void SaveSize(HWND hwnd);
 
   // window handle for top level window.
   HWND window_handle_ = nullptr;
