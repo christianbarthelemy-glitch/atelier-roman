@@ -105,7 +105,11 @@ Le bouton **haut-parleur** de la barre lit la scène à voix haute, paragraphe p
 
 - **Android** : la voix de synthèse du téléphone ou de la tablette (Google, Samsung…).
 - **Windows** : la voix française de Windows (Hortense, Julie ou Paul). Si le texte est lu avec un accent anglais, ajoutez une voix française : Paramètres de Windows → Heure et langue → Voix (ou Langue → Français → Options → Synthèse vocale).
-- **Linux** : une voix française hors ligne (« Siwis », 67 Mo) est téléchargée une fois, à la première lecture ou dans Réglages → Écriture → **Lecture à voix haute**. Elle a besoin du paquet `espeak-ng` (installé avec le paquet `.deb` ; sinon `sudo apt install espeak-ng`).
+- **Linux** : une voix française hors ligne est téléchargée une fois, à la première lecture ou dans Réglages → Écriture → **Lecture à voix haute**, où l'on choisit entre deux voix :
+  - **Piper « Siwis »** (67 Mo) : légère et rapide ;
+  - **Kokoro-82M « Siwis »** (132 Mo) : plus naturelle, un peu plus lente à préparer chaque paragraphe (le suivant est préparé pendant la lecture du précédent).
+
+  Chaque voix se télécharge et se supprime à part ; on peut changer de voix à tout moment. Les deux ont besoin du paquet `espeak-ng` (installé avec le paquet `.deb` ; sinon `sudo apt install espeak-ng`).
 
 La **vitesse** se règle dans Réglages → Écriture → Lecture à voix haute.
 
@@ -133,7 +137,7 @@ Le bouton 📖 montre le roman **mis en pages** comme un livre imprimé, au form
 
 ### Enregistrement
 
-Le texte est enregistré automatiquement (réglable dans Réglages → Sauvegarde : dès que vous faites une pause, ou toutes les 30 secondes, 1 minute, 5 minutes…). Sans sauvegarde automatique : **Ctrl + S** ou le bouton **Enregistrer**. Le texte est de toute façon enregistré quand vous changez de scène.
+Le texte est enregistré automatiquement (réglable dans Réglages → Sauvegarde : dès que vous faites une pause, ou toutes les 30 secondes, 1 minute, 5 minutes…). Sans sauvegarde automatique : **Ctrl + S** ou le bouton **Enregistrer**. Le texte est de toute façon enregistré quand vous changez de scène. Les **nombres de mots** (scène, chapitre, roman) se mettent à jour une seconde après chaque modification, sans attendre l'enregistrement : couper un passage d'une scène pour le coller dans une autre se voit aussitôt dans le panneau.
 
 **En quittant Graphiarium** (ordinateur) : s'il reste des modifications non enregistrées, ou pas encore envoyées vers le cloud, une question s'affiche : **Enregistrer avant de quitter ?** **Oui, enregistrer** (le choix par défaut : touche Entrée) enregistre tout, synchronise, puis ferme le logiciel. **Quitter sans enregistrer** abandonne les modifications non enregistrées ; **Annuler** revient au texte. Sur **Android**, une application peut être fermée à tout moment sans prévenir : Graphiarium enregistre donc tout et synchronise dès que vous la quittez (bouton d'accueil, changement d'application).
 
@@ -244,7 +248,7 @@ Le bouton **⋮** en haut de la fiche permet de **renommer cette époque** (l'é
 
 Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival de »…
 
-- **Dans une fiche** : la section **Relations** est tout en haut. **Ajouter une relation** : la nature du lien (des propositions s'affichent en tapant), la fiche concernée et une précision facultative. La relation apparaît aussi dans l'autre fiche, sous « Indiquées dans d'autres fiches » : si le type de relation a un **inverse**, il est utilisé (Alice « parent de » Jean → la fiche de Jean indique « enfant de Alice »).
+- **Dans une fiche** : les relations sont dans le **dernier onglet** de la fiche, **Relations** (avec leur nombre entre parenthèses), même si le modèle de fiche n'a pas d'autres onglets (le premier s'appelle alors « Fiche »). **Ajouter une relation** : la nature du lien (des propositions s'affichent en tapant), la fiche concernée et une précision facultative. La relation apparaît aussi dans l'autre fiche, sous « Indiquées dans d'autres fiches » : si le type de relation a un **inverse**, il est utilisé (Alice « parent de » Jean → la fiche de Jean indique « enfant de Alice »).
 - **Types de relations** : la liste proposée se modifie dans Réglages → **Types de relations** : pour chaque type, son nom et son inverse (« mentor de » ↔ « élève de » ; pour un lien réciproque, le même mot des deux côtés : « ami de » ↔ « ami de »). **Application** : la liste de tous vos romans ; **Ce roman** : une liste propre à ce roman. On peut toujours taper une relation absente de la liste.
 - **Vue d'ensemble** : **Relations**, en bas du panneau de gauche. Un schéma montre les fiches reliées par des flèches, avec la nature du lien ; la liste à côté (ou en dessous sur téléphone) les reprend. Touchez une fiche du schéma pour ne voir que ses relations ; touchez un nom de la liste pour ouvrir la fiche. Le schéma se déplace et s'agrandit avec la souris ou les doigts.
 - **Arbre généalogique** : en haut de l'écran Relations, choisissez **Arbre généalogique**. Il est construit à partir des relations familiales : « parent de », « père de », « mère de », « enfant de », « fils de », « fille de » placent les générations les unes sous les autres ; « conjoint de », « époux de », « épouse de », « marié à », « compagnon de »… placent les couples côte à côte. Touchez une fiche de l'arbre pour l'ouvrir.
@@ -369,7 +373,8 @@ Réglages → **Assistant IA**. L'écran indique la mémoire de votre appareil e
 
 - **Modèles conseillés** : Gemma 4 de Google (licence libre Apache 2.0), en trois tailles. *Léger* pour 8 Go de mémoire, *Standard* (le bon compromis), *Grand* pour 16 Go et plus. Tous savent lire les images. Touchez **Télécharger** (de 3 à 7,5 Go). L'avancement (pourcentage, vitesse, temps restant) s'affiche en haut de l'onglet, sur l'écran d'accueil et dans l'Assistant IA ; vous pouvez continuer à écrire pendant ce temps. Un téléchargement interrompu reprend où il s'était arrêté.
 - **Chercher sur Hugging Face** : n'importe quel modèle au format GGUF (Mistral, Qwen, Llama…). Choisissez un dépôt, puis un fichier : *Q4* est le bon compromis, *Q8* plus fidèle mais deux fois plus lourd. Les modèles trop lourds ou d'une famille que le moteur ne connaît pas ne peuvent pas être téléchargés.
-- **Importer un modèle (.gguf)** : un fichier déjà présent sur votre appareil, avec éventuellement son fichier de projection d'images (*mmproj*).
+- **Importer un modèle (.gguf)** : un fichier déjà présent sur votre appareil, avec éventuellement son fichier de projection d'images (*mmproj*). Pour un modèle **découpé en plusieurs fichiers** (`…-00001-of-00002.gguf`, `…-00002-of-00002.gguf`), choisissez le premier : les autres doivent être dans le même dossier. Graphiarium lit l'en-tête du fichier avant de l'accepter : si la **famille du modèle** (par exemple `qwen4moe`) n'est pas encore connue de son moteur, ou s'il manque un morceau, un message l'explique au lieu de laisser l'application se fermer. Un modèle qui fonctionne dans LM Studio peut être refusé ici : LM Studio utilise souvent une version plus récente du moteur llama.cpp. Une projection d'images d'un type inconnu est simplement ignorée (le modèle marche, sans lire les images).
+- **Si Graphiarium s'est fermé pendant l'IA** : au lancement suivant, l'IA ne réessaie pas ce modèle d'elle-même : elle indique que l'application s'est fermée pendant que le modèle se chargeait (ou rédigeait une réponse). Choisissez un autre modèle, ou touchez **Utiliser** sur ce modèle pour réessayer.
 - **Modèles sur le disque** : tous les fichiers de modèles présents sur l'appareil, avec leur taille, y compris les téléchargements interrompus. La corbeille 🗑 supprime un fichier pour libérer de la place ; **Ouvrir le dossier** (sur ordinateur) montre où ils sont rangés : dans les données de l'application, jamais avec les romans, donc jamais synchronisés. Sous Linux : `~/.local/share/com.atelierroman.atelier_roman/modeles-ia/` (et `dictee/` pour Whisper).
 - **Mémoire de lecture** : la quantité de texte que l'IA lit d'un coup. *Prudent* (4 000 jetons) suffit pour reformuler ; *Large* ou *Très large* pour résumer des chapitres entiers, si la mémoire de l'appareil le permet.
 
