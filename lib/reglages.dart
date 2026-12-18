@@ -142,6 +142,7 @@ const titresDeChapitre = <String, String>{
 /// chapitres » : le titre seul s'il est demandé (et qu'il existe), sinon « Chapitre N. titre ».
 String enteteChapitre(int numero, String titre, String mode) {
   final t = titre.trim();
+  if (numero == 0) return t; // page hors récit : jamais numérotée
   if (t.isEmpty) return 'Chapitre $numero';
   return mode == 'titre' ? t : 'Chapitre $numero. $t';
 }

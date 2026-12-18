@@ -240,3 +240,142 @@ Future<void> mettreDeCote(String racine, String chemin) async {
     }
   }
 }
+
+/// Un élément retiré d'un roman (scène, chapitre, regroupement ou fiche), gardé dans
+/// `elements-supprimes/date/roman/…` du dossier de l'application.
+class ElementSupprime {
+  ElementSupprime({required this.copie, required this.chemin, required this.date, required this.titre, required this.genre});
+
+  /// Chemin de la copie, dans le dossier de l'application.
+  final String copie;
+
+  /// Chemin d'origine dans le roman, avec des « / » (manuscrit/02-…/003-….md).
+  final String chemin;
+
+  /// Jour de la suppression (AAAA-MM-JJ).
+  final String date;
+  final String titre;
+
+  /// 'scene', 'chapitre', 'groupe' ou 'fiche'.
+  final String genre;
+}
+
+String _titreDe(String fichier) {
+  try {
+    final lignes = File(fichier).readAsLinesSync();
+    if (lignes.isEmpty || lignes.first.trim() != '---') return '';
+    for (final l in lignes.skip(1)) {
+      if (l.trim() == '---') break;
+      final m = RegExp(r'^(titre|nom)\s*:\s*(.*)$').firstMatch(l);
+      if (m != null) return m.group(2)!.trim().replaceAll(RegExp(r'''^["']|["']$'''), '');
+    }
+  } catch (_) {}
+  return '';
+}
+
+/// Éléments retirés de ce roman (sur cet appareil), les plus récents d'abord.
+Future<List<ElementSupprime>> listerElementsSupprimes(String racine) async {
+  final base = Directory('${await dossierApplication()}${_sep}elements-supprimes');
+  if (!await base.exists()) return [];
+  final nom = nomDe(racine);
+  final sortie = <ElementSupprime>[];
+  await for (final jour in base.list()) {
+    if (jour is! Directory) continue;
+    final dossier = Directory('${jour.path}$_sep$nom');
+    if (!await dossier.exists()) continue;
+    final date = nomDe(jour.path);
+    final debut = dossier.path.length + 1;
+    String relatif(String p) => p.substring(debut).replaceAll(_sep, '/');
+    void ajouter(FileSystemEntity e, String genre, String titreFichier) {
+      final chemin = relatif(e.path);
+      final titre = _titreDe(titreFichier);
+      sortie.add(ElementSupprime(
+        copie: e.path,
+        chemin: chemin,
+        date: date,
+        titre: titre.isEmpty ? nomDe(chemin).replaceAll(RegExp(r'^\d+-|\.md$'), '') : titre,
+        genre: genre,
+      ));
+    }
+
+    // Parcours : un dossier avec _chapitre.md ou _livre.md est un élément entier ;
+    // sinon, ses fichiers .md sont des scènes ou des fiches retirées une à une.
+    Future<void> parcourir(Directory d) async {
+      for (final e in await d.list().toList()) {
+        final rel = relatif(e.path);
+        if (e is Directory) {
+          final chapitre = File('${e.path}${_sep}_chapitre.md');
+          final livre = File('${e.path}${_sep}_livre.md');
+          if (await chapitre.exists()) {
+            ajouter(e, 'chapitre', chapitre.path);
+          } else if (await livre.exists()) {
+            ajouter(e, 'groupe', livre.path);
+          } else {
+            await parcourir(e);
+          }
+        } else if (e is File && e.path.endsWith('.md') && !nomDe(e.path).startsWith('_')) {
+          ajouter(e, rel.startsWith('fiches/') ? 'fiche' : 'scene', e.path);
+        }
+      }
+    }
+
+    await parcourir(dossier);
+  }
+  sortie.sort((a, b) => b.date.compareTo(a.date));
+  return sortie;
+}
+
+/// Remet un élément dans le roman, à sa place d'origine si possible. Une scène dont le
+/// chapitre n'existe plus va dans le dernier chapitre ; un nom déjà pris reçoit « -restaure ».
+/// Renvoie le chemin dans le roman.
+Future<String> restaurerElement(String racine, ElementSupprime e) async {
+  var chemin = e.chemin;
+  var parent = chemin.contains('/') ? chemin.substring(0, chemin.lastIndexOf('/')) : '';
+  if (e.genre == 'scene' && !await Directory('$racine$_sep${parent.replaceAll('/', _sep)}').exists()) {
+    // Dernier dossier de chapitre du manuscrit.
+    String? dernier;
+    Future<void> chercher(Directory d) async {
+      final enfants = (await d.list().toList()).whereType<Directory>().toList()..sort((a, b) => a.path.compareTo(b.path));
+      for (final c in enfants) {
+        if (await File('${c.path}${_sep}_chapitre.md').exists()) {
+          dernier = c.path;
+        } else {
+          await chercher(c);
+        }
+      }
+    }
+
+    final manuscrit = Directory('$racine${_sep}manuscrit');
+    if (await manuscrit.exists()) await chercher(manuscrit);
+    if (dernier == null) throw StateError("ce roman n'a plus de chapitre où remettre la scène");
+    parent = dernier!.substring(racine.length + 1).replaceAll(_sep, '/');
+    chemin = '$parent/${nomDe(chemin)}';
+  } else if (e.genre != 'scene' && parent.isNotEmpty) {
+    await Directory('$racine$_sep${parent.replaceAll('/', _sep)}').create(recursive: true);
+  }
+  var cible = '$racine$_sep${chemin.replaceAll('/', _sep)}';
+  var n = 1;
+  while (await FileSystemEntity.type(cible) != FileSystemEntityType.notFound) {
+    final base = chemin.endsWith('.md') ? chemin.substring(0, chemin.length - 3) : chemin;
+    final ext = chemin.endsWith('.md') ? '.md' : '';
+    final suffixe = n == 1 ? '-restaure' : '-restaure-$n';
+    cible = '$racine$_sep${'$base$suffixe$ext'.replaceAll('/', _sep)}';
+    n++;
+  }
+  if (await FileSystemEntity.type(e.copie) == FileSystemEntityType.directory) {
+    await _deplacer(e.copie, cible);
+  } else {
+    try {
+      await File(e.copie).rename(cible);
+    } on FileSystemException {
+      await File(e.copie).copy(cible);
+      await File(e.copie).delete();
+    }
+  }
+  return cible.substring(racine.length + 1).replaceAll(_sep, '/');
+}
+
+/// Efface pour de bon la copie d'un élément supprimé.
+Future<void> effacerElement(ElementSupprime e) => Directory(e.copie).existsSync()
+    ? Directory(e.copie).delete(recursive: true)
+    : File(e.copie).delete();

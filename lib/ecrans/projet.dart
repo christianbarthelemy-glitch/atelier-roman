@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -8,6 +9,7 @@ import '../conflits.dart';
 import '../journal.dart';
 import '../lecture.dart';
 import '../modele.dart';
+import '../recit.dart';
 import '../reglages.dart';
 import '../romans.dart' show mettreDeCote;
 import '../src/rust/api/projet.dart';
@@ -18,6 +20,7 @@ import 'chronologie.dart';
 import 'conflits.dart';
 import 'idees.dart';
 import 'objectifs.dart';
+import 'elements_supprimes.dart';
 import 'panneau_parties.dart';
 import 'plan.dart';
 import 'cartes.dart';
@@ -419,6 +422,69 @@ class _EcranProjetState extends State<EcranProjet> {
 
   static const _noms = {GenreElement.livre: 'cet élément', GenreElement.chapitre: 'le chapitre', GenreElement.scene: 'la scène'};
 
+  /// Classe un chapitre « hors récit » : un seul texte (ses scènes sont réunies), ni
+  /// numéroté, ni compté, ni analysé. En-tête `hors_recit: true` de `_chapitre.md`.
+  Future<void> _classerHorsRecit(ChapitreInfo chap, bool horsRecit) async {
+    if (horsRecit && chap.scenes.length > 1) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('« ${chap.titre} » hors récit'),
+          content: SizedBox(
+            width: 460,
+            child: Text('Une page hors récit n\'a qu\'un seul texte : les ${chap.scenes.length} scènes de ce chapitre '
+                'seront réunies, dans l\'ordre, dans la première. Les autres sont rangées dans les éléments supprimés.'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Réunir et classer')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await Modifications.instance.toutEnregistrer();
+    await enregistrementsTermines();
+    try {
+      final racine = _projet.racine;
+      if (horsRecit && chap.scenes.length > 1) {
+        final premiere = chap.scenes.first;
+        final doc = await lireDocument(racine: racine, chemin: premiere.chemin);
+        final textes = [doc.corps.trim()];
+        for (final sc in chap.scenes.skip(1)) {
+          textes.add((await lireDocument(racine: racine, chemin: sc.chemin)).corps.trim());
+        }
+        await ecrireDocument(
+            racine: racine, chemin: premiere.chemin, metaJson: doc.metaJson, corps: '${textes.where((t) => t.isNotEmpty).join('\n\n')}\n');
+        for (final sc in chap.scenes.skip(1)) {
+          await mettreDeCote(racine, sc.chemin);
+        }
+      } else if (horsRecit && chap.scenes.isEmpty) {
+        await creerScene(racine: racine, chapitre: chap.chemin, titre: chap.titre);
+      }
+      final fichier = '${chap.chemin}/_chapitre.md';
+      var meta = <String, dynamic>{'titre': chap.titre};
+      var corps = '';
+      try {
+        final d = await lireDocument(racine: racine, chemin: fichier);
+        meta = (jsonDecode(d.metaJson) as Map).cast<String, dynamic>();
+        corps = d.corps;
+      } catch (_) {}
+      if (horsRecit) {
+        meta['hors_recit'] = true;
+      } else {
+        meta.remove('hors_recit');
+      }
+      await ecrireDocument(racine: racine, chemin: fichier, metaJson: jsonEncode(meta), corps: corps);
+      final avant = _selection;
+      setState(() => _selection = null);
+      await _recharger();
+      if (mounted) setState(() => _selection = avant != null && _projet.chapitres.any((c) => c.scenes.any((s) => s.chemin == avant.chemin)) ? avant : null);
+    } catch (e) {
+      _erreur(e);
+    }
+  }
+
   Future<void> _renommerElement(GenreElement genre, String chemin, String titre) async {
     final t = await demanderTexte(context, titre: 'Renommer ${_noms[genre]}', libelle: 'Titre', valeur: titre);
     if (t == null || t.trim().isEmpty || t == titre) return;
@@ -574,7 +640,7 @@ class _EcranProjetState extends State<EcranProjet> {
 
   List<Widget> _partieManuscrit(BuildContext context) {
     final theme = Theme.of(context);
-    final total = _projet.chapitres.expand((c) => c.scenes).fold<int>(0, (n, s) => n + s.mots);
+    final total = _projet.motsDuRecit;
     return [
         ListTile(
           title: Text(_projet.titre, style: theme.textTheme.titleMedium),
@@ -594,6 +660,10 @@ class _EcranProjetState extends State<EcranProjet> {
           onRenommer: _renommerElement,
           onSupprimer: _supprimerElement,
           onStructure: _changerStructure,
+          onHorsRecit: _classerHorsRecit,
+          onElementsSupprimes: () async {
+            if (await ouvrirElementsSupprimes(context, _projet.racine)) await _recharger();
+          },
         ),
     ];
   }
@@ -919,8 +989,8 @@ class _EcranProjetState extends State<EcranProjet> {
         key: ValueKey(s.chemin),
         projet: _projet,
         chapitre: chapitres[iChapitre],
-        numeroChapitre: iChapitre + 1,
-        sansTitreScene: sansScenes(_niveaux) && chapitres[iChapitre].scenes.length <= 1,
+        numeroChapitre: _projet.numeroDe(chapitres[iChapitre]),
+        sansTitreScene: (sansScenes(_niveaux) || chapitres[iChapitre].horsRecit) && chapitres[iChapitre].scenes.length <= 1,
         compacte: interfaceCompacte(context),
         onTypographie: () => _reglages(OngletReglages.apparence),
         concentration: _concentration,
@@ -933,12 +1003,12 @@ class _EcranProjetState extends State<EcranProjet> {
       ),
       Genre.analyse => EcranAnalyse(
         key: ValueKey(_projet),
-        projet: _projet,
+        projet: projetDuRecit(_projet),
         onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
       ),
       Genre.assistant => EcranAssistantIa(
         key: ValueKey(_projet),
-        projet: _projet,
+        projet: projetDuRecit(_projet),
         onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
       ),
       Genre.idees => EcranIdees(
@@ -959,7 +1029,7 @@ class _EcranProjetState extends State<EcranProjet> {
         onNouvelleFiche: _nouvelleFiche,
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
       ),
-      Genre.objectifs => EcranObjectifs(key: ValueKey(_projet), projet: _projet),
+      Genre.objectifs => EcranObjectifs(key: ValueKey(_projet), projet: projetDuRecit(_projet)),
       Genre.cartes => EcranCartes(
         key: ValueKey(_projet.racine),
         projet: _projet,

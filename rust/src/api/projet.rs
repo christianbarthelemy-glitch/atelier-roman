@@ -23,6 +23,8 @@ pub struct ChapitreInfo {
     /// Chemin du livre qui contient le chapitre (aucun : chapitre hors livre).
     pub livre: Option<String>,
     pub scenes: Vec<SceneInfo>,
+    /// Page hors récit : ni numérotée, ni comptée, ni analysée.
+    pub hors_recit: bool,
 }
 
 /// Regroupement de chapitres (livre, partie, tome…).
@@ -94,6 +96,7 @@ fn convertir(p: noyau::Projet) -> ProjetInfo {
                     .into_iter()
                     .map(|s| SceneInfo { chemin: s.chemin, titre: s.titre, statut: s.statut, etiquettes: s.etiquettes, mots: s.mots as u32 })
                     .collect(),
+                hors_recit: c.hors_recit,
             })
             .collect(),
         types_fiches: p

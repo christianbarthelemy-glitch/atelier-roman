@@ -85,8 +85,9 @@ class MiseEnPage {
 
   /// Lignes du titre d'un chapitre : le numéro (« Chapitre 3 ») et le titre, l'un ou l'autre absent.
   (String?, String?) entete(ChapitreLivre c) {
-    final numero = _titreChapitre(c);
     final titre = c.titre.trim().isEmpty ? null : c.titre;
+    if (c.numero == 0) return (null, titre); // page hors récit
+    final numero = _titreChapitre(c);
     return switch (titres) {
       'titre' => titre == null ? (numero, null) : (null, titre),
       'numero' => (numero, null),
@@ -158,7 +159,8 @@ List<Segment> sansInitiale(BlocLivre b, int n) {
 
 String _titreChapitre(ChapitreLivre c) => 'Chapitre ${c.numero}';
 
-String _titreComplet(ChapitreLivre c) => '${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}';
+String _titreComplet(ChapitreLivre c) =>
+    c.numero == 0 ? c.titre : '${_titreChapitre(c)}${c.titre.isEmpty ? '' : '. ${c.titre}'}';
 
 /// Une ligne du sommaire : un regroupement (Tome, Partie…) ou un chapitre.
 typedef EntreeSommaire = ({String libelle, bool regroupement});
@@ -194,12 +196,12 @@ String exporterMarkdown(Livre livre, {String dossierImages = 'images', MiseEnPag
   // Notes au format des notes Markdown : [^1] dans le texte, [^1]: texte en fin de chapitre ou de livre.
   var n = 0;
   final notesLivre = StringBuffer();
-  for (final c in livre.chapitres) {
+  for (final (ic, c) in livre.chapitres.indexed) {
     if (mp.notesParChapitre) n = 0;
     final notesChapitre = StringBuffer();
     String appel(String texte) {
       n++;
-      final etiquette = mp.notesParChapitre ? '${c.numero}-$n' : '$n';
+      final etiquette = mp.notesParChapitre ? '${ic + 1}-$n' : '$n';
       (mp.notes == 'livre' ? notesLivre : notesChapitre).write('[^$etiquette]: ${texte.replaceAll('\n', ' ')}\n');
       return '[^$etiquette]';
     }

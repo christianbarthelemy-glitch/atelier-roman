@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../markdown.dart';
 import '../polices.dart';
 import '../reglages.dart';
+import '../recit.dart';
 import '../src/rust/api/projet.dart';
 import 'export.dart' show groupesQuiCommencent;
 
@@ -143,13 +144,13 @@ class _EcranApercuState extends State<EcranApercu> {
     _cleContenu = _contenuVoulu;
     final blocs = <_Bloc>[];
     final vus = <String>{};
-    for (final (i, chap) in widget.projet.chapitres.indexed) {
+    for (final chap in widget.projet.chapitres) {
       for (final titre in groupesQuiCommencent(widget.projet, chap.livre, vus)) {
         blocs.add(_Bloc([(titre.toUpperCase(), const {})], titreChapitre: true));
       }
-      final numero = 'Chapitre ${i + 1}';
+      final numero = 'Chapitre ${widget.projet.numeroDe(chap)}';
       final titre = chap.titre.trim().isEmpty ? null : chap.titre;
-      final lignes = switch (r.titresChapitre) {
+      final lignes = chap.horsRecit ? [chap.titre] : switch (r.titresChapitre) {
         'titre' => [titre ?? numero],
         'numero' => [numero],
         _ => [numero, ?titre],

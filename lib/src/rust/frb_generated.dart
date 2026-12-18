@@ -2030,13 +2030,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ChapitreInfo dco_decode_chapitre_info(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 4)
-      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return ChapitreInfo(
       chemin: dco_decode_String(arr[0]),
       titre: dco_decode_String(arr[1]),
       livre: dco_decode_opt_String(arr[2]),
       scenes: dco_decode_list_scene_info(arr[3]),
+      horsRecit: dco_decode_bool(arr[4]),
     );
   }
 
@@ -2529,11 +2530,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_titre = sse_decode_String(deserializer);
     var var_livre = sse_decode_opt_String(deserializer);
     var var_scenes = sse_decode_list_scene_info(deserializer);
+    var var_horsRecit = sse_decode_bool(deserializer);
     return ChapitreInfo(
       chemin: var_chemin,
       titre: var_titre,
       livre: var_livre,
       scenes: var_scenes,
+      horsRecit: var_horsRecit,
     );
   }
 
@@ -3150,6 +3153,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.titre, serializer);
     sse_encode_opt_String(self.livre, serializer);
     sse_encode_list_scene_info(self.scenes, serializer);
+    sse_encode_bool(self.horsRecit, serializer);
   }
 
   @protected

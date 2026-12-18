@@ -177,16 +177,24 @@ class ChapitreInfo {
   final String? livre;
   final List<SceneInfo> scenes;
 
+  /// Page hors récit : ni numérotée, ni comptée, ni analysée.
+  final bool horsRecit;
+
   const ChapitreInfo({
     required this.chemin,
     required this.titre,
     this.livre,
     required this.scenes,
+    required this.horsRecit,
   });
 
   @override
   int get hashCode =>
-      chemin.hashCode ^ titre.hashCode ^ livre.hashCode ^ scenes.hashCode;
+      chemin.hashCode ^
+      titre.hashCode ^
+      livre.hashCode ^
+      scenes.hashCode ^
+      horsRecit.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -196,7 +204,8 @@ class ChapitreInfo {
           chemin == other.chemin &&
           titre == other.titre &&
           livre == other.livre &&
-          scenes == other.scenes;
+          scenes == other.scenes &&
+          horsRecit == other.horsRecit;
 }
 
 /// Résultat d'un déplacement : nouveau chemin de l'élément, et tous les chemins renommés

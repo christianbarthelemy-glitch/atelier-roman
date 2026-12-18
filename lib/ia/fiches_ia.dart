@@ -219,3 +219,52 @@ List<MessageIa> consigneQa({
     _user(question),
   ];
 }
+
+/// Personnage ou lieu repéré par l'IA dans un passage, sans fiche dans l'Univers.
+class FicheProposee {
+  FicheProposee({required this.type, required this.nom, required this.description});
+
+  /// 'personnage' ou 'lieu'.
+  final String type;
+  final String nom;
+  final String description;
+}
+
+/// Consigne : repérer dans [texte] les personnages et lieux nommés qui n'ont pas de fiche.
+List<MessageIa> consigneReperage({required String texte, required List<String> existants}) => [
+      _sys("Tu aides un romancier francophone à tenir les fiches de son roman. "
+          "Tu réponds uniquement par un tableau JSON valide, sans texte autour, sans bloc de code. Tu écris en français."),
+      _user([
+        'Repère dans le passage ci-dessous les personnages et les lieux qui portent un nom propre '
+            '(ou une désignation stable, comme « le vieux phare »).',
+        if (existants.isNotEmpty) 'Ils ont déjà une fiche, ne les propose pas :\n${existants.join(', ')}',
+        'Passage :\n<<<\n${texte.trim()}\n>>>',
+        'Pour chacun, donne un objet {"type": "personnage" ou "lieu", "nom": nom tel qu\'écrit dans le texte, '
+            '"description": une ou deux phrases tirées du passage seulement}. '
+            'N\'invente rien que le passage ne dise. Si tu ne trouves rien, réponds [].',
+      ].join('\n\n')),
+    ];
+
+/// Lit la réponse de l'IA ; écarte les doublons et les noms qui ont déjà une fiche.
+List<FicheProposee> lireReperage(String reponse, List<String> existants) {
+  final debut = reponse.indexOf('[');
+  final fin = reponse.lastIndexOf(']');
+  if (debut < 0 || fin < debut) throw const IaException("L'IA n'a pas répondu sous la forme attendue. Réessayez.");
+  List brut;
+  try {
+    brut = jsonDecode(reponse.substring(debut, fin + 1)) as List;
+  } catch (_) {
+    throw const IaException("La réponse de l'IA est incomplète ou mal formée. Réessayez, ou choisissez un modèle plus grand.");
+  }
+  String cle(String n) => texteBrut(nomSansPrecision(n)).toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+  final vus = {for (final e in existants) cle(e)};
+  final sortie = <FicheProposee>[];
+  for (final e in brut) {
+    if (e is! Map) continue;
+    final nom = '${e['nom'] ?? ''}'.trim();
+    final type = '${e['type'] ?? ''}'.toLowerCase().contains('lieu') ? 'lieu' : 'personnage';
+    if (nom.isEmpty || !vus.add(cle(nom))) continue;
+    sortie.add(FicheProposee(type: type, nom: nom, description: '${e['description'] ?? ''}'.trim()));
+  }
+  return sortie;
+}

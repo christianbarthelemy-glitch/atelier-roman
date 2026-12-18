@@ -14,6 +14,7 @@ import '../export/livre.dart';
 import '../polices.dart';
 import 'reglages.dart' show AvertissementPolice;
 import '../reglages.dart';
+import '../recit.dart';
 import '../src/rust/api/projet.dart';
 
 class FormatExport {
@@ -51,14 +52,14 @@ List<String> groupesQuiCommencent(ProjetInfo projet, String? groupe, Set<String>
 Future<Livre> chargerLivre(ProjetInfo projet, {String auteur = ''}) async {
   final chapitres = <ChapitreLivre>[];
   final vus = <String>{};
-  for (final (i, chap) in projet.chapitres.indexed) {
+  for (final chap in projet.chapitres) {
     final scenes = <String>[];
     for (final sc in chap.scenes) {
       try {
         scenes.add((await lireDocument(racine: projet.racine, chemin: sc.chemin)).corps);
       } catch (_) {}
     }
-    chapitres.add(chapitreDepuisScenes(i + 1, chap.titre, scenes, parties: groupesQuiCommencent(projet, chap.livre, vus)));
+    chapitres.add(chapitreDepuisScenes(projet.numeroDe(chap), chap.titre, scenes, parties: groupesQuiCommencent(projet, chap.livre, vus)));
   }
   return Livre(titre: projet.titre, auteur: auteur, chapitres: chapitres, racine: projet.racine);
 }

@@ -117,6 +117,9 @@ pub struct Chapitre {
     /// (aucun : chapitre à la racine du manuscrit).
     pub livre: Option<String>,
     pub scenes: Vec<Scene>,
+    /// Page hors récit (avertissement, remerciements…) : ni numérotée, ni comptée, ni analysée.
+    /// En-tête `hors_recit: true` de `_chapitre.md`.
+    pub hors_recit: bool,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -543,6 +546,13 @@ fn titre_de_dossier(racine: &Path, dossier: &Path, fichier_meta: &str) -> Result
 fn lire_chapitre(racine: &Path, dossier: &Path, livre: Option<String>) -> Resultat<Chapitre> {
     let chemin = relatif(racine, dossier);
     let titre = titre_de_dossier(racine, dossier, FICHIER_CHAPITRE)?;
+    let meta_chapitre = dossier.join(FICHIER_CHAPITRE);
+    let hors_recit = meta_chapitre.exists()
+        && lire_document(racine, &relatif(racine, &meta_chapitre))?
+            .meta
+            .get("hors_recit")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
     let mut scenes = vec![];
     for f in entrees_triees(dossier)? {
         let nom_f = f.file_name().unwrap().to_string_lossy().into_owned();
@@ -564,7 +574,7 @@ fn lire_chapitre(racine: &Path, dossier: &Path, livre: Option<String>) -> Result
             chemin: chemin_s,
         });
     }
-    Ok(Chapitre { chemin, titre, livre, scenes })
+    Ok(Chapitre { chemin, titre, livre, scenes, hors_recit })
 }
 
 /// Livres et chapitres (dans l'ordre de lecture) du manuscrit.
