@@ -75,6 +75,53 @@ pub trait Distant {
     fn lire_si_present(&self, chemin: &str) -> Resultat<Option<Vec<u8>>> {
         self.lire(chemin).map(Some)
     }
+    /// Dossiers vus lors du dernier `lister` (pour retrouver les dossiers restés vides).
+    fn dossiers(&self) -> BTreeSet<String> {
+        BTreeSet::new()
+    }
+    /// Vrai si le dossier distant ne contient plus rien (ni fichier ni sous-dossier).
+    /// Par défaut : on ne sait pas, on le garde.
+    fn dossier_vide(&self, _chemin: &str) -> Resultat<bool> {
+        Ok(false)
+    }
+    /// Supprime un dossier distant vide.
+    fn supprimer_dossier(&self, chemin: &str) -> Resultat<()> {
+        self.supprimer(chemin)
+    }
+}
+
+/// Dossier du manuscrit d'un roman, ou plus profond (« Roman/manuscrit/01-chapitre ») :
+/// seuls ceux-là sont retirés quand ils sont vides. Un chapitre ou un regroupement vide
+/// n'est jamais voulu (Graphiarium en crée toujours avec leur fichier `_chapitre.md` ou
+/// `_livre.md`) : c'est le reste d'un renommage ou d'une suppression.
+fn dossier_du_manuscrit(chemin: &str) -> bool {
+    let parties: Vec<&str> = chemin.split('/').collect();
+    parties.len() >= 3 && parties[1] == "manuscrit" && parties.iter().all(|p| !p.is_empty())
+}
+
+/// Dossiers parents (du plus proche au plus lointain) d'un chemin.
+fn parents(chemin: &str) -> impl Iterator<Item = &str> {
+    chemin.char_indices().rev().filter(|(_, c)| *c == '/').map(move |(i, _)| &chemin[..i])
+}
+
+/// Retire, de bas en haut, les dossiers du manuscrit restés vides sur cet appareil.
+fn retirer_dossiers_vides_locaux(racine: &Path, dossier: &Path, rel: &str) -> usize {
+    let Ok(entrees) = fs::read_dir(dossier) else { return 0 };
+    let mut n = 0;
+    for e in entrees.flatten() {
+        let p = e.path();
+        if !p.is_dir() || p.is_symlink() {
+            continue;
+        }
+        let nom = e.file_name().to_string_lossy().into_owned();
+        let sous = if rel.is_empty() { nom } else { format!("{rel}/{nom}") };
+        n += retirer_dossiers_vides_locaux(racine, &p, &sous);
+        // remove_dir échoue si le dossier n'est pas vide : rien n'est jamais perdu.
+        if dossier_du_manuscrit(&sous) && fs::remove_dir(&p).is_ok() {
+            n += 1;
+        }
+    }
+    n
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
@@ -133,6 +180,8 @@ pub struct Rapport {
     pub recus: Vec<String>,
     pub supprimes_local: Vec<String>,
     pub supprimes_distant: Vec<String>,
+    /// Dossiers du manuscrit restés vides, retirés ici ou sur le cloud.
+    pub dossiers_retires: usize,
     /// Copies créées pour les conflits (chemin de la copie).
     pub conflits: Vec<String>,
     /// Le cloud n'avait pas changé depuis notre dernière synchronisation : sa liste
@@ -419,6 +468,32 @@ pub fn synchroniser_suivi(
     }
 
     suivi(tous.len(), tous.len());
+
+    // Dossiers restés vides après un renommage ou une suppression (ici ou sur un autre
+    // appareil) : retirés du manuscrit, ici et sur le cloud.
+    rapport.dossiers_retires += retirer_dossiers_vides_locaux(racine, racine, "");
+    let mut fichiers_distants: BTreeSet<&str> = distants.keys().map(String::as_str).collect();
+    for c in &rapport.supprimes_distant {
+        fichiers_distants.remove(c.as_str());
+    }
+    fichiers_distants.extend(envoyes.iter().map(String::as_str));
+    let mut candidats: BTreeSet<String> =
+        rapport.supprimes_distant.iter().flat_map(|c| parents(c).map(str::to_string).collect::<Vec<_>>()).collect();
+    candidats.extend(distant.dossiers());
+    let mut candidats: Vec<String> = candidats.into_iter().filter(|d| dossier_du_manuscrit(d)).collect();
+    // Les plus profonds d'abord : un parent ne se vide qu'une fois ses sous-dossiers retirés.
+    candidats.sort_by_key(|d| std::cmp::Reverse(d.matches('/').count()));
+    for d in candidats {
+        let prefixe = format!("{d}/");
+        if fichiers_distants.iter().any(|f| f.starts_with(&prefixe)) {
+            continue;
+        }
+        if distant.dossier_vide(&d)? {
+            distant.supprimer_dossier(&d)?;
+            rapport.dossiers_retires += 1;
+        }
+    }
+
     // Étiquettes des fichiers envoyés, lues après coup (inutiles quand on travaille
     // avec le manifeste, qui donne les empreintes).
     if !envoyes.is_empty() && !rapide && !par_manifeste {
@@ -481,6 +556,8 @@ pub mod tests {
         /// Nombre de fois où la liste des fichiers a été lue, et de fichiers lus.
         pub listes: RefCell<u32>,
         pub lectures: RefCell<u32>,
+        /// Dossiers vides (restes d'anciens renommages).
+        pub vides: RefCell<BTreeSet<String>>,
     }
 
     impl Memoire {
@@ -516,6 +593,22 @@ pub mod tests {
         }
         fn identite(&self) -> String {
             "memoire".into()
+        }
+        fn dossiers(&self) -> BTreeSet<String> {
+            let mut d: BTreeSet<String> = self.vides.borrow().clone();
+            for c in self.fichiers.borrow().keys() {
+                d.extend(parents(c).map(str::to_string));
+            }
+            d
+        }
+        fn dossier_vide(&self, chemin: &str) -> Resultat<bool> {
+            let prefixe = format!("{chemin}/");
+            Ok(!self.fichiers.borrow().keys().any(|c| c.starts_with(&prefixe))
+                && !self.vides.borrow().iter().any(|c| c.starts_with(&prefixe)))
+        }
+        fn supprimer_dossier(&self, chemin: &str) -> Resultat<()> {
+            self.vides.borrow_mut().remove(chemin);
+            Ok(())
         }
     }
 
@@ -763,5 +856,47 @@ pub mod tests {
         // Une vérification complète ne trouve rien à faire.
         let r = synchroniser_suivi(&b, &serveur, "t", &tab, true, &|_, _| {}).unwrap();
         assert!(r.envoyes.is_empty() && r.recus.is_empty() && r.conflits.is_empty(), "{r:?}");
+    }
+
+    #[test]
+    fn dossiers_vides_du_manuscrit_retires_ici_et_sur_le_cloud() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b) = (tmp.path().join("A"), tmp.path().join("B"));
+        let serveur = Memoire::default();
+        let yoga = Appareil { id: "id-yoga".into(), nom: "Yoga".into() };
+        let win = Appareil { id: "id-win".into(), nom: "Windows".into() };
+        let sync = |r: &Path, app: &Appareil, complete: bool| {
+            synchroniser_suivi(r, &serveur, "t", app, complete, &|_, _| {}).unwrap()
+        };
+        let ancien = a.join("Roman/manuscrit/03-chapitre-1-le-tronc");
+        fs::create_dir_all(&ancien).unwrap();
+        fs::write(ancien.join("_chapitre.md"), "---\ntitre: Chapitre 1. Le tronc\n---\n").unwrap();
+        fs::write(ancien.join("001-scene.md"), "texte").unwrap();
+        fs::create_dir_all(a.join("Roman/fiches/lieux")).unwrap();
+        sync(&a, &yoga, false);
+        sync(&b, &win, false);
+        assert!(b.join("Roman/manuscrit/03-chapitre-1-le-tronc/001-scene.md").exists());
+
+        // Renommage du chapitre sur l'ordinateur (le dossier change de nom).
+        fs::rename(&ancien, a.join("Roman/manuscrit/03-le-tronc")).unwrap();
+        let r = sync(&a, &yoga, false);
+        assert_eq!(r.supprimes_distant.len(), 2);
+        // Le dossier vidé sur le cloud est retiré (dans la mémoire, il n'existe plus).
+        assert!(serveur.dossier_vide("Roman/manuscrit/03-chapitre-1-le-tronc").unwrap());
+
+        // L'autre appareil reçoit le nouveau nom et ne garde pas de dossier vide.
+        let r = sync(&b, &win, false);
+        assert_eq!(r.supprimes_local.len(), 2);
+        assert!(!b.join("Roman/manuscrit/03-chapitre-1-le-tronc").exists());
+        assert!(b.join("Roman/manuscrit/03-le-tronc/001-scene.md").exists());
+        assert_eq!(r.dossiers_retires, 1);
+
+        // Restes anciens sur le cloud : retirés à la synchronisation complète.
+        serveur.vides.borrow_mut().insert("Roman/manuscrit/01-premier-chapitre".into());
+        let r = sync(&a, &yoga, true);
+        assert_eq!(r.dossiers_retires, 1);
+        assert!(serveur.vides.borrow().is_empty());
+        // Les dossiers hors du manuscrit (types de fiches vides) restent.
+        assert!(a.join("Roman/fiches/lieux").exists());
     }
 }
