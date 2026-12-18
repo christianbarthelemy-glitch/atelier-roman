@@ -98,6 +98,36 @@ String normaliserRecherche(String s) {
   return b.toString();
 }
 
+/// Termes d'une recherche dans le guide, normalisés : chaque mot d'au moins 2 lettres,
+/// et chaque expression entre guillemets ("…", « … » ou “…”) gardée entière.
+/// Un guillemet non refermé prend le reste de la saisie comme expression.
+List<String> termesRecherche(String saisie) {
+  final termes = <String>[];
+  void mots(String s) =>
+      termes.addAll(normaliserRecherche(s).split(RegExp(r'\s+')).where((m) => m.length >= 2));
+  final guillemets = RegExp(r'["«“]([^"»”]*)(["»”]|$)');
+  var pos = 0;
+  for (final m in guillemets.allMatches(saisie)) {
+    mots(saisie.substring(pos, m.start));
+    final expression = normaliserRecherche(m[1]!).trim().replaceAll(RegExp(r'[\s\u00a0\u202f]+'), ' ');
+    if (expression.length >= 2) termes.add(expression);
+    pos = m.end;
+  }
+  mots(saisie.substring(pos));
+  return termes;
+}
+
+/// Texte normalisé pour la recherche, espaces (dont insécables et retours à la ligne)
+/// ramenées à des espaces simples, une par une : les positions ne bougent pas.
+String _espacesSimples(String s) => s.replaceAll(RegExp(r'[\s\u00a0\u202f]'), ' ');
+
+/// Vrai si le texte contient tous les termes (mots et expressions) cherchés.
+bool contientTermes(String texte, List<String> termes) {
+  if (termes.isEmpty) return true;
+  final n = _espacesSimples(normaliserRecherche(texte)).replaceAll(RegExp(' {2,}'), ' ');
+  return termes.every(n.contains);
+}
+
 const _debutMarque = '\uE000';
 const _finMarque = '\uE001';
 
@@ -107,7 +137,7 @@ String marquerRecherche(String texte, List<String> mots) {
   if (mots.isEmpty) return texte;
   return texte.split('\n').map((ligne) {
     if (ligne.trimLeft().startsWith('![') || ligne.contains('](')) return ligne;
-    final n = normaliserRecherche(ligne);
+    final n = _espacesSimples(normaliserRecherche(ligne));
     final plages = <(int, int)>[];
     for (final m in mots) {
       var i = n.indexOf(m);
@@ -176,14 +206,12 @@ class _GuideState extends State<_Guide> {
   }
 
   void _chercher(String t) {
-    setState(() => _mots = normaliserRecherche(t).split(RegExp(r'\s+')).where((m) => m.length >= 2).toList());
+    setState(() => _mots = termesRecherche(t));
     if (_defilement.hasClients) _defilement.jumpTo(0);
   }
 
   bool _correspond(PartieGuide p) {
-    if (_mots.isEmpty) return true;
-    final n = normaliserRecherche(p.texte);
-    return _mots.every(n.contains);
+    return contientTermes(p.texte, _mots);
   }
 
   Future<void> _allerA(PartieGuide p) async {
@@ -283,7 +311,7 @@ class _GuideState extends State<_Guide> {
                   decoration: InputDecoration(
                     isDense: true,
                     prefixIcon: const Icon(Icons.search),
-                    hintText: 'Chercher dans le guide',
+                    hintText: 'Chercher : mots, ou "expression exacte"',
                     border: const OutlineInputBorder(),
                     suffixIcon: _recherche.text.isEmpty
                         ? null
@@ -324,8 +352,8 @@ class _GuideState extends State<_Guide> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     visibles.isEmpty
-                        ? 'Aucune partie du guide ne contient ces mots.'
-                        : '${visibles.length} partie${visibles.length > 1 ? 's' : ''} du guide contien${visibles.length > 1 ? 'nent' : 't'} ces mots. '
+                        ? 'Aucune partie du guide ne contient cette recherche.'
+                        : '${visibles.length} partie${visibles.length > 1 ? 's' : ''} du guide contien${visibles.length > 1 ? 'nent' : 't'} cette recherche. '
                             'Touchez un titre du sommaire pour revenir au guide complet.',
                     style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.outline),
                   ),

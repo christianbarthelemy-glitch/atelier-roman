@@ -24,4 +24,16 @@ void main() {
     final m = marquerRecherche(p[2].texte, ['eclair']);
     expect(m, contains('\uE000éclair\uE001'));
   });
+
+  test('guide : expression entre guillemets', () {
+    expect(termesRecherche('point de vue'), ['point', 'de', 'vue']);
+    expect(termesRecherche('"Point de  vue" scène'), ['point de vue', 'scene']);
+    expect(termesRecherche('« point de vue »'), ['point de vue']);
+    expect(termesRecherche('fiche "point de'), ['fiche', 'point de']);
+    const texte = 'Le point de\nvue de la scène.\nUn point, une vue.';
+    expect(contientTermes(texte, termesRecherche('"point de vue"')), isTrue);
+    expect(contientTermes('Un point de la vue.', termesRecherche('"point de vue"')), isFalse);
+    expect(contientTermes('Un point de la vue.', termesRecherche('point de vue')), isTrue);
+    expect(marquerRecherche('Le point de vue.', ['point de vue']), 'Le \uE000point de vue\uE001.');
+  });
 }

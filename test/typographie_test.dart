@@ -29,4 +29,18 @@ void main() {
     expect(corrigerTexte('Quoi ?!', tout), 'Quoi\u00a0?!');
     expect(corrigerTexte("l'a", {'apos': false}), "l'a");
   });
+
+  test('import avec corrections', () {
+    const tout = {'apos': true, 'esp': true, 'nbsp': true};
+    const brut = '  L\'été  arrive ;\r\n\tIl dit : « oui »  \r\n\r\nFin?';
+    final propre = corrigerImport(brut, tout);
+    expect(propre, 'L’été arrive\u00a0;\nIl dit\u00a0: «\u00a0oui\u00a0»\n\nFin\u00a0?');
+    // Règles désactivées : seules les fins de ligne sont unifiées.
+    expect(corrigerImport(brut, const {}), brut.replaceAll('\r\n', '\n'));
+    // Texte brut : une ligne = un paragraphe, les lignes vides ne s'ajoutent pas.
+    expect(corrigerImport('Un.\nDeux.\n\n \nTrois.', const {}, lignesParagraphes: true), 'Un.\n\nDeux.\n\nTrois.');
+    expect(nombreCorrections('abc', 'abc'), 0);
+    expect(nombreCorrections("l'été", 'l’été'), 1);
+    expect(nombreCorrections('a  b', 'a b'), 1);
+  });
 }

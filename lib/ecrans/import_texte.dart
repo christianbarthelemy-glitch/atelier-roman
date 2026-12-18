@@ -3,29 +3,61 @@
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../ia/assistant.dart';
+import '../reglages.dart';
+import '../typographie.dart';
 import 'reglages.dart';
+import 'saisie.dart';
 
 const _typesTexte = XTypeGroup(label: 'Texte', extensions: ['txt', 'md', 'markdown', 'text']);
 const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif']);
 
 /// Texte et titre à créer.
 class TexteImporte {
-  TexteImporte(this.titre, this.texte);
+  TexteImporte(this.titre, this.texte, {this.corrections});
   final String titre;
   final String texte;
+
+  /// Caractères corrigés par le nettoyage typographique (null : pas de nettoyage).
+  final int? corrections;
+}
+
+/// Applique au texte les corrections typographiques automatiques des réglages.
+/// Un texte brut (pas Markdown) a un paragraphe par ligne.
+TexteImporte _nettoyer(String titre, String texte, {required bool brut}) {
+  texte = texte.replaceAll('\r\n', '\n').trim();
+  final propre = corrigerImport(texte, Reglages.instance.typoCorriger, lignesParagraphes: brut).trim();
+  final reference = brut ? corrigerImport(texte, const {}, lignesParagraphes: true) : texte;
+  return TexteImporte(titre, propre, corrections: nombreCorrections(reference, propre));
 }
 
 /// Choisit un fichier texte. Renvoie null si l'utilisateur annule.
-Future<TexteImporte?> importerFichierTexte() async {
+/// Avec [corriger], le texte est nettoyé selon les corrections automatiques des réglages.
+Future<TexteImporte?> importerFichierTexte({bool corriger = false}) async {
   final f = await openFile(acceptedTypeGroups: const [_typesTexte]);
   if (f == null) return null;
   var texte = await File(f.path).readAsString();
   texte = texte.replaceAll('\r\n', '\n').trim();
   final titre = f.name.replaceAll(RegExp(r'\.[^.]+$'), '');
-  return TexteImporte(titre, texte);
+  final markdown = RegExp(r'\.(md|markdown)$', caseSensitive: false).hasMatch(f.name);
+  return corriger ? _nettoyer(titre, texte, brut: !markdown) : TexteImporte(titre, texte);
+}
+
+/// Colle le texte du presse-papiers, nettoyé selon les corrections automatiques des réglages.
+Future<TexteImporte?> collerAvecCorrections(BuildContext context) async {
+  final donnees = await Clipboard.getData(Clipboard.kTextPlain);
+  final texte = donnees?.text?.trim() ?? '';
+  if (!context.mounted) return null;
+  if (texte.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Le presse-papiers ne contient pas de texte.')));
+    return null;
+  }
+  final titre = await demanderTexte(context, titre: 'Coller avec corrections', libelle: 'Titre', valeur: 'Texte collé');
+  if (titre == null) return null;
+  return _nettoyer(titre, texte, brut: true);
 }
 
 /// Choisit des photos de pages et les fait lire par l'IA.

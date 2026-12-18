@@ -20,7 +20,7 @@ Au **premier lancement**, deux réglages vous sont demandés avant d'arriver à 
 
 Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Notes et idées, Relations, Chronologie, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
 
-**Ce guide** : sur grand écran, le sommaire est à gauche ; sur téléphone, bouton **Sommaire**. Touchez un titre pour y aller. Le champ **Chercher dans le guide** n'affiche que les parties qui contiennent tous les mots tapés (sans tenir compte des accents ni des majuscules), mots surlignés.
+**Ce guide** : sur grand écran, le sommaire est à gauche ; sur téléphone, bouton **Sommaire**. Touchez un titre pour y aller. Le champ **Chercher dans le guide** n'affiche que les parties qui contiennent tous les mots tapés (sans tenir compte des accents ni des majuscules), mots surlignés. Pour chercher une expression exacte, mettez-la entre guillemets : `point de vue` trouve les parties qui contiennent ces trois mots, n'importe où ; `"point de vue"` (ou « point de vue ») ne trouve que l'expression entière.
 
 ![Un roman ouvert : le panneau de gauche et l'éditeur](resource:assets/captures/editeur.png)
 
@@ -173,7 +173,7 @@ Dans Réglages → Écriture, vous pouvez désactiver la grammaire.
 En français, un roman s'écrit avec l'apostrophe courbe **’** (et non l'apostrophe droite ' de la machine à écrire), et avec une **espace insécable** avant ; : ! ? » et après « (elle empêche le signe de partir seul à la ligne). Réglages → Écriture → **Typographie fine** propose trois règles : **apostrophe typographique**, **espaces en trop** (double espace, espace en début de paragraphe) et **espaces insécables**. Pour chacune, deux cases, cochées par défaut :
 
 - **Signaler (Grammalecte)** : les écarts déjà présents dans le texte sont soulignés en bleu, avec la correction au clic droit (si la grammaire est activée).
-- **Corriger pendant la frappe** : la correction se fait d'elle-même pendant que vous tapez ou dictez (' devient ’, la deuxième espace est ignorée, l'espace devant ? devient insécable, ou est ajoutée si vous l'avez oubliée). **Ctrl+Z** annule une correction dont vous ne voulez pas. Les deux-points ne reçoivent d'espace que si vous en tapez une, pour respecter les heures (10:30) et les adresses.
+- **Corriger automatiquement** : la correction se fait d'elle-même pendant que vous tapez ou dictez (' devient ’, la deuxième espace est ignorée, l'espace devant ? devient insécable, ou est ajoutée si vous l'avez oubliée). **Ctrl+Z** annule une correction dont vous ne voulez pas. Les deux-points ne reçoivent d'espace que si vous en tapez une, pour respecter les heures (10:30) et les adresses. Les mêmes corrections servent à **Importer avec corrections** et **Coller avec corrections** (voir *Importer un texte ou une image*).
 
 ## Fiches et Univers
 
@@ -363,7 +363,12 @@ Les chapitres trop longs pour la mémoire de lecture sont lus en plusieurs fois.
 
 ### Importer un texte ou une image
 
-Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle scène) propose aussi **Importer un texte** (fichier .txt ou .md) et **Importer depuis une image** : choisissez une ou plusieurs photos de pages, manuscrites ou imprimées ; l'IA les recopie, vous relisez et corrigez, puis **Créer la scène**. Il faut un modèle qui lit les images.
+Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle scène) propose aussi :
+
+- **Importer un texte** : un fichier .txt ou .md, repris tel quel.
+- **Importer avec corrections** : le même import, mais le texte est nettoyé au passage selon les corrections typographiques cochées dans **Réglages → Écriture → Typographie fine** (« Corriger automatiquement ») : apostrophes courbes, espaces en trop (doubles espaces, espaces et tabulations en début et en fin de ligne), espaces insécables devant ; : ! ? » et après «. Pour un fichier .txt, chaque ligne devient un paragraphe (un fichier .md garde sa mise en forme Markdown). Un message indique combien de caractères ont été corrigés.
+- **Coller avec corrections** : même nettoyage (une ligne = un paragraphe), pour le texte copié dans le presse-papiers (depuis un traitement de texte, un courriel, une page web…) ; Graphiarium demande le titre du chapitre ou de la scène créé.
+- **Importer depuis une image** : choisissez une ou plusieurs photos de pages, manuscrites ou imprimées ; l'IA les recopie, vous relisez et corrigez, puis **Créer la scène**. Il faut un modèle qui lit les images.
 
 ## Exporter le livre
 
