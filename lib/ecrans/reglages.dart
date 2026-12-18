@@ -916,9 +916,27 @@ class _SectionLectureState extends State<_SectionLecture> {
                     : "La voix de synthèse d'Android est utilisée (réglable dans les paramètres d'Android → Synthèse vocale).",
                 style: theme.textTheme.bodySmall)
           else ...[
-            Text("Sur ordinateur, une voix française hors ligne est téléchargée une fois : $tailleVoix (voix Piper « Siwis », données SIWIS de l'université d'Édimbourg, licence CC-BY 4.0).",
-                style: theme.textTheme.bodySmall),
+            Text('Sur ordinateur, la voix française hors ligne choisie est téléchargée une fois.', style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
+            RadioGroup<String>(
+              groupValue: voixChoisie.id,
+              onChanged: (v) async {
+                if (v == null || _avancement != null) return;
+                LectureVoix.instance.liberer();
+                await r.modifier((r) => r.voixLecture = v);
+                final i = await voixInstallee();
+                if (mounted) setState(() => _installee = i);
+              },
+              child: Column(children: [
+                for (final v in voixOrdinateur)
+                  RadioListTile<String>(
+                    value: v.id,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${v.nom} (${v.taille})'),
+                    subtitle: Text(v.description),
+                  ),
+              ]),
+            ),
             if (_avancement != null) ...[
               LinearProgressIndicator(value: _avancement! > 0 ? _avancement : null),
               Row(children: [

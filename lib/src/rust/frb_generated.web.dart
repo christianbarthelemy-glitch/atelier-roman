@@ -94,6 +94,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   IdeeInfo dco_decode_idee_info(dynamic raw);
 
   @protected
+  InfosGguf dco_decode_infos_gguf(dynamic raw);
+
+  @protected
   InfosMateriel dco_decode_infos_materiel(dynamic raw);
 
   @protected
@@ -254,6 +257,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   IdeeInfo sse_decode_idee_info(SseDeserializer deserializer);
+
+  @protected
+  InfosGguf sse_decode_infos_gguf(SseDeserializer deserializer);
 
   @protected
   InfosMateriel sse_decode_infos_materiel(SseDeserializer deserializer);
@@ -443,6 +449,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_idee_info(IdeeInfo self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_infos_gguf(InfosGguf self, SseSerializer serializer);
 
   @protected
   void sse_encode_infos_materiel(InfosMateriel self, SseSerializer serializer);

@@ -63,10 +63,14 @@ class EditeurScene extends StatefulWidget {
     this.sansTitreScene = false,
     this.compacte = false,
     this.onOuvrirPassage,
+    this.onMots,
   });
 
   /// Ouvre une scène (peut-être celle-ci) et y sélectionne un passage.
   final void Function(String scene, String passage)? onOuvrirPassage;
+
+  /// Nombre de mots de la scène, signalé peu après chaque modification (avant l'enregistrement).
+  final void Function(String chemin, int mots)? onMots;
 
   final ProjetInfo projet;
 
@@ -331,7 +335,7 @@ class _EditeurSceneState extends State<EditeurScene> {
         context: context,
         builder: (d) => AlertDialog(
           title: const Text('Lecture à voix haute'),
-          content: const Text('Une voix française hors ligne doit être téléchargée une fois ($tailleVoix). '
+          content: Text('Une voix française hors ligne doit être téléchargée une fois ($tailleVoix). '
               'Ensuite, la lecture fonctionne sans Internet.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Annuler')),
@@ -397,8 +401,13 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   void _compterPourJournal() {
     final c = _controleur;
-    if (c == null || widget.chapitre.horsRecit) return;
-    JournalEcriture.instance.signaler(widget.chemin, compterMots(deltaVersMarkdown(c.document.toDelta().toJson())));
+    if (c == null) return;
+    final mots = compterMots(deltaVersMarkdown(c.document.toDelta().toJson()));
+    if (mounted && mots != _mots) {
+      setState(() => _mots = mots);
+      widget.onMots?.call(widget.chemin, mots);
+    }
+    if (!widget.chapitre.horsRecit) JournalEcriture.instance.signaler(widget.chemin, mots);
   }
 
   /// Sauvegarde automatique : après une pause de frappe, ou au plus tard après
@@ -427,11 +436,14 @@ class _EditeurSceneState extends State<EditeurScene> {
         corps: corps,
       );
       Modifications.instance.enregistre(this);
-      if (!mounted) return;
-      setState(() {
-        _etat = _Etat.enregistre;
-        _mots = compterMots(corps);
-      });
+      if (mounted) {
+        setState(() {
+          _etat = _Etat.enregistre;
+          _mots = compterMots(corps);
+        });
+      }
+      // Même après la fermeture de la scène (passage à une autre) : l'arbre doit
+      // montrer les nouveaux nombres de mots.
       widget.onModifie();
     } catch (e) {
       if (mounted) setState(() => _etat = _Etat.erreur);

@@ -39,6 +39,129 @@ pub fn architectures_prises_en_charge() -> Vec<String> {
     include_str!("../../architectures.txt").lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
 }
 
+/// En-tête d'un fichier GGUF, lu sans charger le modèle.
+pub struct InfosGguf {
+    /// Famille du modèle (`general.architecture`), « clip » pour une projection d'images.
+    pub architecture: String,
+    pub nom: String,
+    /// Nombre de morceaux (`split.count`) : 1 pour un fichier entier.
+    pub morceaux: u32,
+    /// Type de projection d'images (`clip.projector_type`), vide sinon.
+    pub projection: String,
+}
+
+/// Lit l'en-tête d'un fichier GGUF (familles, nom, découpage) sans le charger.
+pub fn infos_gguf(chemin: String) -> Result<InfosGguf, String> {
+    lire_en_tete_gguf(Path::new(&chemin)).map_err(|e| format!("en-tête GGUF illisible : {e}"))
+}
+
+fn lire_en_tete_gguf(chemin: &Path) -> std::io::Result<InfosGguf> {
+    use std::io::{BufReader, Error, ErrorKind, Read};
+    let mut f = BufReader::new(std::fs::File::open(chemin)?);
+    fn u32_(f: &mut impl Read) -> std::io::Result<u32> {
+        let mut b = [0u8; 4];
+        f.read_exact(&mut b)?;
+        Ok(u32::from_le_bytes(b))
+    }
+    fn u64_(f: &mut impl Read) -> std::io::Result<u64> {
+        let mut b = [0u8; 8];
+        f.read_exact(&mut b)?;
+        Ok(u64::from_le_bytes(b))
+    }
+    fn chaine(f: &mut impl Read) -> std::io::Result<String> {
+        let n = u64_(f)?;
+        if n > 1 << 24 {
+            return Err(Error::new(ErrorKind::InvalidData, "chaîne trop longue"));
+        }
+        let mut b = vec![0u8; n as usize];
+        f.read_exact(&mut b)?;
+        Ok(String::from_utf8_lossy(&b).into_owned())
+    }
+    fn sauter(f: &mut impl Read, n: u64) -> std::io::Result<()> {
+        std::io::copy(&mut f.take(n), &mut std::io::sink()).map(|_| ())
+    }
+    // Valeur d'un type donné : renvoie le texte (chaîne) ou l'entier, sinon la saute.
+    fn valeur(f: &mut impl Read, t: u32) -> std::io::Result<(Option<String>, Option<u64>)> {
+        Ok(match t {
+            0 | 1 | 7 => {
+                let mut b = [0u8; 1];
+                f.read_exact(&mut b)?;
+                (None, Some(b[0] as u64))
+            }
+            2 | 3 => {
+                let mut b = [0u8; 2];
+                f.read_exact(&mut b)?;
+                (None, Some(u16::from_le_bytes(b) as u64))
+            }
+            4 | 5 | 6 => (None, Some(u32_(f)? as u64)),
+            8 => (Some(chaine(f)?), None),
+            9 => {
+                let te = u32_(f)?;
+                let n = u64_(f)?;
+                for _ in 0..n {
+                    valeur(f, te)?;
+                }
+                (None, None)
+            }
+            10 | 11 | 12 => (None, Some(u64_(f)?)),
+            _ => return Err(Error::new(ErrorKind::InvalidData, format!("type de valeur inconnu {t}"))),
+        })
+    }
+    let mut magie = [0u8; 4];
+    f.read_exact(&mut magie)?;
+    if &magie != b"GGUF" {
+        return Err(Error::new(ErrorKind::InvalidData, "ce n'est pas un fichier GGUF"));
+    }
+    let version = u32_(&mut f)?;
+    if version < 2 {
+        return Err(Error::new(ErrorKind::InvalidData, "version GGUF trop ancienne"));
+    }
+    let _tenseurs = u64_(&mut f)?;
+    let paires = u64_(&mut f)?;
+    let mut infos = InfosGguf { architecture: String::new(), nom: String::new(), morceaux: 1, projection: String::new() };
+    for _ in 0..paires {
+        let cle = chaine(&mut f)?;
+        let t = u32_(&mut f)?;
+        // Les grands tableaux (vocabulaire) sont sautés sans être lus un à un quand c'est possible.
+        if t == 9 {
+            let te = u32_(&mut f)?;
+            let n = u64_(&mut f)?;
+            let largeur = match te {
+                0 | 1 | 7 => Some(1),
+                2 | 3 => Some(2),
+                4 | 5 | 6 => Some(4),
+                10 | 11 | 12 => Some(8),
+                _ => None,
+            };
+            match largeur {
+                Some(l) => sauter(&mut f, n * l)?,
+                None => {
+                    for _ in 0..n {
+                        valeur(&mut f, te)?;
+                    }
+                }
+            }
+            continue;
+        }
+        let (texte, entier) = valeur(&mut f, t)?;
+        match cle.as_str() {
+            "general.architecture" => infos.architecture = texte.unwrap_or_default(),
+            "general.name" => infos.nom = texte.unwrap_or_default(),
+            "split.count" => infos.morceaux = entier.unwrap_or(1) as u32,
+            "clip.projector_type" | "clip.vision.projector_type" if infos.projection.is_empty() => {
+                infos.projection = texte.unwrap_or_default()
+            }
+            _ => {}
+        }
+    }
+    Ok(infos)
+}
+
+/// Types de projection d'images (fichiers « mmproj ») que cette version sait lire.
+pub fn projections_prises_en_charge() -> Vec<String> {
+    include_str!("../../projections.txt").lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect()
+}
+
 /// Ce qu'on sait du modèle chargé.
 pub struct InfosModele {
     pub nom: String,
@@ -152,3 +275,49 @@ pub fn annuler_telechargement_ia() {
     ANNULER_TELECHARGEMENT.store(true, Ordering::SeqCst);
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn chaine(b: &mut Vec<u8>, s: &str) {
+        b.extend((s.len() as u64).to_le_bytes());
+        b.extend(s.as_bytes());
+    }
+
+    #[test]
+    fn en_tete_gguf() {
+        let mut b = b"GGUF".to_vec();
+        b.extend(3u32.to_le_bytes());
+        b.extend(0u64.to_le_bytes()); // tenseurs
+        b.extend(5u64.to_le_bytes()); // paires
+        chaine(&mut b, "general.architecture");
+        b.extend(8u32.to_le_bytes());
+        chaine(&mut b, "qwen4moe");
+        chaine(&mut b, "tokenizer.ggml.tokens"); // tableau de chaînes
+        b.extend(9u32.to_le_bytes());
+        b.extend(8u32.to_le_bytes());
+        b.extend(2u64.to_le_bytes());
+        chaine(&mut b, "a");
+        chaine(&mut b, "bc");
+        chaine(&mut b, "tokenizer.ggml.scores"); // tableau de f32
+        b.extend(9u32.to_le_bytes());
+        b.extend(6u32.to_le_bytes());
+        b.extend(2u64.to_le_bytes());
+        b.extend([0u8; 8]);
+        chaine(&mut b, "split.count");
+        b.extend(2u32.to_le_bytes()); // u16
+        b.extend(2u16.to_le_bytes());
+        chaine(&mut b, "general.name");
+        b.extend(8u32.to_le_bytes());
+        chaine(&mut b, "Essai");
+        let f = std::env::temp_dir().join("graphiarium-essai.gguf");
+        std::fs::write(&f, &b).unwrap();
+        let i = infos_gguf(f.to_string_lossy().into_owned()).unwrap();
+        assert_eq!(i.architecture, "qwen4moe");
+        assert_eq!(i.nom, "Essai");
+        assert_eq!(i.morceaux, 2);
+        std::fs::write(&f, b"PASGGUF").unwrap();
+        assert!(infos_gguf(f.to_string_lossy().into_owned()).is_err());
+    }
+}

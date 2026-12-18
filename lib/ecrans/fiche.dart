@@ -745,38 +745,48 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
             _champEpoque(theme),
             const SizedBox(height: 16),
             if (_estPersonnage && _qa.isNotEmpty) ...[_sectionQa(theme), const SizedBox(height: 16)],
-            // Les relations d'abord : elles se voient sans faire défiler la fiche.
-            Card.outlined(
-              margin: EdgeInsets.zero,
-              child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 8, 8), child: _sectionRelations(theme)),
-            ),
-            const SizedBox(height: 20),
-            if (modele != null && modele.onglets.isNotEmpty) ...[
-              DefaultTabController(
-                length: modele.onglets.length,
-                initialIndex: _onglet.clamp(0, modele.onglets.length - 1),
-                child: TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  onTap: (i) => setState(() => _onglet = i),
-                  tabs: [for (final o in modele.onglets) Tab(text: o)],
+            // Les relations sont dans le dernier onglet, même quand le modèle n'en définit pas.
+            Builder(builder: (context) {
+              final onglets = [if (modele != null && modele.onglets.isNotEmpty) ...modele.onglets else 'Fiche'];
+              final relations = onglets.length;
+              final courant = _onglet.clamp(0, relations);
+              final n = _relations.length +
+                  _toutesRelations.where((r) => r.vers == widget.chemin && r.de != widget.chemin).length;
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                DefaultTabController(
+                  key: ValueKey('onglets-${onglets.length}'),
+                  length: relations + 1,
+                  initialIndex: courant,
+                  child: TabBar(
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    onTap: (i) => setState(() => _onglet = i),
+                    tabs: [for (final o in onglets) Tab(text: o), Tab(text: n > 0 ? 'Relations ($n)' : 'Relations')],
+                  ),
                 ),
-              ),
-              const SizedBox(height: 20),
-              for (final champ in modele.champsDe(modele.onglets[_onglet.clamp(0, modele.onglets.length - 1)])) ...[
-                _champ(champ),
-                const SizedBox(height: 16),
-              ],
-            ] else if (modele != null)
-              for (final champ in modele.champs) ...[_champ(champ), const SizedBox(height: 16)],
-            TextField(
-              controller: _notes,
-              decoration: const InputDecoration(labelText: 'Notes libres', border: OutlineInputBorder(), alignLabelWithHint: true),
-              minLines: 6,
-              maxLines: null,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => _planifier(),
-            ),
+                const SizedBox(height: 20),
+                if (courant == relations)
+                  Card.outlined(
+                    margin: EdgeInsets.zero,
+                    child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 8, 8), child: _sectionRelations(theme)),
+                  )
+                else ...[
+                  if (modele != null)
+                    for (final champ in modele.onglets.isEmpty ? modele.champs : modele.champsDe(onglets[courant])) ...[
+                      _champ(champ),
+                      const SizedBox(height: 16),
+                    ],
+                  TextField(
+                      controller: _notes,
+                      decoration: const InputDecoration(labelText: 'Notes libres', border: OutlineInputBorder(), alignLabelWithHint: true),
+                      minLines: 6,
+                      maxLines: null,
+                      textCapitalization: TextCapitalization.sentences,
+                      onChanged: (_) => _planifier(),
+                    ),
+                ],
+              ]);
+            }),
             const SizedBox(height: 16),
             Text(
               _type?.source == 'roman'

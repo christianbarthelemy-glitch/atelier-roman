@@ -213,6 +213,25 @@ class _EcranProjetState extends State<EcranProjet> {
     return false;
   }
 
+  /// Nombre de mots d'une scène en cours de frappe : affiché tout de suite dans l'arbre,
+  /// sans attendre l'enregistrement.
+  void _motsEnDirect(String chemin, int mots) {
+    if (!mounted) return;
+    for (final ch in _projet.chapitres) {
+      final i = ch.scenes.indexWhere((s) => s.chemin == chemin);
+      if (i < 0) continue;
+      final s = ch.scenes[i];
+      if (s.mots == mots) return;
+      try {
+        ch.scenes[i] = SceneInfo(chemin: s.chemin, titre: s.titre, statut: s.statut, etiquettes: s.etiquettes, mots: mots);
+      } on UnsupportedError {
+        return;
+      }
+      setState(() {});
+      return;
+    }
+  }
+
   Future<void> _recharger() async {
     try {
       final p = await ouvrirRoman(_projet.racine);
@@ -999,6 +1018,7 @@ class _EcranProjetState extends State<EcranProjet> {
         onOuvrirPassage: _ouvrirPassage,
         chemin: s.chemin,
         onModifie: _recharger,
+        onMots: _motsEnDirect,
         onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
       ),
       Genre.analyse => EcranAnalyse(

@@ -7,12 +7,22 @@ import '../frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `lire_en_tete_gguf`
+
 Future<InfosMateriel> infosMateriel() =>
     RustLib.instance.api.crateApiIaInfosMateriel();
 
 /// Familles de modèles (« architectures ») que cette version de llama.cpp sait exécuter.
 Future<List<String>> architecturesPrisesEnCharge() =>
     RustLib.instance.api.crateApiIaArchitecturesPrisesEnCharge();
+
+/// Lit l'en-tête d'un fichier GGUF (familles, nom, découpage) sans le charger.
+Future<InfosGguf> infosGguf({required String chemin}) =>
+    RustLib.instance.api.crateApiIaInfosGguf(chemin: chemin);
+
+/// Types de projection d'images (fichiers « mmproj ») que cette version sait lire.
+Future<List<String>> projectionsPrisesEnCharge() =>
+    RustLib.instance.api.crateApiIaProjectionsPrisesEnCharge();
 
 /// Charge un modèle GGUF (et sa projection d'images « mmproj » s'il y en a une).
 /// `contexte` : mémoire de lecture, en jetons (4096, 8192…).
@@ -131,6 +141,43 @@ class FragmentIa {
           fini == other.fini &&
           erreur == other.erreur &&
           jetonsConsigne == other.jetonsConsigne;
+}
+
+/// En-tête d'un fichier GGUF, lu sans charger le modèle.
+class InfosGguf {
+  /// Famille du modèle (`general.architecture`), « clip » pour une projection d'images.
+  final String architecture;
+  final String nom;
+
+  /// Nombre de morceaux (`split.count`) : 1 pour un fichier entier.
+  final int morceaux;
+
+  /// Type de projection d'images (`clip.projector_type`), vide sinon.
+  final String projection;
+
+  const InfosGguf({
+    required this.architecture,
+    required this.nom,
+    required this.morceaux,
+    required this.projection,
+  });
+
+  @override
+  int get hashCode =>
+      architecture.hashCode ^
+      nom.hashCode ^
+      morceaux.hashCode ^
+      projection.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is InfosGguf &&
+          runtimeType == other.runtimeType &&
+          architecture == other.architecture &&
+          nom == other.nom &&
+          morceaux == other.morceaux &&
+          projection == other.projection;
 }
 
 /// Mémoire et processeur de l'appareil, pour juger si un modèle peut tourner.
