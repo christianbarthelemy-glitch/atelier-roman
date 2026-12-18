@@ -18,6 +18,7 @@ import 'chronologie.dart';
 import 'conflits.dart';
 import 'idees.dart';
 import 'objectifs.dart';
+import 'panneau_parties.dart';
 import 'plan.dart';
 import 'cartes.dart';
 import 'lexique.dart';
@@ -558,11 +559,23 @@ class _EcranProjetState extends State<EcranProjet> {
     }
   }
 
-  Widget _arborescence(BuildContext context) {
+  Widget _arborescence(BuildContext context) => ListView(children: [..._partieManuscrit(context), ..._partieUnivers(context)]);
+
+  /// Panneau de gauche sur grand écran et dans le tiroir : trois parties redimensionnables.
+  Widget _panneau(BuildContext context) {
+    Widget colonne(List<Widget> enfants) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: enfants);
+    return PanneauParties(parties: [
+      colonne(_partieManuscrit(context)),
+      colonne(_partieUnivers(context)),
+      _piedPanneau(context),
+    ]);
+  }
+
+  List<Widget> _partieManuscrit(BuildContext context) {
     final theme = Theme.of(context);
     final total = _projet.chapitres.expand((c) => c.scenes).fold<int>(0, (n, s) => n + s.mots);
-    return ListView(
-      children: [
+    return [
         ListTile(
           title: Text(_projet.titre, style: theme.textTheme.titleMedium),
           subtitle: Text('$total mots'),
@@ -582,9 +595,15 @@ class _EcranProjetState extends State<EcranProjet> {
           onSupprimer: _supprimerElement,
           onStructure: _changerStructure,
         ),
+    ];
+  }
+
+  List<Widget> _partieUnivers(BuildContext context) {
+    final theme = Theme.of(context);
+    return [
         // Univers : les fiches, rangées par type, chaque type fermé par défaut.
         Padding(
-          padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
           child: Row(
             children: [
               IconButton(
@@ -648,8 +667,7 @@ class _EcranProjetState extends State<EcranProjet> {
                 ),
           ],
         const SizedBox(height: 24),
-      ],
-    );
+    ];
   }
 
   Future<void> _reglages([OngletReglages onglet = OngletReglages.roman]) async {
@@ -996,9 +1014,7 @@ class _EcranProjetState extends State<EcranProjet> {
               child: SafeArea(
                 child: Column(
                   children: [
-                    Expanded(child: _arborescence(context)),
-                    const Divider(height: 1),
-                    _piedPanneau(context),
+                    Expanded(child: _panneau(context)),
                   ],
                 ),
               ),
@@ -1022,9 +1038,7 @@ class _EcranProjetState extends State<EcranProjet> {
                                 onPressed: () => Navigator.of(context).maybePop(),
                               ),
                             ),
-                            Expanded(child: _arborescence(context)),
-                            const Divider(height: 1),
-                            _piedPanneau(context),
+                            Expanded(child: _panneau(context)),
                           ],
                         ),
                       ),

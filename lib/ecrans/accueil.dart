@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -431,18 +432,24 @@ class _EcranAccueilState extends State<EcranAccueil> {
                       child: Row(
                         children: [
                           Icon(
-                            s.etat == EtatSynchro.erreur ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
+                            switch (s.etat) {
+                              EtatSynchro.erreur => Icons.cloud_off_outlined,
+                              EtatSynchro.enCours => Icons.cloud_sync_outlined,
+                              _ => Icons.cloud_done_outlined,
+                            },
                             size: 18,
                             color: s.etat == EtatSynchro.erreur ? Theme.of(context).colorScheme.error : null,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
-                            child: Text(
-                              '${s.compte.nextcloud ? 'Nextcloud' : 'Cloud'} : ${s.resume}',
-                              style: texte.bodySmall,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
+                            child: s.etat == EtatSynchro.enCours
+                                ? const _AvancementSynchro()
+                                : Text(
+                                    '${s.compte.nextcloud ? 'Nextcloud' : 'Cloud'} : ${s.resume}',
+                                    style: texte.bodySmall,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                           ),
                           TextButton.icon(
                             onPressed: s.etat == EtatSynchro.enCours ? null : () => _synchroniser(complete: true, demandee: true),
@@ -650,4 +657,46 @@ class _DialogueRenommerState extends State<_DialogueRenommer> {
       FilledButton(onPressed: _valider, child: const Text('Renommer')),
     ],
   );
+}
+
+/// Avancement de la synchronisation en cours, sous le titre de l'accueil.
+class _AvancementSynchro extends StatefulWidget {
+  const _AvancementSynchro();
+
+  @override
+  State<_AvancementSynchro> createState() => _AvancementSynchroState();
+}
+
+class _AvancementSynchroState extends State<_AvancementSynchro> {
+  (int, int) _avancement = (0, 0);
+  late final Timer _minuterie = Timer.periodic(const Duration(milliseconds: 200), (_) {
+    if (mounted) setState(() => _avancement = Synchro.instance.avancement);
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _minuterie;
+  }
+
+  @override
+  void dispose() {
+    _minuterie.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (faits, total) = _avancement;
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(
+        total == 0
+            ? 'Synchronisation : lecture de la liste…'
+            : 'Synchronisation : fichier $faits sur $total',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 4),
+      LinearProgressIndicator(value: total == 0 ? null : faits / total),
+    ]);
+  }
 }

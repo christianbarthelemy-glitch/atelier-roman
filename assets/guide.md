@@ -21,6 +21,8 @@ Au **premier lancement**, deux réglages vous sont demandés avant d'arriver à 
 
 Dans un roman, le **panneau de gauche** liste le **Manuscrit** (livres, chapitres et scènes), puis l'**Univers** (les fiches, rangées par type). Sur téléphone, il s'ouvre avec le bouton ☰ en haut à gauche. En bas du panneau : Plan du roman, Notes et idées, Relations, Cartes, Lexique, Chronologie, Objectifs et statistiques, Analyse, Assistant IA (le cercle « IA »), Aperçu du livre, Exporter le livre, Réglages et Aide (?).
 
+Sur ordinateur et tablette, le panneau a **trois parties** : Manuscrit, Univers, et les fonctions (Plan du roman… Réglages). Glissez la **poignée** (le petit trait) entre deux parties pour changer leur hauteur ; chaque partie a son ascenseur quand son contenu dépasse. Ces hauteurs, comme la **taille de la fenêtre** (et si elle était agrandie), sont retenues pour la prochaine ouverture sur le même ordinateur.
+
 **Ce guide** : sur grand écran, le sommaire est à gauche ; sur téléphone, bouton **Sommaire**. Touchez un titre pour y aller. Le champ **Chercher dans le guide** n'affiche que les parties qui contiennent tous les mots tapés (sans tenir compte des accents ni des majuscules), mots surlignés. Pour chercher une expression exacte, mettez-la entre guillemets : `point de vue` trouve les parties qui contiennent ces trois mots, n'importe où ; `"point de vue"` (ou « point de vue ») ne trouve que l'expression entière.
 
 ![Un roman ouvert : le panneau de gauche et l'éditeur](resource:assets/captures/editeur.png)
@@ -434,6 +436,8 @@ Elle copie vos romans dans un dossier de votre cloud et récupère ce que vous a
 
 - **Nextcloud** : il suffit de l'adresse du site.
 - **Autre cloud WebDAV** : tout service qui propose le WebDAV, par exemple pCloud (`https://webdav.pcloud.com`, ou `https://ewebdav.pcloud.com` pour un compte européen), Koofr (`https://app.koofr.net/dav/Koofr`, avec un mot de passe créé dans Koofr → Préférences → Mots de passe), kDrive d'Infomaniak, ownCloud ou un NAS Synology. Donnez l'**adresse WebDAV** indiquée dans l'aide du service, votre identifiant et votre mot de passe. Google Drive, OneDrive et Dropbox ne proposent pas le WebDAV.
+
+Pendant une synchronisation lancée depuis l'écran d'accueil (bouton **Synchroniser**), une barre sous le titre montre l'avancement, fichier par fichier.
 
 Avec Nextcloud :
 

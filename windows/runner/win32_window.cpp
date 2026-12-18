@@ -5,6 +5,9 @@
 
 #include "resource.h"
 
+#include <cstdio>
+#include <string>
+
 namespace {
 
 /// Window attribute that enables dark mode window decorations.
@@ -150,7 +153,56 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  const bool maximize = maximize_on_show_;
+  maximize_on_show_ = false;
+  return ShowWindow(window_handle_, maximize ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
+}
+
+namespace {
+
+std::wstring SizeFilePath() {
+  wchar_t appdata[MAX_PATH];
+  const DWORD n = GetEnvironmentVariableW(L"APPDATA", appdata, MAX_PATH);
+  if (n == 0 || n >= MAX_PATH) return L"";
+  return std::wstring(appdata) + L"\\Graphiarium\\fenetre";
+}
+
+}  // namespace
+
+// static
+bool Win32Window::ReadSavedSize(Size* size, bool* maximized) {
+  const std::wstring path = SizeFilePath();
+  if (path.empty()) return false;
+  FILE* file = nullptr;
+  if (_wfopen_s(&file, path.c_str(), L"r") != 0 || file == nullptr) return false;
+  int width = 0, height = 0, max = 0;
+  const int read = fscanf_s(file, "%d %d %d", &width, &height, &max);
+  fclose(file);
+  if (read < 2 || width < 400 || height < 300 || width > 10000 || height > 10000) return false;
+  size->width = static_cast<unsigned int>(width);
+  size->height = static_cast<unsigned int>(height);
+  *maximized = max != 0;
+  return true;
+}
+
+void Win32Window::SaveSize(HWND hwnd) {
+  const std::wstring path = SizeFilePath();
+  if (path.empty()) return;
+  WINDOWPLACEMENT placement;
+  ZeroMemory(&placement, sizeof(placement));
+  placement.length = sizeof(placement);
+  if (!GetWindowPlacement(hwnd, &placement)) return;
+  const UINT dpi = FlutterDesktopGetDpiForMonitor(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST));
+  const double scale = dpi > 0 ? dpi / 96.0 : 1.0;
+  const RECT& r = placement.rcNormalPosition;
+  const int width = static_cast<int>((r.right - r.left) / scale + 0.5);
+  const int height = static_cast<int>((r.bottom - r.top) / scale + 0.5);
+  const std::wstring folder = path.substr(0, path.find_last_of(L'\\'));
+  CreateDirectoryW(folder.c_str(), nullptr);
+  FILE* file = nullptr;
+  if (_wfopen_s(&file, path.c_str(), L"w") != 0 || file == nullptr) return;
+  fprintf(file, "%d %d %d\n", width, height, placement.showCmd == SW_SHOWMAXIMIZED ? 1 : 0);
+  fclose(file);
 }
 
 // static
@@ -180,6 +232,7 @@ Win32Window::MessageHandler(HWND hwnd,
                             LPARAM const lparam) noexcept {
   switch (message) {
     case WM_DESTROY:
+      SaveSize(hwnd);
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {

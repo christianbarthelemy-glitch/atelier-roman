@@ -1,5 +1,7 @@
 #include "my_application.h"
 
+#include <cstdio>
+
 #include <flutter_linux/flutter_linux.h>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -10,6 +12,46 @@ struct _MyApplication {
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
+
+// Taille de la fenêtre retenue d'une ouverture à l'autre, dans ~/.config/graphiarium/fenetre :
+// « largeur hauteur agrandie » (taille hors agrandissement, en pixels logiques).
+static gint largeur_fenetre = 1280;
+static gint hauteur_fenetre = 820;
+
+static gchar* fichier_fenetre() {
+  return g_build_filename(g_get_user_config_dir(), "graphiarium", "fenetre", nullptr);
+}
+
+static void lire_taille_fenetre(gboolean* agrandie) {
+  g_autofree gchar* chemin = fichier_fenetre();
+  g_autofree gchar* contenu = nullptr;
+  *agrandie = FALSE;
+  if (!g_file_get_contents(chemin, &contenu, nullptr, nullptr)) return;
+  gint l = 0, h = 0, m = 0;
+  if (sscanf(contenu, "%d %d %d", &l, &h, &m) >= 2 && l >= 400 && h >= 300 && l <= 10000 && h <= 10000) {
+    largeur_fenetre = l;
+    hauteur_fenetre = h;
+    *agrandie = m != 0;
+  }
+}
+
+static gboolean configure_cb(GtkWidget* widget, GdkEvent* event, gpointer data) {
+  GtkWindow* window = GTK_WINDOW(widget);
+  if (!gtk_window_is_maximized(window)) {
+    gtk_window_get_size(window, &largeur_fenetre, &hauteur_fenetre);
+  }
+  return FALSE;
+}
+
+static gboolean delete_cb(GtkWidget* widget, GdkEvent* event, gpointer data) {
+  g_autofree gchar* chemin = fichier_fenetre();
+  g_autofree gchar* dossier = g_path_get_dirname(chemin);
+  g_mkdir_with_parents(dossier, 0700);
+  g_autofree gchar* contenu = g_strdup_printf("%d %d %d\n", largeur_fenetre, hauteur_fenetre,
+                                              gtk_window_is_maximized(GTK_WINDOW(widget)) ? 1 : 0);
+  g_file_set_contents(chemin, contenu, -1, nullptr);
+  return FALSE;  // la fermeture continue (Graphiarium peut encore demander d'enregistrer)
+}
 
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
@@ -22,7 +64,12 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 820);
+  gboolean agrandie = FALSE;
+  lire_taille_fenetre(&agrandie);
+  gtk_window_set_default_size(window, largeur_fenetre, hauteur_fenetre);
+  if (agrandie) gtk_window_maximize(window);
+  g_signal_connect(window, "configure-event", G_CALLBACK(configure_cb), nullptr);
+  g_signal_connect(window, "delete-event", G_CALLBACK(delete_cb), nullptr);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
