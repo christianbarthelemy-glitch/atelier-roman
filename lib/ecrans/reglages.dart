@@ -307,7 +307,9 @@ class _EcritureState extends State<_Ecriture> {
       ]),
       _section(context, 'Typographie fine',
           aide: 'Pour chaque règle : la signaler par Grammalecte (soulignement bleu, si le correcteur de grammaire '
-              'est actif) et la corriger d\'elle-même pendant la frappe et la dictée (Ctrl+Z annule une correction).',
+              'est actif) et la corriger d\'elle-même pendant la frappe et la dictée (Ctrl+Z annule une correction). '
+              'Les corrections cochées servent aussi à « Importer avec corrections » et « Coller avec corrections » '
+              '(menu + du manuscrit).',
           [
             for (final MapEntry(key: regle, value: (titre, explication)) in reglesTypographie.entries)
               Padding(
@@ -320,7 +322,7 @@ class _EcritureState extends State<_Ecriture> {
                       r.modifier((r) => r.typoVerifier[regle] = v);
                       definirTypographie(active: r.typographieVerifiee);
                     } : null),
-                    _caseTypo('Corriger pendant la frappe', r.typoCorriger[regle]!,
+                    _caseTypo('Corriger automatiquement', r.typoCorriger[regle]!,
                         (v) => r.modifier((r) => r.typoCorriger[regle] = v)),
                   ]),
                 ]),

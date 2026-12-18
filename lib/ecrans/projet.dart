@@ -294,19 +294,41 @@ class _EcranProjetState extends State<EcranProjet> {
         }
       case 'vide':
         await _nouvelleScene(chapitre);
-      case 'texte':
-        final t = await importerFichierTexte();
-        if (t != null) await _sceneImportee(chapitre, t);
-      case 'image':
-        final t = await importerDepuisImages(context);
+      default:
+        final t = await _texteAImporter(choix);
         if (t != null) await _sceneImportee(chapitre, t);
     }
   }
 
-  /// Menu « + » du manuscrit : chapitre vide, ou chapitre créé depuis un texte ou une image.
+  /// Texte à importer selon l'entrée choisie dans un menu « + ».
+  Future<TexteImporte?> _texteAImporter(String choix) async {
+    final TexteImporte? t;
+    if (choix == 'texte' || choix == 'texte-corrige') {
+      t = await importerFichierTexte(corriger: choix == 'texte-corrige');
+    } else if (choix == 'coller') {
+      t = await collerAvecCorrections(context);
+    } else {
+      t = await importerDepuisImages(context);
+    }
+    final n = t?.corrections;
+    if (n != null && mounted) {
+      final actives = Reglages.instance.typoCorriger.values.any((v) => v);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(!actives
+            ? 'Aucune correction automatique n\'est activée (Réglages → Écriture) : texte importé tel quel.'
+            : n == 0
+                ? 'Texte importé : aucune correction typographique nécessaire.'
+                : 'Texte importé : $n caractère${n > 1 ? 's' : ''} corrigé${n > 1 ? 's' : ''}.'),
+      ));
+    }
+    return t;
+  }
+
+  /// Menu « + » du manuscrit : chapitre vide, ou chapitre créé depuis un texte (fichier ou
+  /// presse-papiers, corrigé ou non) ou une image.
   Future<void> _ajouterChapitre(String choix, [String parent = '']) async {
     if (choix == 'vide') return _nouveauChapitre(parent);
-    final t = choix == 'texte' ? await importerFichierTexte() : await importerDepuisImages(context);
+    final t = await _texteAImporter(choix);
     if (t == null) return;
     try {
       final ch = await creerChapitreDans(racine: _projet.racine, parent: parent, titre: t.titre);
@@ -487,6 +509,14 @@ class _EcranProjetState extends State<EcranProjet> {
     const PopupMenuItem(
       value: 'texte',
       child: ListTile(leading: Icon(Icons.description_outlined), title: Text('Importer un texte'), dense: true),
+    ),
+    const PopupMenuItem(
+      value: 'texte-corrige',
+      child: ListTile(leading: Icon(Icons.auto_fix_high), title: Text('Importer avec corrections'), dense: true),
+    ),
+    const PopupMenuItem(
+      value: 'coller',
+      child: ListTile(leading: Icon(Icons.content_paste_go), title: Text('Coller avec corrections'), dense: true),
     ),
     const PopupMenuItem(
       value: 'image',

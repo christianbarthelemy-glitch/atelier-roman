@@ -54,3 +54,45 @@ String corrigerTexte(String t, Map<String, bool> regles) {
   }
   return t;
 }
+
+/// Nettoie un texte importé (fichier ou presse-papiers) selon les règles activées :
+/// en plus de [corrigerTexte], les espaces et tabulations en début et en fin de ligne
+/// sont retirées (règle « esp »). Avec [lignesParagraphes] (texte brut, presse-papiers),
+/// chaque ligne devient un paragraphe : sinon le Markdown les fondrait en un seul.
+String corrigerImport(String t, Map<String, bool> regles, {bool lignesParagraphes = false}) {
+  t = t.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  if (lignesParagraphes) {
+    t = t.split(RegExp(r'\n(?:[ \t\u00a0\u202f]*\n)*')).join('\n\n');
+  }
+  if (regles['esp'] == true) {
+    t = t
+        .split('\n')
+        .map((l) => l.replaceAll('\t', ' ').replaceAll(RegExp('^[ \u00a0\u202f]+|[ \u00a0\u202f]+\$'), ''))
+        .join('\n');
+  }
+  return corrigerTexte(t, regles);
+}
+
+/// Nombre de caractères différents entre [avant] et [apres] (approximation du nombre
+/// de corrections, pour l'annoncer à l'utilisateur).
+int nombreCorrections(String avant, String apres) {
+  var n = 0, i = 0, j = 0;
+  while (i < avant.length && j < apres.length) {
+    if (avant[i] == apres[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    n++;
+    // Caractère remplacé, ajouté ou retiré : on se recale sur le suivant identique.
+    if (i + 1 < avant.length && j + 1 < apres.length && avant[i + 1] == apres[j + 1]) {
+      i++;
+      j++;
+    } else if (j + 1 < apres.length && avant[i] == apres[j + 1]) {
+      j++;
+    } else {
+      i++;
+    }
+  }
+  return n + (avant.length - i) + (apres.length - j);
+}
