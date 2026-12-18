@@ -8,6 +8,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../modele.dart';
+import '../scenes.dart';
 import '../src/rust/api/projet.dart';
 import '../stockage.dart';
 import 'saisie.dart';
@@ -201,7 +202,7 @@ class _EditeurModelesState extends State<EditeurModeles> {
         for (final id in _ids)
           ListTile(
             selected: id == _id,
-            leading: const Icon(Icons.badge_outlined),
+            leading: Icon(id == idModeleScene ? Icons.movie_outlined : Icons.badge_outlined),
             title: Text((_json(id)?['title'] as String?) ?? id),
             subtitle: _portee == Portee.roman
                 ? Text(_propreAuRoman(id) ? 'Propre à ce roman' : "De l'application", style: theme.textTheme.bodySmall)
@@ -233,6 +234,16 @@ class _EditeurModelesState extends State<EditeurModeles> {
       key: ValueKey('$_portee/$id'),
       padding: const EdgeInsets.all(16),
       children: [
+        if (id == idModeleScene)
+          Card(
+            color: theme.colorScheme.tertiaryContainer,
+            child: const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text("Modèle particulier : il définit la fiche de chaque scène (bouton « Fiche de scène » au-dessus "
+                  "du texte), pas un type de fiche. Ajoutez, renommez ou retirez ses champs comme pour une fiche ; "
+                  "les valeurs sont rangées dans l'en-tête de chaque scène."),
+            ),
+          ),
         if (herite)
           Card(
             color: theme.colorScheme.secondaryContainer,

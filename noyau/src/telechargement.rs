@@ -72,10 +72,18 @@ fn mettre_en_place(provisoire: &Path, dossier: &Path) -> Resultat<()> {
 pub fn installer_archive(url: &str, dossier: &Path, garder: &dyn Fn(&str) -> bool, progression: Progression) -> Resultat<Vec<String>> {
     let (corps, total) = ouvrir(url)?;
     let compteur = Compteur { interieur: corps, recus: 0, total, dernier: Instant::now(), progression };
-    extraire(compteur, dossier, garder)
+    extraire(compteur, dossier, garder, false)
 }
 
-fn extraire(source: impl Read, dossier: &Path, garder: &dyn Fn(&str) -> bool) -> Resultat<Vec<String>> {
+/// Comme `installer_archive`, mais garde tous les fichiers et leurs sous-dossiers (sans le
+/// dossier de tête de l'archive) : pour les voix, qui ont besoin de `espeak-ng-data/`.
+pub fn installer_archive_complete(url: &str, dossier: &Path, progression: Progression) -> Resultat<Vec<String>> {
+    let (corps, total) = ouvrir(url)?;
+    let compteur = Compteur { interieur: corps, recus: 0, total, dernier: Instant::now(), progression };
+    extraire(compteur, dossier, &|_| true, true)
+}
+
+fn extraire(source: impl Read, dossier: &Path, garder: &dyn Fn(&str) -> bool, arborescence: bool) -> Resultat<Vec<String>> {
     let provisoire = dossier.with_extension("partiel");
     if provisoire.exists() {
         fs::remove_dir_all(&provisoire)?;
@@ -96,7 +104,23 @@ fn extraire(source: impl Read, dossier: &Path, garder: &dyn Fn(&str) -> bool) ->
                 io::copy(&mut entree, &mut io::sink())?;
                 continue;
             }
-            let mut sortie = fs::File::create(provisoire.join(&nom))?;
+            let cible = if arborescence {
+                // Sans le dossier de tête, et sans rien qui sorte du dossier.
+                let parties: Vec<_> = chemin.components().skip(1).collect();
+                if parties.is_empty() || parties.iter().any(|c| !matches!(c, std::path::Component::Normal(_))) {
+                    io::copy(&mut entree, &mut io::sink())?;
+                    continue;
+                }
+                let rel: std::path::PathBuf = parties.iter().collect();
+                let c = provisoire.join(rel);
+                if let Some(parent) = c.parent() {
+                    fs::create_dir_all(parent)?;
+                }
+                c
+            } else {
+                provisoire.join(&nom)
+            };
+            let mut sortie = fs::File::create(cible)?;
             io::copy(&mut entree, &mut sortie)?;
             sortie.flush()?;
             extraits.push(nom);
@@ -208,7 +232,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let dossier = tmp.path().join("small");
         let garder = |n: &str| n.ends_with(".int8.onnx") || n.ends_with("tokens.txt");
-        let mut extraits = extraire(&archive[..], &dossier, &garder).unwrap();
+        let mut extraits = extraire(&archive[..], &dossier, &garder, false).unwrap();
         extraits.sort();
         assert_eq!(extraits, vec!["small-encoder.int8.onnx", "small-tokens.txt"]);
         assert_eq!(fs::read_to_string(dossier.join("small-tokens.txt")).unwrap(), "T");

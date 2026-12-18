@@ -104,6 +104,8 @@ pub struct Scene {
     pub chemin: String,
     pub titre: String,
     pub statut: Option<String>,
+    /// Étiquettes libres de la scène (clé `etiquettes` de l'en-tête).
+    pub etiquettes: Vec<String>,
     pub mots: usize,
 }
 
@@ -552,6 +554,12 @@ fn lire_chapitre(racine: &Path, dossier: &Path, livre: Option<String>) -> Result
         scenes.push(Scene {
             titre: avec_marque_conflit(texte_meta(&doc.meta, "titre").unwrap_or_else(|| titre_depuis_nom(&nom_f)), &nom_f),
             statut: texte_meta(&doc.meta, "statut"),
+            etiquettes: doc
+                .meta
+                .get("etiquettes")
+                .and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|e| e.as_str()).map(str::to_string).collect())
+                .unwrap_or_default(),
             mots: compter_mots(&doc.corps),
             chemin: chemin_s,
         });
@@ -598,6 +606,10 @@ fn lire_modeles(dossier: &Path, source: &str, sortie: &mut std::collections::BTr
     for f in entrees_triees(dossier)? {
         let nom = f.file_name().unwrap().to_string_lossy().into_owned();
         let Some(id) = nom.strip_suffix(".schema.json") else { continue };
+        // `_scene` (champs des scènes) et autres modèles réservés : pas des types de fiches.
+        if id.starts_with('_') {
+            continue;
+        }
         let modele: Value = serde_json::from_str(&fs::read_to_string(&f)?)
             .map_err(|e| Erreur::Autre(format!("modèle {nom} : {e}")))?;
         sortie.insert(id.to_string(), (source.to_string(), modele));
@@ -647,7 +659,7 @@ pub fn creer_scene(racine: &Path, chapitre: &str, titre: &str) -> Resultat<Strin
     let fichier = prochain_nom(&dossier, titre, ".md", 3)?;
     let mut meta = Map::new();
     meta.insert("titre".into(), Value::String(titre.into()));
-    meta.insert("statut".into(), Value::String("Brouillon".into()));
+    meta.insert("statut".into(), Value::String("À écrire".into()));
     let chemin = relatif(racine, &fichier);
     ecrire_document(racine, &chemin, &Document { meta, corps: String::new() })?;
     Ok(chemin)

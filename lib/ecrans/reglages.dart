@@ -10,6 +10,7 @@ import 'choix_dossier.dart';
 import 'donnees_appli.dart';
 import 'structures.dart';
 import '../orthographe.dart';
+import '../lecture.dart';
 import '../polices.dart';
 import '../reglages.dart';
 import '../stockage.dart' show ouvrirRoman;
@@ -189,6 +190,13 @@ class _ApparenceState extends State<_Apparence> {
       _section(context, 'Largeur de la colonne de texte', [
         _Choix<double>('Largeur maximale de la page d\'écriture', largeursColonne.containsKey(r.largeurColonne) ? r.largeurColonne : 1000, largeursColonne,
             (v) => r.modifier((r) => r.largeurColonne = v)),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Défilement « machine à écrire »'),
+          subtitle: const Text("La ligne que vous écrivez reste au milieu de l'écran : le texte monte au lieu que le curseur descende."),
+          value: r.machineAEcrire,
+          onChanged: (v) => r.modifier((r) => r.machineAEcrire = v),
+        ),
       ], aide: 'Une colonne plus étroite se lit plus facilement sur un grand écran.'),
       _section(context, 'Aperçu à l\'écran', [
         Container(
@@ -320,6 +328,8 @@ class _EcritureState extends State<_Ecriture> {
           ]),
       // ignore: prefer_const_constructors
       _SectionDictee(), // reconstruit à chaque changement de réglage
+      // ignore: prefer_const_constructors
+      _SectionLecture(),
     ]);
   }
 }
@@ -826,6 +836,95 @@ class _SectionNextcloudState extends State<SectionNextcloud> {
           "WebDAV). Au lancement, le logiciel attend la fin de la synchronisation. Un fichier modifié sur deux "
           "appareils n'est jamais écrasé : les deux versions sont gardées.",
     );
+  }
+}
+
+/// Lecture à voix haute : vitesse, et voix hors ligne sur ordinateur.
+class _SectionLecture extends StatefulWidget {
+  const _SectionLecture();
+
+  @override
+  State<_SectionLecture> createState() => _SectionLectureState();
+}
+
+class _SectionLectureState extends State<_SectionLecture> {
+  bool? _installee;
+  double? _avancement;
+  String? _erreur;
+
+  @override
+  void initState() {
+    super.initState();
+    voixInstallee().then((v) {
+      if (mounted) setState(() => _installee = v);
+    });
+  }
+
+  Future<void> _installer() async {
+    setState(() {
+      _avancement = 0;
+      _erreur = null;
+    });
+    try {
+      await for (final a in installerVoix()) {
+        if (mounted) setState(() => _avancement = a);
+      }
+    } catch (e) {
+      final t = '$e';
+      _erreur = t.contains('annulé') ? null : 'Échec du téléchargement : ${t.replaceFirst('Exception: ', '')}';
+    }
+    final v = await voixInstallee();
+    if (mounted) {
+      setState(() {
+        _avancement = null;
+        _installee = v;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = Reglages.instance;
+    final theme = Theme.of(context);
+    return _section(context, 'Lecture à voix haute',
+        aide: "Bouton « haut-parleur » de la barre de l'éditeur : la scène est lue depuis le curseur (ou la sélection), "
+            'paragraphe par paragraphe, pour repérer répétitions, phrases bancales et dialogues raides.',
+        [
+          _Curseur('Vitesse', r.vitesseLecture, 0.6, 1.6, 10, (v) => r.modifier((r) => r.vitesseLecture = (v * 10).round() / 10),
+              decimales: 1),
+          if (voixDuSysteme)
+            Text("La voix de synthèse d'Android est utilisée (réglable dans les paramètres d'Android → Synthèse vocale).",
+                style: theme.textTheme.bodySmall)
+          else ...[
+            Text("Sur ordinateur, une voix française hors ligne est téléchargée une fois : $tailleVoix (voix Piper « Siwis », données SIWIS de l'université d'Édimbourg, licence CC-BY 4.0).",
+                style: theme.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            if (_avancement != null) ...[
+              LinearProgressIndicator(value: _avancement! > 0 ? _avancement : null),
+              Row(children: [
+                Text(_avancement! >= 0.99 ? 'Installation…' : '${(_avancement! * 100).floor()} %'),
+                const Spacer(),
+                TextButton(onPressed: annulerInstallation, child: const Text('Annuler')),
+              ]),
+            ] else
+              Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                if (_installee == true) const Chip(avatar: Icon(Icons.download_done, size: 18), label: Text('Voix installée')),
+                if (_installee == false)
+                  FilledButton.tonalIcon(onPressed: _installer, icon: const Icon(Icons.download), label: const Text('Télécharger la voix')),
+                if (_installee == true)
+                  TextButton(
+                    onPressed: () async {
+                      LectureVoix.instance.liberer();
+                      await supprimerVoix();
+                      final v = await voixInstallee();
+                      if (mounted) setState(() => _installee = v);
+                    },
+                    child: const Text('Supprimer'),
+                  ),
+              ]),
+            if (_erreur != null) Text(_erreur!, style: TextStyle(color: theme.colorScheme.error)),
+          ],
+        ]);
   }
 }
 

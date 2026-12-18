@@ -373,6 +373,32 @@ List<MessageIa> consigneAuditGlobal(String plan) => [
           'les chapitres concernés, 12 points au plus.\n\n$plan'),
     ];
 
+/// Présentation du roman pour un éditeur ou des lecteurs, d'après le plan résumé.
+enum Presentation {
+  synopsis('Synopsis', 1400),
+  pitch('Pitch', 400),
+  quatrieme('Quatrième de couverture', 900);
+
+  const Presentation(this.titre, this.jetons);
+  final String titre;
+  final int jetons;
+}
+
+List<MessageIa> consignePresentation(Presentation p, String titre, String plan) => [
+      _sys("Tu es un éditeur littéraire français expérimenté. Tu réponds en français, sans préambule ni commentaire, "
+          "dans une langue sobre et vivante, sans inventer d'événement absent du plan."),
+      _user('${switch (p) {
+        Presentation.synopsis => "Rédige le synopsis du roman « $titre » à envoyer à une maison d'édition : 500 à 800 mots, "
+            "au présent, à la troisième personne, en suivant l'intrigue du début à la fin, fin comprise (un synopsis "
+            "dévoile le dénouement). Présente les personnages principaux à leur première apparition. Paragraphes, sans titres.",
+        Presentation.pitch => "Propose trois pitchs du roman « $titre », chacun en une seule phrase de 35 mots au plus, qui "
+            "donne le héros, son but, l'obstacle et l'enjeu. Un par ligne, précédé de « - ».",
+        Presentation.quatrieme => "Propose deux textes de quatrième de couverture pour le roman « $titre », de 120 à 180 "
+            "mots chacun : accrocheurs, sans dévoiler la fin, terminés par une question ou une phrase qui donne envie de "
+            "lire. Sépare les deux textes par une ligne contenant seulement « *** ».",
+      }}\n\nPlan du roman, chapitre par chapitre :\n\n$plan'),
+    ];
+
 List<MessageIa> consigneTranscrire() => [
       _user("Cette image est une page de manuscrit (écrite à la main ou imprimée). Recopie exactement tout le texte, "
           "dans l'ordre de lecture, en gardant les paragraphes. Ne corrige rien, n'ajoute aucun commentaire. "

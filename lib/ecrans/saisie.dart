@@ -1,15 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 /// Petite fenêtre de saisie d'un texte (titre, nom…). Renvoie null si annulée.
+/// `vide` : un texte vide est accepté (renvoie '').
 Future<String?> demanderTexte(BuildContext context,
-    {required String titre, required String libelle, String valeur = ''}) {
+    {required String titre, required String libelle, String valeur = '', String? aide, bool vide = false}) {
   final controleur = TextEditingController(text: valeur);
   return showDialog<String>(
     context: context,
     builder: (context) {
       void valider() {
         final t = controleur.text.trim();
-        Navigator.of(context).pop(t.isEmpty ? null : t);
+        Navigator.of(context).pop(t.isEmpty && !vide ? null : t);
       }
 
       return AlertDialog(
@@ -17,7 +18,7 @@ Future<String?> demanderTexte(BuildContext context,
         content: TextField(
           controller: controleur,
           autofocus: true,
-          decoration: InputDecoration(labelText: libelle),
+          decoration: InputDecoration(labelText: libelle, helperText: aide, helperMaxLines: 2),
           textCapitalization: TextCapitalization.sentences,
           onSubmitted: (_) => valider(),
         ),

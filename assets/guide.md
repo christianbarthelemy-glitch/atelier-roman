@@ -47,6 +47,14 @@ Le manuscrit est découpé par défaut en **chapitres**, eux-mêmes découpés e
 - Le bouton **⋮** d'un regroupement ou d'un chapitre (ou un clic droit) permet de le **renommer** ou de le **supprimer**. Un élément supprimé n'est pas perdu tout de suite : il est rangé dans le dossier de l'application (`elements-supprimes`).
 - Touchez une scène pour l'ouvrir. Son titre se modifie directement en haut de la page.
 - Au-dessus du texte, deux cadres : **Description du chapitre** et **Objectifs du récit**. Le petit bouton ⌃ à droite du titre du chapitre les masque ou les affiche.
+- **Filtrer** : le bouton entonnoir à droite de « Manuscrit » n'affiche que les scènes d'un **statut** (avec le nombre de scènes de chacun) ou d'une **étiquette**. « Tout afficher » enlève le filtre.
+
+#### Statut, fiche et étiquettes d'une scène
+
+Sous le titre de la scène, à côté de la date et des fiches liées :
+
+- **Statut** : À écrire, Premier jet, Révisé, Relu ou Final. Une **pastille de couleur** le rappelle devant chaque scène dans le panneau de gauche, et l'écran **Objectifs et statistiques** fait le décompte (« 1 scène sur 2 en premier jet »).
+- **Fiche de scène** : **point de vue** (le personnage par les yeux de qui la scène est racontée), **but**, **conflit**, **issue**, **jour de l'histoire**, et des **étiquettes** libres (intrigue, flash-back, à revoir…), affichées en #étiquette. Ces champs se modifient comme ceux d'une fiche : Réglages → **Modèles de fiches** → **Scènes** (ajouter, renommer, retirer un champ). Tout est rangé dans l'en-tête du fichier de la scène.
 
 ![Glisser une scène vers un autre chapitre](resource:assets/captures/glisser.png)
 
@@ -65,7 +73,7 @@ Quand vous changez la structure d'un roman, l'application montre ce qui va chang
 
 ### La barre d'outils
 
-Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (typographie à l'écran), **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
+Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (typographie à l'écran), **lecture à voix haute**, **instantanés**, **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
 
 **Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
 
@@ -77,11 +85,33 @@ Un **⁂** tapé seul sur sa ligne devient un séparateur de scène, comme celui
 
 Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** (plein écran) est à gauche du titre du chapitre ; l'**Aperçu du livre** est dans le panneau de gauche.
 
+### Instantanés
+
+Avant une grosse réécriture, le bouton **horloge** de la barre ouvre les **instantanés** de la scène : **Prendre un instantané** garde une copie datée du texte, avec une note facultative (« avant de réécrire la fin »). Choisissez un instantané pour le **comparer** au texte actuel (les passages qui diffèrent sont surlignés), puis **Restaurer cet instantané** si vous préférez l'ancienne version : le texte actuel est d'abord gardé dans un instantané, et **Ctrl + Z** annule la restauration.
+
+Graphiarium prend aussi un instantané **automatique** avant chaque remplacement par l'IA (Reformuler, Développer, Corriger), avant **Tout remplacer** dans la scène et avant un remplacement dans tout le manuscrit. Les 30 derniers automatiques sont gardés par scène ; ceux que vous prenez vous-même ne sont jamais effacés (la corbeille d'un instantané le supprime). Les instantanés sont rangés dans le dossier `instantanes` du roman, donc synchronisés.
+
+### Lecture à voix haute
+
+Le bouton **haut-parleur** de la barre lit la scène à voix haute, paragraphe par paragraphe, depuis le curseur (ou seulement la sélection) : le paragraphe lu est sélectionné. Retouchez le bouton pour arrêter. C'est le meilleur moyen d'entendre une répétition, une phrase bancale ou un dialogue raide.
+
+- **Android** : la voix de synthèse du téléphone ou de la tablette (Google, Samsung…).
+- **Windows** : la voix française de Windows.
+- **Linux** : une voix française hors ligne (« Siwis », 67 Mo) est téléchargée une fois, à la première lecture ou dans Réglages → Écriture → **Lecture à voix haute**. Elle a besoin du paquet `espeak-ng` (installé avec le paquet `.deb` ; sinon `sudo apt install espeak-ng`).
+
+La **vitesse** se règle dans Réglages → Écriture → Lecture à voix haute.
+
+### Sprint d'écriture
+
+Le bouton **minuteur** en bas à droite de l'éditeur lance un **sprint** de 10, 15, 25, 45 ou 60 minutes : le temps restant et les mots écrits depuis le début du sprint s'affichent à sa place (■ l'arrête). À la fin, Graphiarium affiche le bilan. À côté du minuteur : les mots écrits **aujourd'hui**, ou la **séance** en cours si vous avez fixé un objectif de séance.
+
+**Défilement « machine à écrire »** (Réglages → Apparence) : la ligne que vous écrivez reste au milieu de l'écran, le texte monte au lieu que le curseur descende.
+
 ### Rechercher et remplacer
 
 Le bouton 🔍 de la barre (ou **Ctrl + F**) ouvre la recherche sous la barre d'outils. Toutes les occurrences sont surlignées en **jaune**, celle en cours en **orange**, avec leur nombre (« 2 sur 7 »). **Entrée** passe à la suivante, **Maj + Entrée** à la précédente. **Aa** respecte les majuscules, **Mot entier** ignore les mots qui ne font que contenir le texte cherché. La flèche ⌄ à gauche (ou **Ctrl + H**) affiche **Remplacer par** : **Remplacer** change l'occurrence en cours, **Tout remplacer** les change toutes d'un coup (un seul **Ctrl + Z** annule tout). **Échap** ferme la recherche.
 
-**Dans tout le manuscrit** : le bouton à loupe et lignes de la barre de recherche (ou **Ctrl + Maj + F**) ouvre une fenêtre qui cherche dans **toutes les scènes**, dans l'ordre de lecture, avec les mêmes options (Aa, Mot entier). Les passages trouvés sont listés par chapitre et par scène : touchez-en un pour ouvrir sa scène, l'occurrence sélectionnée. **Tout remplacer** change toutes les occurrences du manuscrit, après confirmation. Ce remplacement ne s'annule pas par Ctrl + Z : une copie de chaque scène modifiée est gardée dans le dossier de l'application (`versions-ecartees`). La mise en forme (gras, italique…) est conservée ; une occurrence à moitié mise en forme est signalée, à remplacer dans sa scène. Les notes ne sont pas modifiées.
+**Dans tout le manuscrit** : le bouton à loupe et lignes de la barre de recherche (ou **Ctrl + Maj + F**) ouvre une fenêtre qui cherche dans **toutes les scènes**, dans l'ordre de lecture, avec les mêmes options (Aa, Mot entier). Les passages trouvés sont listés par chapitre et par scène : touchez-en un pour ouvrir sa scène, l'occurrence sélectionnée. **Tout remplacer** change toutes les occurrences du manuscrit, après confirmation. Ce remplacement ne s'annule pas par Ctrl + Z, mais un **instantané** de chaque scène modifiée est pris juste avant (voir « Instantanés ») ; une copie est aussi gardée dans le dossier de l'application (`versions-ecartees`). La mise en forme (gras, italique…) est conservée ; une occurrence à moitié mise en forme est signalée, à remplacer dans sa scène. Les notes ne sont pas modifiées.
 
 Si la fenêtre est trop étroite (téléphone, tablette), **faites défiler la barre du doigt** vers la gauche pour voir les autres boutons.
 
@@ -153,6 +183,8 @@ En français, un roman s'écrit avec l'apostrophe courbe **’** (et non l'apost
 - Les champs d'une fiche viennent de son **modèle**. Pour les changer : Réglages → **Modèles de fiches**. Pour chaque champ : son nom, une explication, et son type (texte court, texte long, nombre, date, case à cocher, liste de choix, image, lien vers une autre fiche). **Nouveau type de fiche** crée par exemple « Objets » ou « Époques ».
 - **Onglets** : dans le même écran, « Ajouter un onglet » (Identité, Apparence, Histoire…) range les champs de la fiche en onglets. Chaque champ choisit son onglet dans la liste « Onglet » ; le menu ⋮ d'un onglet le renomme ou le supprime (ses champs vont alors dans un autre onglet), et la flèche ‹ l'avance d'une place. Sans onglet, les champs se suivent comme avant.
 - **Application** : modèles communs à tous vos romans, copiés dans chaque nouveau roman. **Ce roman** : la version propre à ce roman, qui remplace celle de l'application pour lui seul.
+- Le modèle **Scènes** (icône de clap) n'est pas un type de fiche : il définit la **fiche de scène** (point de vue, but, conflit…).
+- **Renommer partout** : quand vous changez le nom d'une fiche (« Alice Morvan » devient « Alice Lebrun »), un bandeau propose de remplacer aussi le nom dans le manuscrit : le nom complet, et chaque mot qui change (« Morvan » → « Lebrun »). Chaque bouton ouvre la recherche dans tout le manuscrit, mots entiers et majuscules respectées : vous voyez les passages avant de tout remplacer. **Non merci** ferme le bandeau.
 
 ![Une fiche de personnage](resource:assets/captures/fiche.png)
 
@@ -210,6 +242,17 @@ Elles disent qui est quoi pour qui : « sœur de », « habite à », « rival d
 Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`, `Jour 3`, `An 12`, ou `-52` (avant l'an 1). En haut de la frise, filtrez par personnage ou lieu.
 
 ![La chronologie du roman d'exemple](resource:assets/captures/chronologie.png)
+
+## Objectifs et statistiques
+
+**Objectifs et statistiques**, en bas du panneau de gauche :
+
+- **Objectifs…** : la longueur visée du roman (par exemple 120 000 mots), l'**échéance**, et un objectif pour chaque **séance** (une séance commence à l'ouverture du roman). Graphiarium calcule les **mots à écrire chaque jour** pour tenir l'échéance.
+- **Aujourd'hui** : mots écrits (un passage effacé compte en moins), temps passé à écrire, séance en cours, nombre de **jours d'affilée** et total des 7 derniers jours.
+- **Calendrier** : les 18 dernières semaines, une case par jour, plus foncée quand vous avez beaucoup écrit ; survolez une case pour le détail.
+- **Avancement des scènes** : combien de scènes (et de mots) à chaque statut.
+
+Les objectifs sont rangés dans `objectifs.json` et le journal dans le dossier `journal` du roman (un fichier par appareil) : sur tous vos appareils synchronisés, les chiffres s'additionnent.
 
 ## Notes et idées
 
@@ -314,6 +357,7 @@ En bas à droite, le nombre de pages estimé de la scène et du livre, au format
 - **Générer les résumés** : un résumé par chapitre (longueur maximale réglable), enregistré avec le chapitre.
 - **Identifier les moments clés** : les moments forts de chaque chapitre (nombre réglable).
 - **Audit de cohérence** : chaque chapitre est comparé à sa *description* et à ses *objectifs* (les cadres au-dessus du texte), puis le roman entier d'un chapitre à l'autre (chronologie, personnages, intrigues). Le rapport est gardé dans `analyse/audit-coherence.md`.
+- **Synopsis, pitch et 4e de couverture** : à partir des résumés des chapitres (ceux qui manquent sont faits d'abord), l'IA rédige un **synopsis** pour un éditeur (500 à 800 mots, fin comprise), **trois pitchs** d'une phrase et **deux textes de quatrième de couverture**. Le tout est gardé dans `analyse/presentation.md` ; le bouton **Copier** le copie.
 
 Les chapitres trop longs pour la mémoire de lecture sont lus en plusieurs fois. Sans carte graphique, comptez de quelques secondes à quelques minutes par chapitre selon le modèle.
 
@@ -372,8 +416,8 @@ Ce qui touche **au manuscrit** est rangé dans le dossier du roman et suit donc 
 
 La typographie **à l'écran** et celle **du livre imprimé** sont réglées séparément : l'une ne change jamais l'autre, et le texte reste le même (avec ses apostrophes ’ et ses espaces insécables).
 
-- **Apparence** : la typographie à l'écran (police, taille et interligne de l'éditeur et du mode concentration, largeur de la colonne de texte, avec un exemple) ; thème clair, sombre ou celui du système ; interface automatique, compacte ou complète ; couleurs du fond et de la page ; taille de l'interface. Le bouton **Aa** de la barre de l'éditeur ouvre cet onglet.
-- **Écriture** : structure des nouveaux romans (voir « Livres, chapitres et scènes ») ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée.
+- **Apparence** : la typographie à l'écran (police, taille et interligne de l'éditeur et du mode concentration, largeur de la colonne de texte, défilement « machine à écrire », avec un exemple) ; thème clair, sombre ou celui du système ; interface automatique, compacte ou complète ; couleurs du fond et de la page ; taille de l'interface. Le bouton **Aa** de la barre de l'éditeur ouvre cet onglet.
+- **Écriture** : structure des nouveaux romans (voir « Livres, chapitres et scènes ») ; correcteurs d'orthographe et de grammaire ; typographie fine ; dictée ; lecture à voix haute (vitesse, voix).
 - **Impression** : la typographie du livre, pour l'aperçu du livre et les exports : police du livre, corps et interligne, format et marges, alignement, alinéa, **césure** (Word, LibreOffice, ePub), titre des chapitres (« Chapitre 1 » puis le titre, le titre seul, ou « Chapitre 1 » seul), **lettrine** (grande initiale au début de chaque chapitre : sur trois lignes en Word, LibreOffice et ePub, agrandie sur la première ligne dans le PDF et l'aperçu ; après un exergue, elle va au premier paragraphe), et chapitres sur une belle page. Un exemple montre le résultat. Ouvert depuis un roman, l'onglet règle **ce roman** ; le bouton **Reprendre les réglages de l'application** remplace ses réglages par ceux de l'application. Un roman créé avant la version 0.28 reçoit, à sa première ouverture, une copie des réglages de l'application.
   - **Police absente** : si la police du livre n'est pas installée sur l'appareil (un roman commencé sur un autre ordinateur, par exemple), un avertissement rouge s'affiche sous le choix de police et dans la fenêtre d'export. L'aperçu et le PDF utilisent alors PT Serif, livrée avec Graphiarium ; Word, LibreOffice et ePub gardent le nom de la police, que le lecteur remplacera s'il ne l'a pas.
 - **Univers** : ce qu'affichent les cartes de la vue Univers, et leur taille.

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'reglages.dart';
+import 'scenes.dart';
 import 'types_relations.dart';
 import 'src/rust/api/projet.dart';
 
@@ -99,6 +100,7 @@ const nomDossierModeles = '_modeles';
 Future<String> dossierModelesAppli() async {
   final d = '${(await dossierRomans()).path}${Platform.pathSeparator}$nomDossierModeles';
   await initialiserModeles(dossier: d);
+  await assurerModeleScene(d);
   return d;
 }
 

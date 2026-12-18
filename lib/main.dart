@@ -10,6 +10,7 @@ import 'dart:ui' show AppExitResponse;
 
 import 'ecrans/accueil.dart';
 import 'ecrans/premier_lancement.dart';
+import 'journal.dart';
 import 'modifications.dart';
 import 'polices.dart';
 import 'reglages.dart';
@@ -72,6 +73,7 @@ class _AtelierRomanState extends State<AtelierRoman> {
   /// cachée. On enregistre tout, puis on envoie au cloud ce qui a changé.
   Future<void> _cachee() async {
     if (!(Platform.isAndroid || Platform.isIOS)) return;
+    await JournalEcriture.instance.enregistrer();
     await Modifications.instance.toutEnregistrer();
     if (await Modifications.instance.verifierAEnvoyer()) {
       try {
@@ -85,6 +87,7 @@ class _AtelierRomanState extends State<AtelierRoman> {
   /// Ordinateur : fermeture de la fenêtre. S'il reste quelque chose à enregistrer
   /// ou à envoyer, on demande (« Oui » par défaut).
   Future<AppExitResponse> _demandeSortie() async {
+    await JournalEcriture.instance.enregistrer();
     final m = Modifications.instance;
     final aEnregistrer = m.aEnregistrer;
     final aEnvoyer = await m.verifierAEnvoyer();
