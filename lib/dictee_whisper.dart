@@ -34,18 +34,19 @@ final _depot = Platform.environment['ATELIER_MODELES_URL'] ?? 'https://github.co
 
 String get urlDetecteurVoix => '$_depot/silero_vad.onnx';
 
+/// Du plus petit au plus gros (place occupée une fois installé).
 const modelesWhisper = <ModeleWhisper>[
-  ModeleWhisper('small', 'Whisper small (recommandé)', 'Bonne qualité en français. Conseillé sur ordinateur et appareils récents.',
-      '640 Mo', '360 Mo'),
-  ModeleWhisper('base', 'Whisper base (léger)', 'Plus rapide, mais fait plus de fautes. Pour les appareils modestes.', '200 Mo',
+  ModeleWhisper('base', 'Whisper base (léger) · 160 Mo', 'Plus rapide, mais fait plus de fautes. Pour les appareils modestes.', '200 Mo',
       '160 Mo'),
-  ModeleWhisper('medium', 'Whisper medium', "Plus précis que small, mais nettement plus lent. Pour un ordinateur puissant ; trop lent sur téléphone.",
+  ModeleWhisper('small', 'Whisper small (recommandé) · 360 Mo',
+      'Bonne qualité en français. Conseillé sur ordinateur et appareils récents.', '640 Mo', '360 Mo'),
+  ModeleWhisper('medium', 'Whisper medium · 950 Mo', "Plus précis que small, mais nettement plus lent. Pour un ordinateur puissant ; trop lent sur téléphone.",
       '1,9 Go', '950 Mo'),
-  ModeleWhisper('turbo', 'Whisper large-v3 turbo',
+  ModeleWhisper('turbo', 'Whisper large-v3 turbo · 1 Go',
       'Le plus précis, et plus rapide que medium. Pour un ordinateur puissant (2 Go de mémoire libre au moins).', '560 Mo', '1 Go'),
 ];
 
-ModeleWhisper modeleWhisper(String id) => modelesWhisper.firstWhere((m) => m.id == id, orElse: () => modelesWhisper.first);
+ModeleWhisper modeleWhisper(String id) => modelesWhisper.firstWhere((m) => m.id == id, orElse: () => modelesWhisper[1]);
 
 /// Dossier où sont rangés les modèles (dans les données de l'application, pas avec les romans).
 Future<Directory> dossierModele(ModeleWhisper m) async {

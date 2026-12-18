@@ -322,7 +322,7 @@ impl Distant for WebDav {
                     self.dossiers_connus.borrow_mut().insert(rel.clone());
                     a_voir.push(rel);
                 } else {
-                    sortie.insert(rel, EntreeDistante { etag, modifie });
+                    sortie.insert(rel, EntreeDistante { etag, modifie, empreinte: None });
                 }
             }
         }
