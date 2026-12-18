@@ -1,5 +1,6 @@
 import 'package:atelier_roman/journal.dart';
 import 'package:atelier_roman/lecture.dart';
+import 'package:atelier_roman/reglages.dart';
 import 'package:atelier_roman/scenes.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -54,5 +55,11 @@ void main() {
     const t = 'Premier paragraphe.\n\nDeuxième paragraphe.\n***';
     expect(paragraphesALire(t), [(0, 'Premier paragraphe.'), (21, 'Deuxième paragraphe.')]);
     expect(paragraphesALire(t, depuis: 30), [(30, 'paragraphe.')]);
+  });
+
+  test('titre du chapitre en tête de l\'éditeur', () {
+    expect(enteteChapitre(3, 'Le tronc de droite', 'titre'), 'Le tronc de droite');
+    expect(enteteChapitre(3, 'Le tronc de droite', 'numero_titre'), 'Chapitre 3. Le tronc de droite');
+    expect(enteteChapitre(3, ' ', 'titre'), 'Chapitre 3');
   });
 }

@@ -2058,7 +2058,7 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  'Chapitre ${widget.numero}. ${widget.chapitre.titre}',
+                  enteteChapitre(widget.numero, widget.chapitre.titre, r.titresChapitre),
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -2087,7 +2087,7 @@ class _DonneesChapitreState extends State<DonneesChapitre> {
         Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Flexible(
           child: Text(
-            'Chapitre ${widget.numero}. ${widget.chapitre.titre}',
+            enteteChapitre(widget.numero, widget.chapitre.titre, r.titresChapitre),
             style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
             overflow: TextOverflow.ellipsis,
           ),
