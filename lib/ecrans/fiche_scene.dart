@@ -28,8 +28,19 @@ List<String> etiquettesDuRoman(ProjetInfo projet) =>
 
 /// Statut, fiche de scène et étiquettes : modifie `meta` puis appelle `onModifie`.
 class BandeauScene extends StatelessWidget {
-  const BandeauScene({super.key, required this.projet, required this.meta, required this.mots, required this.onModifie, this.couleur});
+  const BandeauScene({
+    super.key,
+    required this.projet,
+    required this.meta,
+    required this.mots,
+    required this.onModifie,
+    this.couleur,
+    this.ficheScene = true,
+  });
   final ProjetInfo projet;
+
+  /// Bouton « Fiche de scène » (absent pour une page hors récit).
+  final bool ficheScene;
   final Map<String, dynamic> meta;
   final int mots;
   final VoidCallback onModifie;
@@ -64,7 +75,7 @@ class BandeauScene extends StatelessWidget {
           visualDensity: VisualDensity.compact,
         ),
       ),
-      ActionChip(
+      if (ficheScene) ActionChip(
         avatar: const Icon(Icons.movie_outlined, size: 16),
         label: Text(_resume(), style: style),
         tooltip: 'Point de vue, but, conflit, issue, étiquettes…',

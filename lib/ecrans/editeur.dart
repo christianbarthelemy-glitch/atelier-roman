@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -23,6 +24,7 @@ import '../recit.dart';
 import '../reglages.dart';
 import '../synchro.dart';
 import '../typographie.dart';
+import '../positions.dart';
 import '../instantanes.dart';
 import '../commentaires.dart';
 import '../journal.dart';
@@ -229,29 +231,27 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
     return '${r.correcteur} ${r.grammaire} ${r.typoVerifier}';
   }
 
-  /// Typographie fine pendant la frappe : une seule lettre insérée est examinée
-  /// (une correction s'annule avec Ctrl+Z, comme toute modification).
+  /// Typographie fine pendant la frappe (une correction s'annule avec Ctrl+Z, comme
+  /// toute modification). Une seule lettre insérée est examinée avec toutes les
+  /// règles. Certains claviers (méthodes de saisie d'Ubuntu, claviers de téléphone)
+  /// envoient le mot en cours d'un bloc, en remplaçant ce qui précède, au lieu d'une
+  /// lettre à la fois : les apostrophes droites du texte inséré, et celle qui le
+  /// précède immédiatement, sont alors corrigées aussi.
   void _typographieFrappe(DocChange e) {
     final regles = Reglages.instance.typoCorriger;
     final c = _controleur;
     if (c == null || !regles.values.any((v) => v)) return;
-    var position = 0;
-    String? insere;
-    for (final op in e.change.toList()) {
-      if (op.isInsert) {
-        if (insere != null || op.data is! String) return;
-        insere = op.data as String;
-      } else if (op.isRetain && insere == null) {
-        position += op.length ?? 0;
-      }
+    final p = insertionDe(e.change);
+    if (p == null) return;
+    final (position, insere) = p;
+    final texte = c.document.toPlainText();
+    final corrections = correctionsFrappe(texte, position, insere, regles);
+    // De la fin vers le début : les positions des corrections suivantes restent justes.
+    for (final (debut, longueur, remplacement) in corrections.reversed) {
+      final curseur = c.selection.baseOffset;
+      final decalage = curseur >= debut + longueur ? remplacement.length - longueur : 0;
+      c.replaceText(debut, longueur, remplacement, TextSelection.collapsed(offset: curseur + decalage));
     }
-    if (insere == null || insere.length != 1) return;
-    final correction = correctionFrappe(c.document.toPlainText(), position, insere, regles);
-    if (correction == null) return;
-    final (debut, longueur, remplacement) = correction;
-    final curseur = c.selection.baseOffset;
-    final decalage = curseur >= debut ? remplacement.length - longueur : 0;
-    c.replaceText(debut, longueur, remplacement, TextSelection.collapsed(offset: curseur + decalage));
   }
 
   void _reglagesChanges() {
@@ -305,6 +305,8 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _ouvrirRecherche();
         });
+      } else {
+        _reprendrePosition(controleur);
       }
       await Orthographe.instance.preparer(widget.projet);
       _verifierOrthographe();
@@ -314,6 +316,33 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
         _etat = _Etat.erreur;
       });
     }
+  }
+
+  /// Scène qu'on avait quittée : le curseur et le défilement reviennent là où ils étaient.
+  void _reprendrePosition(QuillController c) {
+    final p = Positions.instance.de(widget.projet.racine);
+    if (p == null || p.scene != widget.chemin) return;
+    final longueur = c.document.length - 1;
+    final curseur = p.curseur.clamp(0, longueur < 0 ? 0 : longueur);
+    c.updateSelection(TextSelection.collapsed(offset: curseur), ChangeSource.silent);
+    void defiler([int essais = 0]) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (!_defilement.hasClients) {
+          if (essais < 10) defiler(essais + 1);
+          return;
+        }
+        final pos = _defilement.position;
+        _defilement.jumpTo(p.defilement.clamp(0.0, pos.maxScrollExtent));
+        // Le texte n'est pas encore entièrement mis en page : on recommence une fois.
+        if (p.defilement > pos.maxScrollExtent && essais < 10) defiler(essais + 1);
+      });
+    }
+
+    defiler();
+    // Sur ordinateur, on peut reprendre la frappe aussitôt (sur téléphone, le clavier
+    // ne s'ouvre que si l'on touche le texte).
+    if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) _focus.requestFocus();
   }
 
   String _corpsActuel() => deltaVersMarkdown(_controleur!.document.toDelta().toJson());
@@ -482,6 +511,11 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    final c = _controleur;
+    if (c != null) {
+      Positions.instance.retenirScene(widget.projet.racine, widget.chemin, c.selection.baseOffset,
+          _defilement.hasClients ? _defilement.offset : 0);
+    }
     WidgetsBinding.instance.removeObserver(this);
     ConsignesIa.instance.removeListener(_consignesChangees);
     // Enregistre ce qui reste avant de quitter la scène (même sans sauvegarde automatique,
@@ -1920,7 +1954,9 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
           child: Align(
             alignment: Alignment.centerLeft,
             child: Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              BandeauChronologie(
+              // Page hors récit (dédicace, remerciements…) : ni date, ni fiches liées,
+              // ni fiche de scène ; seul le statut reste.
+              if (!widget.chapitre.horsRecit) BandeauChronologie(
                 projet: widget.projet,
                 meta: _meta,
                 texte: () => c.document.toPlainText(),
@@ -1935,6 +1971,7 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
                 meta: _meta,
                 mots: _mots,
                 couleur: encre,
+                ficheScene: !widget.chapitre.horsRecit,
                 onModifie: () {
                   setState(() {});
                   _planifier();

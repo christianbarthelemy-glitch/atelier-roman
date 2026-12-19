@@ -3,6 +3,7 @@ import 'package:atelier_roman/lecture.dart';
 import 'package:atelier_roman/reglages.dart';
 import 'package:atelier_roman/scenes.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' show Color;
 
 void main() {
   test('mots par jour pour tenir l\'échéance', () {
@@ -33,12 +34,25 @@ void main() {
   });
 
   test('statut des scènes, ancien « Brouillon » compris', () {
-    expect(StatutScene.depuis('Brouillon'), StatutScene.premierJet);
-    expect(StatutScene.depuis('Révisé'), StatutScene.revise);
-    expect(StatutScene.depuis(null, mots: 0), StatutScene.aEcrire);
-    expect(StatutScene.depuis(null, mots: 12), StatutScene.premierJet);
-    expect(StatutScene.depuis(StatutScene.final_.libelle), StatutScene.final_);
+    final d = statutsParDefaut;
+    expect(StatutScene.depuis('Brouillon'), d[1]);
+    expect(StatutScene.depuis('révisé'), d[2]);
+    expect(StatutScene.depuis('a ecrire'), d[0]);
+    expect(StatutScene.depuis(null, mots: 0), d[0]);
+    expect(StatutScene.depuis(null, mots: 12), d[1]);
+    expect(StatutScene.depuis(d[4].libelle), d[4]);
+    final inconnu = StatutScene.depuis('Abandonnée');
+    expect(inconnu.horsListe, isTrue);
+    expect(inconnu.libelle, 'Abandonnée');
     expect(etiquettesDe({'etiquettes': ['intrigue', ' ', 'flash-back']}), ['intrigue', 'flash-back']);
+  });
+
+  test('statuts : JSON (couleur, anciens noms)', () {
+    final s = StatutScene.depuisJson({'libelle': 'Deuxième jet', 'couleur': '#1e88e5', 'anciens': ['Révisé']})!;
+    expect(s.couleur, const Color(0xFF1E88E5));
+    expect(s.versJson(), {'libelle': 'Deuxième jet', 'couleur': '#1e88e5', 'anciens': ['Révisé']});
+    expect(StatutScene.depuisJson({'libelle': ' '}), isNull);
+    expect(cleStatut('  À   Écrire '), 'a ecrire');
   });
 
   test('phonèmes Piper : propositions, ponctuation et phrases', () {

@@ -10,6 +10,7 @@ import '../journal.dart';
 import '../lecture.dart';
 import '../modele.dart';
 import '../recit.dart';
+import '../scenes.dart' show Statuts;
 import '../reglages.dart';
 import '../romans.dart' show mettreDeCote;
 import '../src/rust/api/projet.dart';
@@ -37,6 +38,7 @@ import '../stockage.dart';
 import '../synchro.dart';
 import '../analyses.dart' show PassageDemande;
 import '../modifications.dart';
+import '../positions.dart';
 import 'recherche_manuscrit.dart';
 import 'saisie.dart';
 import 'univers.dart';
@@ -76,14 +78,33 @@ class _EcranProjetState extends State<EcranProjet> {
   void initState() {
     super.initState();
     HardwareKeyboard.instance.addHandler(_touche);
-    final premiere = _projet.chapitres.expand((c) => c.scenes).firstOrNull;
-    if (premiere != null) _selection = Selection(Genre.scene, premiere.chemin);
+    _selection = _selectionInitiale();
     _chargerConflits();
     Synchro.instance.addListener(_apresSynchro);
+    Statuts.instance.addListener(_statutsChanges);
     Reglages.instance.ouvrirRoman(_projet.racine);
     JournalEcriture.instance.ouvrir(_projet.racine);
     JournalEcriture.instance.onFinSprint = _finSprint;
     _fixerStructure();
+  }
+
+  /// En rouvrant le roman : l'élément qu'on avait quitté (scène, fiche, plan…), sinon la première scène.
+  Selection? _selectionInitiale() {
+    final scenes = _projet.chapitres.expand((c) => c.scenes).map((s) => s.chemin).toList();
+    final p = Positions.instance.de(_projet.racine);
+    if (p != null && scenes.contains(p.scene)) _derniereScene = p.scene;
+    final genre = Genre.values.where((g) => g.name == p?.genre).firstOrNull;
+    final chemin = p?.chemin ?? '';
+    if (genre != null) {
+      final existe = switch (genre) {
+        Genre.scene => scenes.contains(chemin),
+        Genre.fiche => _projet.typesFiches.any((t) => t.fiches.any((f) => f.chemin == chemin)),
+        _ => true,
+      };
+      if (existe) return Selection(genre, chemin);
+    }
+    final premiere = _derniereScene ?? scenes.firstOrNull;
+    return premiere == null ? null : Selection(Genre.scene, premiere);
   }
 
   /// Roman d'avant 0.28 qui suivait la structure des réglages de l'application : elle
@@ -111,6 +132,11 @@ class _EcranProjetState extends State<EcranProjet> {
   Future<String> _dossierConflits() async {
     final romans = (await dossierRomans()).path;
     return _projet.racine.startsWith(romans) ? romans : _projet.racine;
+  }
+
+  /// Statuts des scènes modifiés dans les réglages : pastilles et listes à jour.
+  void _statutsChanges() {
+    if (mounted) setState(() {});
   }
 
   void _apresSynchro() {
@@ -160,8 +186,11 @@ class _EcranProjetState extends State<EcranProjet> {
 
   @override
   void dispose() {
+    final s = _selection ?? (_derniereScene == null ? null : Selection(Genre.scene, _derniereScene!));
+    if (s != null) Positions.instance.retenirElement(_projet.racine, s.genre.name, s.chemin);
     HardwareKeyboard.instance.removeHandler(_touche);
     Synchro.instance.removeListener(_apresSynchro);
+    Statuts.instance.removeListener(_statutsChanges);
     Reglages.instance.fermerRoman(_projet.racine);
     if (JournalEcriture.instance.onFinSprint == _finSprint) JournalEcriture.instance.onFinSprint = null;
     JournalEcriture.instance.fermer();
