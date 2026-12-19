@@ -3,6 +3,17 @@ import 'package:atelier_roman/orthographe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('dictionnaire personnel : la décision la plus récente gagne entre appareils', () {
+    final tablette = [MotPerso('Graphiarium', date: 10), MotPerso('ensuqué', date: 20, supprime: true), MotPerso('bédé', date: 5)];
+    final ici = [MotPerso('ensuqué', definition: 'assommé', date: 15), MotPerso('bédé', definition: 'BD', date: 30)];
+    final m = fusionnerMotsPerso([tablette, ici]);
+    expect(m['Graphiarium']!.supprime, isFalse);
+    expect(m['ensuqué']!.supprime, isTrue); // mise à la corbeille plus récente sur la tablette
+    expect(m['bédé']!.definition, 'BD');
+    final relu = MotPerso.depuisJson(m['ensuqué']!.versJson())!;
+    expect((relu.mot, relu.supprime, relu.date), ('ensuqué', true, 20));
+  });
+
   test('marque puis démarque les mots inconnus', () {
     final doc = [
       {'insert': 'Un mott faux\n'},

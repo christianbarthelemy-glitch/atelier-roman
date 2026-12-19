@@ -13,6 +13,8 @@ import 'package:path_provider/path_provider.dart';
 
 import 'src/rust/api/orthographe.dart' as rust;
 import 'src/rust/api/projet.dart';
+import 'stockage.dart';
+import 'synchro.dart';
 
 /// Valeur réservée de l'attribut « color » qui marque un mot inconnu.
 const String couleurFaute = '#fe0001';
@@ -76,20 +78,86 @@ Future<void> ecrireLexique(String racine, List<EntreeLexique> mots) async {
   await tmp.rename(f.path);
 }
 
+/// Un mot du dictionnaire personnel.
+class MotPerso {
+  MotPerso(this.mot, {this.definition = '', this.supprime = false, this.date = 0});
+  final String mot;
+  String definition;
+
+  /// Mis à la corbeille : gardé (sans être accepté) pour que la suppression
+  /// gagne aussi sur les autres appareils.
+  bool supprime;
+
+  /// Dernière modification, en millisecondes : la plus récente l'emporte entre appareils.
+  int date;
+
+  Map<String, dynamic> versJson() =>
+      {'mot': mot, if (definition.isNotEmpty) 'definition': definition, if (supprime) 'supprime': true, 'date': date};
+
+  static MotPerso? depuisJson(Object? j) {
+    if (j is! Map || '${j['mot'] ?? ''}'.trim().isEmpty) return null;
+    return MotPerso('${j['mot']}'.trim(),
+        definition: '${j['definition'] ?? ''}', supprime: j['supprime'] == true, date: (j['date'] as num?)?.toInt() ?? 0);
+  }
+}
+
+/// Fusionne les dictionnaires de plusieurs appareils : pour chaque mot, la décision
+/// la plus récente l'emporte (à égalité, la dernière liste, celle de cet appareil).
+Map<String, MotPerso> fusionnerMotsPerso(List<List<MotPerso>> listes) {
+  final mots = <String, MotPerso>{};
+  for (final liste in listes) {
+    for (final m in liste) {
+      final actuel = mots[m.mot];
+      if (actuel == null || m.date >= actuel.date) mots[m.mot] = m;
+    }
+  }
+  return mots;
+}
+
+/// Dictionnaire personnel, partagé par tous les appareils.
+///
+/// Il est rangé dans le dossier des romans (`_dictionnaire/`), donc synchronisé
+/// avec eux. Chaque appareil n'écrit que son propre fichier
+/// (`_dictionnaire/<appareil>.json`) : deux appareils ne se disputent jamais le
+/// même fichier. À la lecture, tous les fichiers sont fusionnés, mot par mot, et la
+/// modification la plus récente l'emporte (ajout, définition ou mise à la corbeille).
 class Orthographe {
   Orthographe._();
   static final Orthographe instance = Orthographe._();
 
-  final Set<String> _perso = {};
+  /// Fiche de chaque mot connu (y compris ceux mis à la corbeille), par mot.
+  final Map<String, MotPerso> _mots = {};
+
+  /// Ce que cet appareil a décidé lui-même (contenu de son fichier).
+  final Map<String, MotPerso> _miens = {};
   Set<String> _extra = {};
   bool _charge = false;
-  File? _fichier;
+  String? _appareilId;
 
-  /// Mots du dictionnaire personnel, triés.
-  List<String> get motsPerso => _perso.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  static const nomDossier = '_dictionnaire';
 
-  Future<File> _fichierPerso() async {
-    if (_fichier != null) return _fichier!;
+  /// Mots acceptés, triés.
+  List<String> get motsPerso => [
+        for (final m in _mots.values)
+          if (!m.supprime) m.mot
+      ]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+  /// Fiches des mots acceptés, triées.
+  List<MotPerso> get entrees => [
+        for (final m in _mots.values)
+          if (!m.supprime) MotPerso(m.mot, definition: m.definition, date: m.date)
+      ]..sort((a, b) => a.mot.toLowerCase().compareTo(b.mot.toLowerCase()));
+
+  Future<Directory> _dossier() async =>
+      Directory('${(await dossierRomans()).path}${Platform.pathSeparator}$nomDossier');
+
+  Future<File> _monFichier() async {
+    _appareilId ??= (await Synchro.instance.appareil()).id;
+    return File('${(await _dossier()).path}${Platform.pathSeparator}$_appareilId.json');
+  }
+
+  /// Ancien emplacement (avant 0.35) : un fichier texte propre à l'appareil.
+  Future<File> _ancienFichier() async {
     String base;
     try {
       base = (await getApplicationSupportDirectory()).path;
@@ -97,33 +165,82 @@ class Orthographe {
       final maison = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'] ?? '.';
       base = '$maison${Platform.pathSeparator}.config${Platform.pathSeparator}atelier-roman';
     }
-    return _fichier = File('$base${Platform.pathSeparator}dictionnaire-personnel.txt');
+    return File('$base${Platform.pathSeparator}dictionnaire-personnel.txt');
+  }
+
+  static List<MotPerso> _lireFichier(File f) {
+    try {
+      final j = jsonDecode(f.readAsStringSync());
+      return [
+        for (final e in ((j is Map ? j['mots'] : j) as List? ?? const []))
+          ?MotPerso.depuisJson(e),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Relit les fichiers de tous les appareils (après une synchronisation, par exemple).
+  Future<void> recharger() async {
+    _charge = false;
+    await _charger();
+    await _transmettre();
   }
 
   Future<void> _charger() async {
     if (_charge) return;
     _charge = true;
     try {
-      final f = await _fichierPerso();
-      if (await f.exists()) {
-        _perso.addAll((await f.readAsLines()).map((l) => l.trim()).where((l) => l.isNotEmpty));
+      final moi = await _monFichier();
+      _miens
+        ..clear()
+        ..addEntries((await moi.exists() ? _lireFichier(moi) : const <MotPerso>[]).map((m) => MapEntry(m.mot, m)));
+      // Reprise de l'ancien dictionnaire de cet appareil, une seule fois.
+      final ancien = await _ancienFichier();
+      if (await ancien.exists()) {
+        for (final l in (await ancien.readAsLines()).map((l) => l.trim()).where((l) => l.isNotEmpty)) {
+          _miens.putIfAbsent(l, () => MotPerso(l, date: DateTime.now().millisecondsSinceEpoch));
+        }
+        await _enregistrer();
+        await ancien.rename('${ancien.path}.repris');
       }
+      final dossier = await _dossier();
+      final fichiers = await dossier.exists()
+          ? dossier.listSync().whereType<File>().where((f) => f.path.endsWith('.json') && f.path != moi.path).toList()
+          : <File>[];
+      _mots
+        ..clear()
+        ..addAll(fusionnerMotsPerso([for (final f in fichiers) _lireFichier(f), _miens.values.toList()]));
     } catch (_) {}
   }
 
   Future<void> _enregistrer() async {
     try {
-      final f = await _fichierPerso();
+      final f = await _monFichier();
       await f.parent.create(recursive: true);
-      await f.writeAsString('${motsPerso.join('\n')}\n', flush: true);
+      final tmp = File('${f.path}.tmp');
+      final liste = _miens.values.toList()..sort((a, b) => a.mot.toLowerCase().compareTo(b.mot.toLowerCase()));
+      await tmp.writeAsString(
+          const JsonEncoder.withIndent('  ').convert({'mots': [for (final m in liste) m.versJson()]}), flush: true);
+      await tmp.rename(f.path);
     } catch (_) {}
   }
 
-  Future<void> _transmettre() => rust.definirMotsPerso(mots: [..._perso, ..._extra]);
+  /// Note une décision de cet appareil sur un mot (elle devient la plus récente).
+  void _decider(String mot, {String? definition, required bool supprime}) {
+    final avant = _mots[mot];
+    final m = MotPerso(mot,
+        definition: definition ?? avant?.definition ?? '', supprime: supprime, date: DateTime.now().millisecondsSinceEpoch);
+    _mots[mot] = m;
+    _miens[mot] = m;
+  }
+
+  Future<void> _transmettre() => rust.definirMotsPerso(mots: [...motsPerso, ..._extra]);
 
   /// Prépare le correcteur pour un roman : les noms de ses fiches (personnages,
   /// lieux…) et les mots de son lexique sont acceptés.
   Future<void> preparer(ProjetInfo projet) async {
+    _charge = false; // un autre appareil a pu en ajouter depuis
     await _charger();
     final lexique = await lireLexique(projet.racine);
     _extra = {
@@ -136,14 +253,25 @@ class Orthographe {
 
   Future<void> ajouter(String mot) async {
     await _charger();
-    _perso.add(mot);
+    _decider(mot.trim(), supprime: false);
     await _enregistrer();
     await _transmettre();
   }
 
-  Future<void> retirer(String mot) async {
+  Future<void> retirer(String mot) => modifier(corbeille: {mot});
+
+  /// Enregistre en une fois les définitions changées, les mots ajoutés et ceux mis à la corbeille.
+  Future<void> modifier({Map<String, String> definitions = const {}, Set<String> corbeille = const {}}) async {
     await _charger();
-    _perso.remove(mot);
+    definitions.forEach((mot, def) {
+      if (mot.trim().isEmpty || corbeille.contains(mot)) return;
+      final avant = _mots[mot.trim()];
+      if (avant != null && !avant.supprime && avant.definition == def.trim()) return;
+      _decider(mot.trim(), definition: def.trim(), supprime: false);
+    });
+    for (final mot in corbeille) {
+      if (_mots.containsKey(mot)) _decider(mot, supprime: true);
+    }
     await _enregistrer();
     await _transmettre();
   }
@@ -151,6 +279,11 @@ class Orthographe {
   Future<List<String>> lireMotsPerso() async {
     await _charger();
     return motsPerso;
+  }
+
+  Future<List<MotPerso>> lireEntrees() async {
+    await _charger();
+    return entrees;
   }
 }
 

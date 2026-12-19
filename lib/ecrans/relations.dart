@@ -45,6 +45,7 @@ class _EcranRelationsState extends State<EcranRelations> {
   }
 
   Future<void> _ajouter() async {
+    await _charger(); // relations ajoutées entre-temps depuis une fiche
     final types = await typesRelations(widget.projet.racine);
     if (!mounted) return;
     final r = await showDialog<Map<String, dynamic>>(

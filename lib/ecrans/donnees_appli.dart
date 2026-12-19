@@ -32,7 +32,7 @@ const _categories = [
   ),
   _Categorie(
     'Réglages, comptes et dictionnaire',
-    'Vos réglages, le compte du cloud (Nextcloud ou WebDAV), les clés des IA en ligne et votre dictionnaire personnel.',
+    'Vos réglages, le compte du cloud (Nextcloud ou WebDAV), et les clés des IA en ligne.',
     [],
     autres: true,
   ),
@@ -165,7 +165,7 @@ class _DonneesAppliState extends State<DonneesAppli> {
               : () => _supprimer(
                     _categories,
                     'Tout supprimer avant de désinstaller ?',
-                    "Modèles d'IA, dictée, corbeille, réglages, comptes et dictionnaire personnel "
+                    "Modèles d'IA, dictée, corbeille, réglages et comptes "
                         '(${enOctets(total)}) sont supprimés. Fermez ensuite l\'application et désinstallez-la.',
                   ),
           icon: const Icon(Icons.cleaning_services_outlined),

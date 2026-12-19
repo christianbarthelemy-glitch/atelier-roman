@@ -645,6 +645,15 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
   void _ecrireRelations(List<Map<String, dynamic>> v) => _changer('relations', v.isEmpty ? null : v);
 
   Future<void> _editerRelation([int? indice]) async {
+    // Relit les natures à chaque ouverture : une relation ou un type créé ailleurs
+    // (écran Relations du manuscrit, réglages) doit être proposé tout de suite.
+    try {
+      final r = await listerRelations(dossier: widget.projet.racine, modelesAppli: await dossierModelesAppli());
+      final types = await typesRelations(widget.projet.racine);
+      _toutesRelations = r;
+      _types = types;
+    } catch (_) {}
+    if (!mounted) return;
     final liste = _relations;
     final r = await showDialog<Map<String, dynamic>>(
       context: context,
