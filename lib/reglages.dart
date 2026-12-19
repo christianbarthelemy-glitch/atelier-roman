@@ -225,6 +225,9 @@ class Reglages extends ChangeNotifier {
   final Impression impressionApp = Impression();
   Impression? impressionRoman;
   String? _racineRoman;
+
+  /// Dossier du roman ouvert (null à l'accueil).
+  String? get racineRoman => _racineRoman;
   String? _impressionEcrite;
 
   /// Réglages d'impression en vigueur : ceux du roman ouvert, sinon ceux de l'application.

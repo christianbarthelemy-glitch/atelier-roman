@@ -13,7 +13,7 @@ import 'reglages.dart';
 import 'icone_ia.dart';
 import 'options_ia.dart';
 
-enum ActionIa { reformuler, corriger, developper, decrireImage }
+enum ActionIa { reformuler, corriger, developper, decrireImage, perso }
 
 extension on ActionIa {
   String get titre => switch (this) {
@@ -21,6 +21,7 @@ extension on ActionIa {
         ActionIa.corriger => 'Corriger',
         ActionIa.developper => 'Développer',
         ActionIa.decrireImage => "Décrire l'image",
+        ActionIa.perso => 'Action personnelle',
       };
 
   /// Les cinq réglages de rédaction sont proposés avant de lancer la demande.
@@ -46,8 +47,18 @@ class DialogueIa extends StatefulWidget {
     this.image,
     this.cibles,
     this.cible,
+    this.titre,
+    this.reglages,
   });
   final ActionIa action;
+
+  /// Titre de la fenêtre (action personnelle) ; sinon celui de l'action.
+  final String? titre;
+
+  /// Proposer les cinq réglages avant de lancer (sinon : selon l'action).
+  final bool? reglages;
+
+  bool get avecReglages => reglages ?? action.avecReglages;
 
   /// Texte de départ (vide pour une description d'image).
   final String passage;
@@ -71,6 +82,8 @@ class DialogueIa extends StatefulWidget {
     String? image,
     Map<String, String>? cibles,
     String? cible,
+    String? titre,
+    bool? reglages,
   }) =>
       showDialog<ResultatIa>(
         context: context,
@@ -82,6 +95,8 @@ class DialogueIa extends StatefulWidget {
           image: image,
           cibles: cibles,
           cible: cible,
+          titre: titre,
+          reglages: reglages,
         ),
       );
 
@@ -98,7 +113,7 @@ class _DialogueIaState extends State<DialogueIa> {
   String? _erreur;
 
   /// Vrai tant que l'utilisateur confirme ou change les réglages avant de lancer.
-  late bool _reglage = widget.action.avecReglages;
+  late bool _reglage = widget.avecReglages;
   OptionsIa _options = OptionsIa.depuisReglages();
   bool _retenir = true;
   late String? _cible = widget.cible ?? widget.cibles?.keys.firstOrNull;
@@ -246,7 +261,7 @@ class _DialogueIaState extends State<DialogueIa> {
       title: Row(children: [
         IconeIa(color: theme.colorScheme.primary),
         const SizedBox(width: 8),
-        Text(widget.action.titre),
+        Text(widget.titre ?? widget.action.titre),
       ]),
       content: SizedBox(
         width: 720,
@@ -318,7 +333,7 @@ class _DialogueIaState extends State<DialogueIa> {
             label: const Text('Lancer'),
           ),
         if (_enCours) OutlinedButton(onPressed: _arreter, child: const Text('Arrêter')),
-        if (!_reglage && !_enCours && widget.action.avecReglages)
+        if (!_reglage && !_enCours && widget.avecReglages)
           TextButton(onPressed: () => setState(() => _reglage = true), child: const Text('Modifier les réglages')),
         if (!_reglage && !_enCours && !aucunModele) TextButton(onPressed: _lancer, child: const Text('Recommencer')),
         if (pret)

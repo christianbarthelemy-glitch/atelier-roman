@@ -12,6 +12,7 @@ import '../analyse_style.dart' show plagesStyle;
 import '../analyses.dart';
 import '../dictee.dart';
 import '../ia/assistant.dart';
+import '../ia/consignes.dart';
 import '../markdown.dart';
 import '../modele.dart';
 import '../orthographe.dart';
@@ -105,7 +106,7 @@ class EditeurScene extends StatefulWidget {
 
 enum _Etat { enregistre, modifie, erreur }
 
-class _EditeurSceneState extends State<EditeurScene> {
+class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver {
   QuillController? _controleur;
   final _titre = TextEditingController();
   final _focus = FocusNode();
@@ -169,13 +170,36 @@ class _EditeurSceneState extends State<EditeurScene> {
     if (mounted) setState(() {});
   }
 
+  /// Le clavier s'ouvre ou se ferme : l'éditeur se recompose (voir [_clavierOuvert]).
+  @override
+  void didChangeMetrics() {
+    if (mounted && widget.compacte) setState(() {});
+  }
+
+  /// Hauteur du clavier à l'écran. L'éditeur est dans le corps d'un Scaffold, qui
+  /// retire le clavier de MediaQuery (viewInsets à 0) : on la lit sur la vue elle-même.
+  bool _clavierOuvert(BuildContext context) {
+    final vue = View.maybeOf(context);
+    if (vue == null) return MediaQuery.viewInsetsOf(context).bottom > 80;
+    return vue.viewInsets.bottom / vue.devicePixelRatio > 80;
+  }
+
   @override
   void initState() {
     super.initState();
     Reglages.instance.addListener(_reglagesChanges);
     AnalyseActive.instance.addListener(_analyseChangee);
-    if (widget.compacte) _focus.addListener(_focusChange);
+    ConsignesIa.instance.addListener(_consignesChangees);
+    if (widget.compacte) {
+      _focus.addListener(_focusChange);
+      WidgetsBinding.instance.addObserver(this);
+    }
     _charger();
+  }
+
+  /// Actions personnelles ajoutées ou retirées : les boutons de l'assistant changent.
+  void _consignesChangees() {
+    if (mounted) setState(() {});
   }
 
   void _analyseChangee() {
@@ -458,6 +482,8 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ConsignesIa.instance.removeListener(_consignesChangees);
     // Enregistre ce qui reste avant de quitter la scène (même sans sauvegarde automatique,
     // pour ne jamais perdre de texte).
     if (_etat == _Etat.modifie) {
@@ -1500,7 +1526,7 @@ class _EditeurSceneState extends State<EditeurScene> {
   Future<String?> _extraitsStyle(bool imiter) async =>
       imiter ? extraitsDeStyle(widget.projet, exclure: widget.chemin, repli: _controleur!.document.toPlainText()) : null;
 
-  Future<void> _actionIa(ActionIa action) async {
+  Future<void> _actionIa(ActionIa action, {ActionPerso? perso}) async {
     final c = _controleur;
     if (c == null) return;
     final (debut, fin) = _passage();
@@ -1526,9 +1552,13 @@ class _EditeurSceneState extends State<EditeurScene> {
       context,
       action: action,
       passage: passage,
+      titre: perso?.nom,
+      reglages: perso?.reglages,
       consigne: (o, _) async => switch (action) {
         ActionIa.reformuler => consigneReformuler(passage, options: o, extraits: await _extraitsStyle(o.imiter)),
         ActionIa.developper => consigneDevelopper(passage, avant: avant, options: o, extraits: await _extraitsStyle(o.imiter)),
+        ActionIa.perso => consigneActionPerso(perso!.id, passage,
+            avant: avant, options: o, extraits: perso.reglages ? await _extraitsStyle(o.imiter) : null),
         _ => consigneCorriger(passage),
       },
     );
@@ -1652,7 +1682,14 @@ class _EditeurSceneState extends State<EditeurScene> {
 
   Widget _boutonsIa(BuildContext context) {
     final etroit = MediaQuery.sizeOf(context).width < 600;
-    String nom(ActionIa a) => switch (a) { ActionIa.reformuler => 'Reformuler', ActionIa.corriger => 'Corriger', ActionIa.developper => 'Développer', ActionIa.decrireImage => 'Décrire' };
+    String nom(ActionIa a) => switch (a) {
+          ActionIa.reformuler => 'Reformuler',
+          ActionIa.corriger => 'Corriger',
+          ActionIa.developper => 'Développer',
+          ActionIa.decrireImage => 'Décrire',
+          ActionIa.perso => 'Mes actions',
+        };
+    final perso = ConsignesIa.instance.actionsPerso;
     Widget bouton(ActionIa a, IconData icone) => etroit
         ? IconButton(icon: Icon(icone, size: 20), tooltip: nom(a), onPressed: () => _actionIa(a))
         : TextButton.icon(icon: Icon(icone, size: 18), label: Text(nom(a)), onPressed: () => _actionIa(a));
@@ -1664,6 +1701,23 @@ class _EditeurSceneState extends State<EditeurScene> {
       bouton(ActionIa.reformuler, Icons.autorenew),
       bouton(ActionIa.corriger, Icons.spellcheck),
       bouton(ActionIa.developper, Icons.unfold_more),
+      if (perso.isNotEmpty)
+        PopupMenuButton<ActionPerso>(
+          tooltip: 'Mes actions',
+          onSelected: (a) => _actionIa(ActionIa.perso, perso: a),
+          itemBuilder: (_) => [for (final a in perso) PopupMenuItem(value: a, child: Text(a.nom))],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: etroit
+                ? const Icon(Icons.auto_fix_high, size: 20)
+                : Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.auto_fix_high, size: 18, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(width: 6),
+                    Text('Mes actions', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                    Icon(Icons.arrow_drop_down, size: 18, color: Theme.of(context).colorScheme.primary),
+                  ]),
+          ),
+        ),
       if (etroit)
         IconButton(icon: const Icon(Icons.person_search_outlined, size: 20), tooltip: _infoReperer, onPressed: _reperer)
       else
@@ -1723,6 +1777,8 @@ class _EditeurSceneState extends State<EditeurScene> {
                 'corriger' => _actionIa(ActionIa.corriger),
                 'developper' => _actionIa(ActionIa.developper),
                 'reperer' => _reperer(),
+                final String v when v.startsWith('perso:') => _actionIa(ActionIa.perso,
+                    perso: ConsignesIa.instance.actionsPerso.where((a) => 'perso:${a.id}' == v).firstOrNull),
                 'concentration' => widget.onConcentration?.call(),
                 'enregistrer' => _enregistrer(force: true),
                 _ => null,
@@ -1733,6 +1789,8 @@ class _EditeurSceneState extends State<EditeurScene> {
                 const PopupMenuItem(value: 'corriger', child: ListTile(leading: Icon(Icons.spellcheck), title: Text('Corriger'), dense: true)),
                 const PopupMenuItem(value: 'developper', child: ListTile(leading: Icon(Icons.unfold_more), title: Text('Développer'), dense: true)),
                 const PopupMenuItem(value: 'reperer', child: ListTile(leading: Icon(Icons.person_search_outlined), title: Text('Repérer personnages et lieux'), dense: true)),
+                for (final a in ConsignesIa.instance.actionsPerso)
+                  PopupMenuItem(value: 'perso:${a.id}', child: ListTile(leading: const Icon(Icons.auto_fix_high), title: Text(a.nom), dense: true)),
                 const PopupMenuDivider(),
                 if (widget.onConcentration != null)
                   const PopupMenuItem(value: 'concentration', child: ListTile(leading: Icon(Icons.fullscreen), title: Text('Mode concentration'), dense: true)),
@@ -1823,7 +1881,7 @@ class _EditeurSceneState extends State<EditeurScene> {
     final compacte = widget.compacte && !widget.concentration;
     // Téléphone, clavier ouvert sur le texte : on ne garde que le récit et la barre
     // d'édition ; tout le reste revient quand le clavier se ferme.
-    final ecriture = compacte && _focus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 80;
+    final ecriture = compacte && _focus.hasFocus && _clavierOuvert(context);
     Widget centre(Widget enfant) => Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(

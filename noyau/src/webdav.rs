@@ -5,9 +5,10 @@ use crate::{Erreur, Resultat};
 use base64::Engine;
 use quick_xml::Reader;
 use quick_xml::events::Event;
-use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
 use std::time::Duration;
 
 /// (chemin relatif, est un dossier, etag, date de modification en secondes Unix).
@@ -46,8 +47,19 @@ pub struct WebDav {
     chemin_base: String,
     autorisation: String,
     agent: ureq::Agent,
-    dossiers_connus: RefCell<BTreeSet<String>>,
+    dossiers_connus: Mutex<BTreeSet<String>>,
+    /// Recherche Nextcloud (SEARCH) : adresse de l'espace DAV et dossier cherché
+    /// (« /files/christian/Romans »). None si le serveur n'est pas un Nextcloud.
+    recherche: Option<(String, String)>,
+    /// Façon de lister qui marche sur ce serveur : 0 = à essayer (recherche, puis
+    /// PROPFIND récursif), 1 = PROPFIND récursif, 2 = dossier par dossier seulement.
+    methode_liste: AtomicU8,
+    /// La dernière liste a été lue d'un seul coup (à vérifier avant de supprimer).
+    liste_globale: std::sync::atomic::AtomicBool,
 }
+
+/// Transferts simultanés vers le serveur.
+const EN_PARALLELE: usize = 5;
 
 fn erreur(e: impl std::fmt::Display) -> Erreur {
     Erreur::Autre(format!("serveur : {e}"))
@@ -86,6 +98,10 @@ fn decoder(s: &str) -> String {
 
 fn encoder_chemin(chemin: &str) -> String {
     chemin.split('/').filter(|s| !s.is_empty()).map(encoder).collect::<Vec<_>>().join("/")
+}
+
+fn echapper_xml(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
 }
 
 /// Partie « chemin » d'une URL (après l'hôte).
@@ -138,15 +154,30 @@ impl WebDav {
             .http_status_as_error(false)
             .allow_non_standard_methods(true)
             .build();
+        let recherche = Self::espace_nextcloud(&racine, &base);
         Ok(WebDav {
             base,
             racine,
             dossier,
             chemin_base,
             autorisation: format!("Basic {jeton}"),
+            recherche,
             agent: config.into(),
-            dossiers_connus: RefCell::new(BTreeSet::new()),
+            dossiers_connus: Mutex::new(BTreeSet::new()),
+            methode_liste: AtomicU8::new(0),
+            liste_globale: std::sync::atomic::AtomicBool::new(false),
         })
+    }
+
+    /// Espace Nextcloud (…/remote.php/dav/files/<utilisateur>) : adresse où envoyer une
+    /// recherche, et dossier cherché tel que Nextcloud le nomme (« /files/<utilisateur>/… »).
+    fn espace_nextcloud(racine: &str, base: &str) -> Option<(String, String)> {
+        let i = racine.find("/remote.php/dav/files/")?;
+        let dav = format!("{}/remote.php/dav/", &racine[..i]);
+        let chemin = decoder(&chemin_url(base));
+        let j = chemin.find("/remote.php/dav/files/")?;
+        let portee = chemin[j + "/remote.php/dav".len()..].trim_end_matches('/').to_string();
+        Some((dav, portee))
     }
 
     fn url(&self, chemin: &str) -> String {
@@ -155,6 +186,17 @@ impl WebDav {
     }
 
     fn requete(&self, methode: &str, url: &str, profondeur: Option<&str>, corps: Option<&[u8]>) -> Resultat<(u16, Vec<u8>)> {
+        self.requete_etiquette(methode, url, profondeur, corps).map(|(s, d, _)| (s, d))
+    }
+
+    /// Comme [WebDav::requete], avec l'étiquette (ETag) renvoyée par le serveur, s'il y en a une.
+    fn requete_etiquette(
+        &self,
+        methode: &str,
+        url: &str,
+        profondeur: Option<&str>,
+        corps: Option<&[u8]>,
+    ) -> Resultat<(u16, Vec<u8>, Option<String>)> {
         let mut r = ureq::http::Request::builder()
             .method(methode)
             .uri(url)
@@ -170,27 +212,162 @@ impl WebDav {
             autre => erreur(autre),
         })?;
         let statut = rep.status().as_u16();
+        // Nextcloud et ownCloud donnent OC-ETag ; les autres serveurs, ETag (s'ils le donnent).
+        let etiquette = ["oc-etag", "etag"]
+            .iter()
+            .find_map(|h| rep.headers().get(*h).and_then(|v| v.to_str().ok()))
+            .map(|v| v.trim().trim_start_matches("W/").trim_matches('"').to_string())
+            .filter(|v| !v.is_empty());
         let mut donnees = vec![];
         rep.body_mut().as_reader().read_to_end(&mut donnees).map_err(erreur)?;
         if statut == 401 {
             return Err(Erreur::Autre("identifiant ou mot de passe refusé par le serveur".into()));
         }
-        Ok((statut, donnees))
+        Ok((statut, donnees, etiquette))
     }
 
     /// Liste un dossier (profondeur 1). Renvoie (chemin relatif, est_dossier, etag).
     fn propfind(&self, chemin: &str) -> Resultat<Option<Vec<Entree>>> {
+        match self.propfind_profondeur(chemin, "1")? {
+            (404, _) => Ok(None),
+            (207, Some(e)) => Ok(Some(e)),
+            (statut, _) => Err(Erreur::Autre(format!("le serveur a répondu {statut} en listant « {chemin} »"))),
+        }
+    }
+
+    /// PROPFIND d'une profondeur donnée (« 1 » ou « infinity ») : statut, et entrées si 207.
+    fn propfind_profondeur(&self, chemin: &str, profondeur: &str) -> Resultat<(u16, Option<Vec<Entree>>)> {
         const CORPS: &str = r#"<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/><d:getcontentlength/></d:prop></d:propfind>"#;
         let mut url = self.url(chemin);
         url.push('/');
-        let (statut, donnees) = self.requete("PROPFIND", &url, Some("1"), Some(CORPS.as_bytes()))?;
-        if statut == 404 {
-            return Ok(None);
+        let (statut, donnees) = self.requete("PROPFIND", &url, Some(profondeur), Some(CORPS.as_bytes()))?;
+        if statut != 207 {
+            return Ok((statut, None));
+        }
+        Ok((207, Some(self.analyser(&donnees)?)))
+    }
+
+    /// Recherche Nextcloud : tout le contenu du dossier, en une requête. None si le
+    /// serveur la refuse.
+    fn rechercher_tout(&self) -> Resultat<Option<Vec<Entree>>> {
+        let Some((dav, portee)) = &self.recherche else { return Ok(None) };
+        let corps = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?><d:searchrequest xmlns:d="DAV:"><d:basicsearch><d:select><d:prop><d:resourcetype/><d:getetag/><d:getlastmodified/><d:getcontentlength/></d:prop></d:select><d:from><d:scope><d:href>{}</d:href><d:depth>infinity</d:depth></d:scope></d:from><d:where><d:or><d:is-collection/><d:not><d:is-collection/></d:not></d:or></d:where></d:basicsearch></d:searchrequest>"#,
+            echapper_xml(portee)
+        );
+        let req = ureq::http::Request::builder()
+            .method("SEARCH")
+            .uri(dav.as_str())
+            .header("Authorization", &self.autorisation)
+            .header("Content-Type", "text/xml; charset=utf-8")
+            .body(corps.into_bytes())
+            .map_err(erreur)?;
+        let Ok(mut rep) = self.agent.run(req) else { return Ok(None) };
+        let statut = rep.status().as_u16();
+        if statut == 401 {
+            return Err(Erreur::Autre("identifiant ou mot de passe refusé par le serveur".into()));
         }
         if statut != 207 {
-            return Err(Erreur::Autre(format!("le serveur a répondu {statut} en listant « {chemin} »")));
+            return Ok(None);
         }
-        Ok(Some(self.analyser(&donnees)?))
+        let mut donnees = vec![];
+        if rep.body_mut().as_reader().read_to_end(&mut donnees).is_err() {
+            return Ok(None);
+        }
+        Ok(self.analyser(&donnees).ok())
+    }
+
+    /// Liste dossier par dossier (une requête par dossier) : lent, mais sûr partout.
+    /// `depart` : entrées déjà lues (dossier racine), dont on parcourt les sous-dossiers.
+    fn lister_par_dossier(&self, depart: Option<Vec<Entree>>) -> Resultat<BTreeMap<String, EntreeDistante>> {
+        let mut sortie = BTreeMap::new();
+        let mut a_voir = vec![String::new()];
+        self.dossiers_connus.lock().unwrap().clear();
+        let mut depart = depart;
+        while let Some(dossier) = a_voir.pop() {
+            let lues = match depart.take() {
+                Some(e) => Some(e),
+                None => self.propfind(&dossier)?,
+            };
+            let entrees = match lues {
+                Some(e) => e,
+                None if dossier.is_empty() => {
+                    self.creer_base()?;
+                    return Ok(sortie);
+                }
+                None => continue,
+            };
+            for (rel, est_dossier, etag, modifie) in entrees {
+                if rel == dossier || rel.is_empty() {
+                    continue;
+                }
+                if est_dossier {
+                    self.dossiers_connus.lock().unwrap().insert(rel.clone());
+                    a_voir.push(rel);
+                } else {
+                    sortie.insert(rel, EntreeDistante { etag, modifie, empreinte: None });
+                }
+            }
+        }
+        self.liste_globale.store(false, Ordering::Relaxed);
+        Ok(sortie)
+    }
+
+    /// Range une liste lue d'un seul coup (recherche ou PROPFIND récursif).
+    fn ranger(&self, entrees: Vec<Entree>) -> BTreeMap<String, EntreeDistante> {
+        let mut sortie = BTreeMap::new();
+        let mut dossiers = self.dossiers_connus.lock().unwrap();
+        dossiers.clear();
+        for (rel, est_dossier, etag, modifie) in entrees {
+            if rel.is_empty() {
+                continue;
+            }
+            if est_dossier {
+                // Les dossiers parents sont connus eux aussi (la recherche peut les omettre).
+                let mut d = rel.as_str();
+                loop {
+                    dossiers.insert(d.to_string());
+                    match d.rsplit_once('/') {
+                        Some((p, _)) => d = p,
+                        None => break,
+                    }
+                }
+            } else {
+                for (i, c) in rel.char_indices() {
+                    if c == '/' {
+                        dossiers.insert(rel[..i].to_string());
+                    }
+                }
+                sortie.insert(rel, EntreeDistante { etag, modifie, empreinte: None });
+            }
+        }
+        drop(dossiers);
+        self.liste_globale.store(true, Ordering::Relaxed);
+        sortie
+    }
+
+    /// Exécute `travail` sur chaque élément, avec [EN_PARALLELE] transferts à la fois.
+    fn en_parallele<T: Sync, R: Send>(&self, elements: &[T], travail: impl Fn(&T) -> R + Sync) -> Vec<R> {
+        if elements.len() <= 1 {
+            return elements.iter().map(&travail).collect();
+        }
+        let suivant = AtomicUsize::new(0);
+        let resultats: Mutex<Vec<Option<R>>> = Mutex::new((0..elements.len()).map(|_| None).collect());
+        std::thread::scope(|s| {
+            for _ in 0..EN_PARALLELE.min(elements.len()) {
+                s.spawn(|| {
+                    loop {
+                        let i = suivant.fetch_add(1, Ordering::Relaxed);
+                        if i >= elements.len() {
+                            break;
+                        }
+                        let r = travail(&elements[i]);
+                        resultats.lock().unwrap()[i] = Some(r);
+                    }
+                });
+            }
+        });
+        resultats.into_inner().unwrap().into_iter().map(|r| r.unwrap()).collect()
     }
 
     fn analyser(&self, xml: &[u8]) -> Resultat<Vec<Entree>> {
@@ -266,15 +443,21 @@ impl WebDav {
                 courant.push('/');
             }
             courant.push_str(s);
-            if self.dossiers_connus.borrow().contains(&courant) {
+            if self.dossiers_connus.lock().unwrap().contains(&courant) {
                 continue;
             }
-            let (statut, _) = self.requete("MKCOL", &self.url(&courant), None, None)?;
-            if !(statut == 201 || statut == 405 || statut == 200) {
-                return Err(Erreur::Autre(format!("impossible de créer le dossier « {courant} » ({statut})")));
-            }
-            self.dossiers_connus.borrow_mut().insert(courant.clone());
+            self.creer_dossier(&courant)?;
         }
+        Ok(())
+    }
+
+    /// Crée un dossier distant (son parent doit exister) et le retient.
+    fn creer_dossier(&self, chemin: &str) -> Resultat<()> {
+        let (statut, _) = self.requete("MKCOL", &self.url(chemin), None, None)?;
+        if !(statut == 201 || statut == 405 || statut == 200) {
+            return Err(Erreur::Autre(format!("impossible de créer le dossier « {chemin} » ({statut})")));
+        }
+        self.dossiers_connus.lock().unwrap().insert(chemin.to_string());
         Ok(())
     }
 
@@ -302,31 +485,72 @@ impl WebDav {
 
 impl Distant for WebDav {
     fn lister(&self) -> Resultat<BTreeMap<String, EntreeDistante>> {
-        let mut sortie = BTreeMap::new();
-        let mut a_voir = vec![String::new()];
-        self.dossiers_connus.borrow_mut().clear();
-        while let Some(dossier) = a_voir.pop() {
-            let entrees = match self.propfind(&dossier)? {
-                Some(e) => e,
-                None if dossier.is_empty() => {
-                    self.creer_base()?;
-                    return Ok(sortie);
-                }
-                None => continue,
-            };
-            for (rel, est_dossier, etag, modifie) in entrees {
-                if rel == dossier || rel.is_empty() {
-                    continue;
-                }
-                if est_dossier {
-                    self.dossiers_connus.borrow_mut().insert(rel.clone());
-                    a_voir.push(rel);
-                } else {
-                    sortie.insert(rel, EntreeDistante { etag, modifie, empreinte: None });
-                }
+        // 1. Nextcloud : une recherche donne tout le contenu en une seule requête.
+        if self.methode_liste.load(Ordering::Relaxed) == 0 {
+            match self.rechercher_tout()? {
+                // Une recherche vide (dossier neuf, ou index pas à jour) ne prouve rien :
+                // on liste autrement.
+                Some(e) if e.iter().any(|(rel, dossier, ..)| !dossier && !rel.is_empty()) => return Ok(self.ranger(e)),
+                _ => self.methode_liste.store(1, Ordering::Relaxed),
             }
         }
-        Ok(sortie)
+        // 2. PROPFIND récursif (« Depth: infinity »), que beaucoup de serveurs acceptent.
+        if self.methode_liste.load(Ordering::Relaxed) <= 1 {
+            match self.propfind_profondeur("", "infinity")? {
+                (404, _) => {
+                    self.creer_base()?;
+                    return Ok(BTreeMap::new());
+                }
+                (207, Some(e)) => {
+                    // Certains serveurs répondent comme pour « Depth: 1 » : on le voit à ce
+                    // qu'aucune entrée n'est plus profonde qu'un niveau ; on continue alors
+                    // dossier par dossier, à partir de cette première réponse.
+                    let profond = e.iter().any(|(rel, ..)| rel.contains('/'));
+                    let sous_dossiers = e.iter().any(|(rel, dossier, ..)| *dossier && !rel.is_empty());
+                    if profond || !sous_dossiers {
+                        return Ok(self.ranger(e));
+                    }
+                    self.methode_liste.store(2, Ordering::Relaxed);
+                    return self.lister_par_dossier(Some(e));
+                }
+                _ => self.methode_liste.store(2, Ordering::Relaxed),
+            }
+        }
+        // 3. Dossier par dossier.
+        self.lister_par_dossier(None)
+    }
+
+    fn verifier_liste(
+        &self,
+        liste: BTreeMap<String, EntreeDistante>,
+        absents: &BTreeSet<String>,
+    ) -> Resultat<BTreeMap<String, EntreeDistante>> {
+        if absents.is_empty() || !self.liste_globale.load(Ordering::Relaxed) {
+            return Ok(liste);
+        }
+        // Dossiers où chercher les absents (leur dossier parent).
+        let dossiers: BTreeSet<&str> =
+            absents.iter().map(|c| c.rsplit_once('/').map(|(d, _)| d).unwrap_or("")).collect();
+        let confirmer = || -> Resultat<bool> {
+            if dossiers.len() > 12 {
+                return Ok(false);
+            }
+            let lus = self.en_parallele(&dossiers.iter().copied().collect::<Vec<_>>(), |d| self.propfind(d));
+            for r in lus {
+                if let Some(entrees) = r? {
+                    if entrees.iter().any(|(rel, dossier, ..)| !dossier && absents.contains(rel)) {
+                        return Ok(false);
+                    }
+                }
+            }
+            Ok(true)
+        };
+        if confirmer()? {
+            return Ok(liste);
+        }
+        // La liste d'un seul coup était incomplète : on n'y fait plus confiance.
+        self.methode_liste.store(2, Ordering::Relaxed);
+        self.lister_par_dossier(None)
     }
 
     fn lire(&self, chemin: &str) -> Resultat<Vec<u8>> {
@@ -347,12 +571,57 @@ impl Distant for WebDav {
     }
 
     fn ecrire(&self, chemin: &str, donnees: &[u8]) -> Resultat<()> {
+        self.ecrire_etiquette(chemin, donnees).map(|_| ())
+    }
+
+    fn ecrire_etiquette(&self, chemin: &str, donnees: &[u8]) -> Resultat<Option<String>> {
         self.creer_dossiers(chemin)?;
-        let (statut, _) = self.requete("PUT", &self.url(chemin), None, Some(donnees))?;
+        let (statut, _, etiquette) = self.requete_etiquette("PUT", &self.url(chemin), None, Some(donnees))?;
         if !(200..300).contains(&statut) {
             return Err(Erreur::Autre(format!("envoi de « {chemin} » refusé ({statut})")));
         }
-        Ok(())
+        Ok(etiquette)
+    }
+
+    fn lire_plusieurs(&self, chemins: &[String]) -> Vec<Resultat<(Vec<u8>, Option<String>)>> {
+        self.en_parallele(chemins, |c| {
+            let (statut, donnees, etiquette) = self.requete_etiquette("GET", &self.url(c), None, None)?;
+            if statut != 200 {
+                return Err(Erreur::Autre(format!("lecture de « {c} » refusée ({statut})")));
+            }
+            Ok((donnees, etiquette))
+        })
+    }
+
+    fn ecrire_plusieurs(&self, fichiers: &[(String, Vec<u8>)]) -> Vec<Resultat<Option<String>>> {
+        // Les dossiers d'abord, niveau par niveau (un dossier doit exister avant ses
+        // sous-dossiers), en parallèle à l'intérieur d'un niveau.
+        let mut a_creer: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
+        {
+            let connus = self.dossiers_connus.lock().unwrap();
+            for (c, _) in fichiers {
+                for (i, ch) in c.char_indices() {
+                    if ch == '/' && !connus.contains(&c[..i]) {
+                        a_creer.entry(c[..i].matches('/').count()).or_default().insert(c[..i].to_string());
+                    }
+                }
+            }
+        }
+        for dossiers in a_creer.values() {
+            let dossiers: Vec<&String> = dossiers.iter().collect();
+            // Les erreurs éventuelles réapparaissent à l'envoi du fichier (creer_dossiers).
+            self.en_parallele(&dossiers, |d| self.creer_dossier(d));
+        }
+        let mut erreur_dossier: BTreeMap<&str, String> = BTreeMap::new();
+        for (c, _) in fichiers {
+            if let Err(e) = self.creer_dossiers(c) {
+                erreur_dossier.insert(c.as_str(), e.to_string());
+            }
+        }
+        self.en_parallele(fichiers, |(c, d)| match erreur_dossier.get(c.as_str()) {
+            Some(e) => Err(Erreur::Autre(e.clone())),
+            None => self.ecrire_etiquette(c, d),
+        })
     }
 
     fn supprimer(&self, chemin: &str) -> Resultat<()> {
@@ -364,7 +633,7 @@ impl Distant for WebDav {
     }
 
     fn dossiers(&self) -> BTreeSet<String> {
-        self.dossiers_connus.borrow().clone()
+        self.dossiers_connus.lock().unwrap().clone()
     }
 
     fn dossier_vide(&self, chemin: &str) -> Resultat<bool> {
@@ -380,7 +649,7 @@ impl Distant for WebDav {
         if !((200..300).contains(&statut) || statut == 404) {
             return Err(Erreur::Autre(format!("suppression du dossier « {chemin} » refusée ({statut})")));
         }
-        self.dossiers_connus.borrow_mut().remove(chemin);
+        self.dossiers_connus.lock().unwrap().remove(chemin);
         Ok(())
     }
 
@@ -407,6 +676,27 @@ mod tests {
         assert_eq!(d.chemin_base, "/Graphiarium");
         let xml = br#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:"><d:response><d:href>/Graphiarium/a.md</d:href><d:propstat><d:prop><d:resourcetype/><d:getlastmodified>Thu, 01 Jan 1970 00:00:10 GMT</d:getlastmodified><d:getcontentlength>42</d:getcontentlength></d:prop></d:propstat></d:response></d:multistatus>"#;
         assert_eq!(d.analyser(xml).unwrap(), [("a.md".into(), false, "Thu, 01 Jan 1970 00:00:10 GMT/42".into(), Some(10))]);
+    }
+
+    #[test]
+    fn recherche_nextcloud() {
+        let w = WebDav::nouveau("https://cloud.fr", "christian", "x", "Romans/Mes livres").unwrap();
+        assert_eq!(
+            w.recherche,
+            Some(("https://cloud.fr/remote.php/dav/".into(), "/files/christian/Romans/Mes livres".into()))
+        );
+        assert!(WebDav::direct("https://webdav.pcloud.com/", "a", "b", "G").unwrap().recherche.is_none());
+        // Liste d'un seul coup : dossiers parents retenus, fichiers rangés.
+        let r = w.ranger(vec![
+            ("".into(), true, "r".into(), None),
+            ("Le Port/manuscrit/01/s.md".into(), false, "e1".into(), Some(3)),
+            ("Le Port/vide".into(), true, "".into(), None),
+        ]);
+        assert_eq!(r.keys().collect::<Vec<_>>(), ["Le Port/manuscrit/01/s.md"]);
+        let d = w.dossiers();
+        for c in ["Le Port", "Le Port/manuscrit", "Le Port/manuscrit/01", "Le Port/vide"] {
+            assert!(d.contains(c), "{c}");
+        }
     }
 
     #[test]

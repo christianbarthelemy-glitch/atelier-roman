@@ -20,10 +20,16 @@ Future<Directory> dossierRomans() async {
   if (choisi != null && choisi.isNotEmpty) {
     final d = Directory(choisi);
     if (!await d.exists()) await d.create(recursive: true);
+    dernierDossierRomans = d.path;
     return d;
   }
-  return dossierRomansParDefaut();
+  final d = await dossierRomansParDefaut();
+  dernierDossierRomans = d.path;
+  return d;
 }
+
+/// Dernier dossier des romans trouvé par [dossierRomans] (pour un accès sans attente).
+String? dernierDossierRomans;
 
 Future<Directory> dossierRomansParDefaut() async {
   final sep = Platform.pathSeparator;
