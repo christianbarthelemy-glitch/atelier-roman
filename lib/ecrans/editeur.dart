@@ -25,6 +25,7 @@ import '../reglages.dart';
 import '../synchro.dart';
 import '../typographie.dart';
 import '../positions.dart';
+import '../regles_editeur.dart';
 import '../instantanes.dart';
 import '../commentaires.dart';
 import '../journal.dart';
@@ -277,6 +278,8 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
         document: Document.fromJson(markdownVersDelta(doc.corps)),
         selection: const TextSelection.collapsed(offset: 0),
       );
+      // Entrée sur une ligne vide justifiée (centrée…) saute une ligne au lieu d'effacer l'alignement.
+      controleur.document.setCustomRules(const [EntreeSurLigneAlignee()]);
       // Les changements « remote » sont le marquage du correcteur : ils ne modifient pas le texte.
       _abonnement = controleur.document.changes.listen((e) {
         if (e.source == ChangeSource.local) {

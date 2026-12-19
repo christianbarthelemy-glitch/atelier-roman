@@ -87,6 +87,8 @@ Annuler et rétablir, gras, italique, souligné, barré, alignements, style du p
 
 **Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
 
+**Alignement** : les boutons d'alignement montrent celui du paragraphe où se trouve le curseur. Un paragraphe justifié (ou centré, aligné à droite) transmet son alignement au suivant quand vous appuyez sur Entrée, même en sautant une ligne ; il reste en place jusqu'à ce que vous en choisissiez un autre.
+
 Un **⁂** tapé seul sur sa ligne devient un séparateur de scène, comme celui du bouton ⁂ de la barre.
 
 **Sélectionner** : double clic sur un mot, **triple clic** pour tout le paragraphe, Ctrl + A pour toute la scène.
