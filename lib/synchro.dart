@@ -11,6 +11,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'ecrans/conflits.dart';
 import 'modifications.dart';
+import 'orthographe.dart';
 import 'src/rust/api/synchro.dart' as rust;
 import 'stockage.dart';
 
@@ -214,6 +215,8 @@ class Synchro extends ChangeNotifier {
       }
       etat = EtatSynchro.reussie;
       Modifications.instance.synchronise();
+      // Mots ajoutés au dictionnaire personnel sur un autre appareil.
+      if (r.recus > 0 || r.supprimes > 0) await Orthographe.instance.recharger();
       final parties = [
         if (r.envoyes > 0) '${r.envoyes} envoyé${r.envoyes > 1 ? 's' : ''}',
         if (r.recus > 0) '${r.recus} reçu${r.recus > 1 ? 's' : ''}',

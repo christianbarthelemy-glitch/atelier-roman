@@ -26,6 +26,15 @@ void main() {
       }
       final corps = jsonDecode(await utf8.decodeStream(req)) as Map<String, dynamic>;
       recues.add(corps);
+      if (corps['model'] == 'sans-temperature' && corps.containsKey('temperature')) {
+        req.response.statusCode = 400;
+        req.response.write(jsonEncode({
+          'type': 'error',
+          'error': {'type': 'invalid_request_error', 'message': '`temperature` is deprecated for this model.'}
+        }));
+        await req.response.close();
+        return;
+      }
       if (corps['model'] == 'inconnu') {
         req.response.statusCode = 404;
         req.response.write(jsonEncode({
@@ -90,5 +99,18 @@ void main() {
     final contenu = (corps['messages'] as List).single['content'] as List;
     expect(contenu.first['source']['data'], base64Encode([1, 2, 3]));
     expect(contenu.first['source']['media_type'], 'image/png');
+  });
+
+  test('modèle qui refuse la température : nouvel essai sans elle, puis plus jamais', () async {
+    final r = Reglages.instance;
+    r.iaFournisseur = 'anthropic';
+    r.iaUrlEnLigne = {'anthropic': 'http://127.0.0.1:${serveur.port}/v1'};
+    r.iaModelesEnLigne = {'anthropic': 'sans-temperature'};
+    expect(await IaEnLigne.instance.generer(messages).join(), 'Bonjour');
+    expect(recues.length, 2);
+    expect(recues.last.containsKey('temperature'), isFalse);
+    recues.clear();
+    expect(await IaEnLigne.instance.generer(messages).join(), 'Bonjour');
+    expect(recues.single.containsKey('temperature'), isFalse);
   });
 }

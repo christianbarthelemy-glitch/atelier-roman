@@ -241,15 +241,29 @@ class IaEnLigne {
     return ids;
   }
 
+  /// Modèles (« fournisseur/modèle ») qui ont refusé le réglage de la température.
+  final Set<String> _sansTemperature = {};
+
   /// Envoie la conversation ; le texte arrive par morceaux.
   Stream<String> generer(List<MessageIa> messages, {String? image, int maxJetons = 1024, double temperature = 0.7}) async* {
     if (modele.isEmpty) throw const IaEnLigneException("Aucun modèle choisi : ouvrez Réglages → Assistant IA → En ligne.");
     final anthropic = fournisseur.protocole == Protocole.anthropic;
     final imageJson = image == null ? null : await _image(image);
-    final reponse = await _envoyer('POST', anthropic ? '/messages' : '/chat/completions',
-        corps: anthropic
-            ? _corpsAnthropic(messages, imageJson, maxJetons, temperature)
-            : _corpsOpenAi(messages, imageJson, maxJetons, temperature));
+    Map<String, dynamic> corps() => anthropic
+        ? _corpsAnthropic(messages, imageJson, maxJetons, temperature)
+        : _corpsOpenAi(messages, imageJson, maxJetons, temperature);
+    final chemin = anthropic ? '/messages' : '/chat/completions';
+    HttpClientResponse reponse;
+    try {
+      reponse = await _envoyer('POST', chemin, corps: corps());
+    } on IaEnLigneException catch (e) {
+      // Les modèles récents (Claude Sonnet 5.5, OpenAI o…) refusent qu'on règle la
+      // température : on la retire et on recommence, puis on s'en souvient pour ce modèle.
+      final cleModele = '${fournisseur.id}/$modele';
+      if (_sansTemperature.contains(cleModele) || !e.message.toLowerCase().contains('temperature')) rethrow;
+      _sansTemperature.add(cleModele);
+      reponse = await _envoyer('POST', chemin, corps: corps());
+    }
     try {
       await for (final ligne in reponse.transform(utf8.decoder).transform(const LineSplitter())) {
         if (!ligne.startsWith('data:')) continue;
@@ -302,7 +316,7 @@ class IaEnLigne {
       'model': modele,
       'stream': true,
       if (openai) 'max_completion_tokens': maxJetons else 'max_tokens': maxJetons,
-      if (!openai) 'temperature': temperature,
+      if (!openai && !_sansTemperature.contains('${fournisseur.id}/$modele')) 'temperature': temperature,
       'messages': [
         for (final (i, m) in messages.indexed)
           if (image != null && i == dernierUtilisateur)
@@ -331,7 +345,7 @@ class IaEnLigne {
       'model': modele,
       'stream': true,
       'max_tokens': maxJetons,
-      'temperature': temperature.clamp(0, 1),
+      if (!_sansTemperature.contains('${fournisseur.id}/$modele')) 'temperature': temperature.clamp(0, 1),
       if (systeme.isNotEmpty) 'system': systeme,
       'messages': [
         for (final (i, m) in autres.indexed)

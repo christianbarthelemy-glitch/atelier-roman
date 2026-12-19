@@ -164,11 +164,17 @@ class _EditeurSceneState extends State<EditeurScene> {
     });
   }
 
+  /// Interface compacte : le haut et le bas de l'écran se replient pendant la frappe.
+  void _focusChange() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
     Reglages.instance.addListener(_reglagesChanges);
     AnalyseActive.instance.addListener(_analyseChangee);
+    if (widget.compacte) _focus.addListener(_focusChange);
     _charger();
   }
 
@@ -1815,6 +1821,9 @@ class _EditeurSceneState extends State<EditeurScene> {
     final etroit = MediaQuery.sizeOf(context).width < 600;
 
     final compacte = widget.compacte && !widget.concentration;
+    // Téléphone, clavier ouvert sur le texte : on ne garde que le récit et la barre
+    // d'édition ; tout le reste revient quand le clavier se ferme.
+    final ecriture = compacte && _focus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 80;
     Widget centre(Widget enfant) => Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(
@@ -1835,7 +1844,7 @@ class _EditeurSceneState extends State<EditeurScene> {
             ),
       clipBehavior: Clip.antiAlias,
       child: Column(children: [
-        if (widget.sansTitreScene) const SizedBox(height: 16) else Padding(
+        if (widget.sansTitreScene || ecriture) SizedBox(height: ecriture ? 8 : 16) else Padding(
           padding: EdgeInsets.fromLTRB(etroit ? 16 : 28, 20, etroit ? 16 : 28, 4),
           child: TextField(
             controller: _titre,
@@ -1848,7 +1857,7 @@ class _EditeurSceneState extends State<EditeurScene> {
             ),
           ),
         ),
-        Padding(
+        if (!ecriture) Padding(
           padding: EdgeInsets.fromLTRB(etroit ? 12 : 24, 0, etroit ? 12 : 24, 8),
           child: Align(
             alignment: Alignment.centerLeft,
@@ -1966,7 +1975,7 @@ class _EditeurSceneState extends State<EditeurScene> {
             if (widget.concentration)
               _barreConcentration(context)
             else ...[
-              DonneesChapitre(
+              if (!ecriture) DonneesChapitre(
                 key: ValueKey(widget.chapitre.chemin),
                 projet: widget.projet,
                 chapitre: widget.chapitre,
@@ -2009,7 +2018,7 @@ class _EditeurSceneState extends State<EditeurScene> {
             ),
           ),
           centre(Column(mainAxisSize: MainAxisSize.min, children: [
-            if (compacte)
+            if (compacte && (!ecriture || _dicteeActive))
               _barreBasCompacte(context)
             else if (!widget.concentration)
               _ligneEtat(context),

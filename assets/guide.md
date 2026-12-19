@@ -34,7 +34,8 @@ Sur téléphone, Graphiarium utilise une interface pensée pour les petits écra
 - **en haut**, le titre du roman et cinq icônes : 📁 **manuscrit et fiches** (le panneau glisse depuis la gauche), ✎ **écrire** (revient à la dernière scène ouverte), 📖 **aperçu du livre**, ⚙ **réglages**, ☰ **le reste** (notes et idées, relations, chronologie, analyse, assistant IA, export, synchronisation, aide) ;
 - à droite du titre du chapitre, le bouton à curseurs affiche sa description et ses objectifs ;
 - la **mise en forme** tient sur une ligne qui défile au doigt ;
-- **en bas** : les mots de la scène et du roman, un **gros bouton de dictée** au centre, le cercle « IA » (synonymes, reformuler, corriger, développer, mode concentration) et l'**ampoule**, pour noter une idée sans quitter le texte.
+- **en bas** : les mots de la scène et du roman, un **gros bouton de dictée** au centre, le cercle « IA » (synonymes, reformuler, corriger, développer, mode concentration) et l'**ampoule**, pour noter une idée sans quitter le texte ;
+- **pendant la frappe** (clavier ouvert sur le texte), seuls le récit et la barre de mise en forme restent à l'écran : la barre du haut, le titre du chapitre, la datation, les fiches liées, la fiche de scène et la barre du bas reviennent dès que le clavier se ferme (pendant une dictée, la barre du bas reste pour pouvoir l'arrêter).
 
 ![L'interface compacte sur téléphone](resource:assets/captures/compacte.png)
 
@@ -172,7 +173,7 @@ Sous Linux, si le micro est inaccessible, installez `pulseaudio-utils` (`sudo ap
 
 ### Orthographe
 
-Les mots inconnus sont soulignés en **rouge** ondulé. **Clic droit** (ou appui long) sur un mot souligné : choisissez une proposition, ou **Ajouter au dictionnaire**. Les noms de vos fiches (personnages, lieux…) sont acceptés automatiquement. Votre dictionnaire personnel se gère dans Réglages → Écriture.
+Les mots inconnus sont soulignés en **rouge** ondulé. **Clic droit** (ou appui long) sur un mot souligné : choisissez une proposition, ou **Ajouter au dictionnaire**. Les noms de vos fiches (personnages, lieux…) sont acceptés automatiquement. Votre dictionnaire personnel se gère dans Réglages → Écriture → **Ouvrir la liste** : pour chaque mot, une définition facultative et une case **Corbeille** ; **Enregistrer** applique les changements. Il est rangé avec vos romans (dossier `_dictionnaire`), donc partagé par tous vos appareils grâce à la synchronisation.
 
 ### Grammaire
 
@@ -555,7 +556,7 @@ Pour faire le ménage : dans la liste des romans, menu **⋮** du roman → **Re
 
 ## Désinstaller
 
-Désinstaller le logiciel **ne supprime ni vos romans ni les données de l'application** : modèles d'IA et de dictée (plusieurs gigaoctets parfois), réglages, compte du cloud, clés des IA en ligne, dictionnaire personnel, corbeille. Pour faire place nette, **avant** de désinstaller :
+Désinstaller le logiciel **ne supprime ni vos romans ni les données de l'application** : modèles d'IA et de dictée (plusieurs gigaoctets parfois), réglages, compte du cloud, clés des IA en ligne, corbeille (le dictionnaire personnel, lui, est rangé avec vos romans). Pour faire place nette, **avant** de désinstaller :
 
 1. Réglages → **Sauvegarde** → **Données de l'application**. Chaque catégorie affiche la place qu'elle occupe et peut être supprimée seule (la poubelle à droite).
 2. **Tout supprimer avant de désinstaller** efface tout ce dossier d'un coup. Vos romans ne sont **jamais** touchés : ils restent dans leur dossier (Réglages → Sauvegarde → Dossier des romans).

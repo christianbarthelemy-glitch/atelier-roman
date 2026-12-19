@@ -7,6 +7,7 @@ import 'liste_centree.dart';
 
 import '../dictee_whisper.dart';
 import 'choix_dossier.dart';
+import 'dictionnaire_perso.dart';
 import 'donnees_appli.dart';
 import 'structures.dart';
 import '../orthographe.dart';
@@ -618,7 +619,7 @@ class _SauvegardeState extends State<_Sauvegarde> {
   }
 }
 
-/// Mots ajoutés au dictionnaire personnel, avec possibilité de les retirer.
+/// Dictionnaire personnel : nombre de mots et bouton qui ouvre la liste.
 class _DictionnairePerso extends StatefulWidget {
   const _DictionnairePerso();
 
@@ -647,19 +648,16 @@ class _DictionnairePersoState extends State<_DictionnairePerso> {
     if (mots == null) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Dictionnaire personnel (${mots.length} mot${mots.length > 1 ? 's' : ''})', style: theme.textTheme.labelLarge),
+      const SizedBox(height: 2),
+      Text('Les mots que vous avez ajoutés au correcteur, partagés par tous vos appareils.', style: theme.textTheme.bodySmall),
       const SizedBox(height: 6),
-      if (mots.isEmpty) Text('Aucun mot ajouté pour l\'instant.', style: theme.textTheme.bodySmall),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        for (final m in mots)
-          InputChip(
-            label: Text(m),
-            onDeleted: () async {
-              await Orthographe.instance.retirer(m);
-              _lire();
-            },
-            deleteButtonTooltipMessage: 'Retirer du dictionnaire',
-          ),
-      ]),
+      OutlinedButton.icon(
+        icon: const Icon(Icons.menu_book_outlined),
+        label: const Text('Ouvrir la liste'),
+        onPressed: () async {
+          if (await DialogueDictionnairePerso.ouvrir(context)) _lire();
+        },
+      ),
     ]);
   }
 }

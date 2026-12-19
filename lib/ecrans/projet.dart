@@ -1147,9 +1147,11 @@ class _EcranProjetState extends State<EcranProjet> {
   /// le manuscrit et les fiches glissent depuis la gauche, le reste du menu depuis la droite.
   Widget _ecranCompact(BuildContext context, bool concentration) {
     final enScene = _selection?.genre == Genre.scene;
+    // Clavier ouvert sur une scène : la barre du haut laisse sa place au texte.
+    final clavier = enScene && MediaQuery.viewInsetsOf(context).bottom > 80;
     return Scaffold(
       key: _cleScaffold,
-      appBar: concentration
+      appBar: concentration || clavier
           ? null
           : AppBar(
               automaticallyImplyLeading: false,
