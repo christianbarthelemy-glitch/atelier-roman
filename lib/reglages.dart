@@ -632,6 +632,9 @@ class Reglages extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Dossier des réglages de cet appareil (non synchronisé).
+  Future<Directory> dossierReglages() async => (await _fichierReglages()).parent;
+
   Future<File> _fichierReglages() async {
     if (_fichier != null) return _fichier!;
     String base;

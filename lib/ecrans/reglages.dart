@@ -10,6 +10,8 @@ import 'choix_dossier.dart';
 import 'dictionnaire_perso.dart';
 import 'donnees_appli.dart';
 import 'structures.dart';
+import 'statuts.dart';
+import '../scenes.dart' show Statuts, NiveauStatuts;
 import '../orthographe.dart';
 import '../lecture.dart';
 import '../polices.dart';
@@ -283,6 +285,12 @@ class _EcritureState extends State<_Ecriture> {
               "et se change dans l'onglet « Ce roman » des réglages ouverts depuis ce roman "
               "(ou menu ⋮ à droite de « Manuscrit », dans le panneau de gauche).", [
         const SectionStructures(),
+      ]),
+      _section(context, 'Statuts des scènes',
+          aide: "L'avancement de chaque scène (pastille de couleur au-dessus du texte, dans le panneau du manuscrit, "
+              "le plan et les objectifs). Ces statuts valent pour tous vos romans et sont synchronisés avec eux ; "
+              "un roman peut avoir les siens (onglet « Ce roman » des réglages ouverts depuis ce roman).", [
+        const EditeurStatuts(niveau: NiveauStatuts.application),
       ]),
       _section(context, 'Correcteur orthographique', [
         SwitchListTile(
@@ -1288,6 +1296,43 @@ class _CeRomanState extends State<_CeRoman> {
                     },
             ),
           ]),
+      ]),
+      _section(context, 'Statuts des scènes', aide: "L'avancement de chaque scène (À écrire, Premier jet…).", [
+        ListenableBuilder(
+          listenable: Statuts.instance,
+          builder: (context, _) {
+            final propres = Statuts.instance.romanPropre;
+            return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Statuts propres à ce roman'),
+                subtitle: Text(propres
+                    ? 'Inscrits dans le roman : les mêmes sur tous vos appareils synchronisés.'
+                    : "Ce roman suit les statuts de l'application (onglet « Écriture ») : "
+                        "${Statuts.instance.application.map((s) => s.libelle).join(', ')}."),
+                value: propres,
+                onChanged: (v) async {
+                  if (!v) {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: const Text("Suivre les statuts de l'application ?"),
+                        content: const Text('Les statuts propres à ce roman seront oubliés.'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
+                          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('OK')),
+                        ],
+                      ),
+                    );
+                    if (ok != true) return;
+                  }
+                  await Statuts.instance.enregistrer(NiveauStatuts.roman, v ? [...Statuts.instance.application] : null);
+                },
+              ),
+              if (propres) const EditeurStatuts(niveau: NiveauStatuts.roman),
+            ]);
+          },
+        ),
       ]),
       _section(context, 'Dossier du roman', [SelectableText(widget.projet.racine)]),
     ]);

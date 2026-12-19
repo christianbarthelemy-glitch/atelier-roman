@@ -1,4 +1,5 @@
 import 'package:atelier_roman/typographie.dart';
+import 'package:flutter_quill/quill_delta.dart' show Delta;
 import 'package:flutter_test/flutter_test.dart';
 
 const tout = {'apos': true, 'esp': true, 'nbsp': true};
@@ -42,5 +43,29 @@ void main() {
     expect(nombreCorrections('abc', 'abc'), 0);
     expect(nombreCorrections("l'été", 'l’été'), 1);
     expect(nombreCorrections('a  b', 'a b'), 1);
+  });
+
+  test('mot envoyé d\'un bloc par le clavier (IBus, clavier de téléphone)', () {
+    // « d’ » corrigé, puis le clavier renvoie « 'u » à la place de « ’ » : rien ne doit revenir en arrière.
+    expect(correctionsFrappe("Il d'u", 4, "'u", tout), [(4, 1, '’')]);
+    // Mot entier inséré d'un coup.
+    expect(correctionsFrappe("Il l'aujourd'hui", 3, "l'aujourd'hui", tout), [(4, 1, '’'), (12, 1, '’')]);
+    // Apostrophe laissée en attente : corrigée à la lettre suivante.
+    expect(correctionsFrappe("d'u", 2, 'u', tout), [(1, 1, '’')]);
+    // Lettre seule : les règles habituelles.
+    expect(correctionsFrappe("d'", 1, "'", tout), [(1, 1, '’')]);
+    expect(correctionsFrappe('mot?', 3, '?', tout), [(3, 0, '\u00a0')]);
+    // Collage de plusieurs lignes : pas touché ; règle désactivée : rien.
+    expect(correctionsFrappe("a'b\nc'd", 0, "a'b\nc'd", tout), isEmpty);
+    expect(correctionsFrappe("l'eau", 0, "l'eau", {'apos': false}), isEmpty);
+    // Texte qui ne correspond pas : rien.
+    expect(correctionsFrappe('abc', 1, 'x', tout), isEmpty);
+  });
+
+  test('insertion lue dans une modification de l\'éditeur', () {
+    expect(insertionDe(Delta()..retain(4)..insert("'u")..delete(1)), (4, "'u"));
+    expect(insertionDe(Delta()..insert('a')), (0, 'a'));
+    expect(insertionDe(Delta()..retain(3)..delete(1)), isNull);
+    expect(insertionDe(Delta()..retain(1)..insert('a')..retain(2)..insert('b')), isNull);
   });
 }

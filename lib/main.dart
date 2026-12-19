@@ -18,6 +18,7 @@ import 'synchro.dart';
 import 'src/rust/api/grammaire.dart' show definirTypographie, preparerGrammaire;
 import 'src/rust/api/orthographe.dart' show preparerOrthographe;
 import 'src/rust/frb_generated.dart';
+import 'positions.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +31,7 @@ Future<void> main() async {
     return;
   }
   await Reglages.instance.charger();
+  await Positions.instance.charger();
   PolicesInstallees.instance.charger();
   await Synchro.instance.charger();
   preparerOrthographe(); // charge le dictionnaire en arrière-plan

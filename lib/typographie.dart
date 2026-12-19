@@ -1,6 +1,7 @@
 // Typographie fine du français : apostrophe typographique, espaces surnuméraires,
 // espaces insécables. Chaque règle peut être vérifiée par Grammalecte (catégories
 // « apos », « esp », « nbsp ») et corrigée automatiquement pendant la frappe et la dictée.
+import 'package:flutter_quill/quill_delta.dart' show Delta;
 
 /// Règles de typographie fine : clé Grammalecte → (intitulé, explication).
 const reglesTypographie = <String, (String, String)>{
@@ -39,6 +40,47 @@ bool _lettreOuChiffre(String c) => RegExp(r'[\p{L}\p{N}’)\]…]', unicode: tru
     return (i, 0, insecable);
   }
   return null;
+}
+
+/// Corrections à appliquer après l'insertion de [insere] à la position [i] de [texte]
+/// (texte qui le contient déjà), triées par position. Une lettre seule : toutes les
+/// règles ([correctionFrappe]). Un mot envoyé d'un bloc par le clavier (sans saut de
+/// ligne, 60 caractères au plus) : ses apostrophes droites. Dans les deux cas,
+/// l'apostrophe droite juste avant l'insertion est corrigée (clavier qui l'avait
+/// laissée en attente avec le mot en cours).
+List<(int, int, String)> correctionsFrappe(String texte, int i, String insere, Map<String, bool> regles) {
+  if (insere.isEmpty || i < 0 || i + insere.length > texte.length || texte.substring(i, i + insere.length) != insere) {
+    return const [];
+  }
+  final l = <(int, int, String)>[];
+  final apos = regles['apos'] == true;
+  if (apos && i > 0 && texte[i - 1] == "'") l.add((i - 1, 1, '’'));
+  if (insere.length == 1) {
+    final c = correctionFrappe(texte, i, insere, regles);
+    if (c != null) l.add(c);
+  } else if (apos && insere.length <= 60 && !insere.contains('\n')) {
+    for (var k = 0; k < insere.length; k++) {
+      if (insere[k] == "'") l.add((i + k, 1, '’'));
+    }
+  }
+  l.sort((a, b) => a.$1.compareTo(b.$1));
+  return l;
+}
+
+/// Position et texte inséré d'une modification de l'éditeur (une seule insertion
+/// de texte, éventuellement avec des suppressions), sinon null.
+(int, String)? insertionDe(Delta modification) {
+  var position = 0;
+  String? insere;
+  for (final op in modification.toList()) {
+    if (op.isInsert) {
+      if (insere != null || op.data is! String) return null;
+      insere = op.data as String;
+    } else if (op.isRetain && insere == null) {
+      position += op.length ?? 0;
+    }
+  }
+  return insere == null ? null : (position, insere);
 }
 
 /// Corrige un texte entier (dictée, texte collé…) selon les règles activées.
