@@ -88,6 +88,41 @@ pub trait Distant {
     fn supprimer_dossier(&self, chemin: &str) -> Resultat<()> {
         self.supprimer(chemin)
     }
+    /// Envoie un fichier ; renvoie l'étiquette (ETag) que le serveur lui a donnée, s'il l'a dit.
+    fn ecrire_etiquette(&self, chemin: &str, donnees: &[u8]) -> Resultat<Option<String>> {
+        self.ecrire(chemin, donnees).map(|_| None)
+    }
+    /// Lit plusieurs fichiers (un résultat par chemin, dans l'ordre : le contenu, et
+    /// l'étiquette donnée par le serveur s'il l'a dite). Par défaut l'un après l'autre ;
+    /// un stockage en réseau les lit en parallèle.
+    fn lire_plusieurs(&self, chemins: &[String]) -> Vec<Resultat<(Vec<u8>, Option<String>)>> {
+        chemins.iter().map(|c| self.lire(c).map(|d| (d, None))).collect()
+    }
+    /// Envoie plusieurs fichiers (un résultat par fichier, dans l'ordre : l'étiquette
+    /// donnée par le serveur, si elle est connue).
+    fn ecrire_plusieurs(&self, fichiers: &[(String, Vec<u8>)]) -> Vec<Resultat<Option<String>>> {
+        fichiers.iter().map(|(c, d)| self.ecrire_etiquette(c, d)).collect()
+    }
+    /// Après [Distant::lister] : `absents` sont des fichiers connus ici mais absents de la
+    /// liste. Si la liste a été lue d'un seul coup (requête récursive), on vérifie qu'ils
+    /// manquent vraiment sur le cloud avant de rien supprimer ou écraser ; sinon la liste
+    /// est relue dossier par dossier. Renvoie la liste à utiliser.
+    fn verifier_liste(
+        &self,
+        liste: BTreeMap<String, EntreeDistante>,
+        _absents: &BTreeSet<String>,
+    ) -> Resultat<BTreeMap<String, EntreeDistante>> {
+        Ok(liste)
+    }
+}
+
+/// Nombre de fichiers traités ensemble (lus ou envoyés en parallèle).
+const PAQUET: usize = 48;
+
+/// Fichier à envoyer : lu sur le disque au moment de l'envoi, ou déjà en mémoire.
+enum Envoi {
+    Fichier(PathBuf),
+    Donnees(Vec<u8>),
 }
 
 /// Dossier du manuscrit d'un roman, ou plus profond (« Roman/manuscrit/01-chapitre ») :
@@ -327,7 +362,18 @@ pub fn synchroniser_suivi(
             })
             .collect()
     } else {
-        distant.lister()?
+        let liste = distant.lister()?;
+        // Fichiers connus ici (ou à la dernière synchronisation) que la liste ne contient
+        // pas : ils seraient supprimés ici ou envoyés. On s'assure d'abord que la liste
+        // est complète.
+        let locaux = lister_local(racine)?;
+        let absents: BTreeSet<String> = locaux
+            .keys()
+            .chain(etat.fichiers.keys())
+            .filter(|c| chemin_distant_valide(c) && !liste.contains_key(*c))
+            .cloned()
+            .collect();
+        distant.verifier_liste(liste, &absents)?
     };
     let locaux = lister_local(racine)?;
 
@@ -351,121 +397,181 @@ pub fn synchroniser_suivi(
         (None, _) => false,
     };
     let mut nouvelle_base: BTreeMap<String, Base> = BTreeMap::new();
-    let mut envoyes: BTreeSet<String> = BTreeSet::new();
     let mut tous: BTreeSet<String> = BTreeSet::new();
     tous.extend(locaux.keys().cloned());
     tous.extend(distants.keys().filter(|c| chemin_distant_valide(c)).cloned());
     tous.extend(etat.fichiers.keys().cloned());
     let mut existants: BTreeSet<String> = tous.clone();
 
-    for (n, chemin) in tous.iter().enumerate() {
-        suivi(n, tous.len());
-        let base = etat.fichiers.get(chemin);
-        // Empreinte locale : relue seulement si la taille ou la date ont changé.
-        let local: Option<(String, &PathBuf)> = match locaux.get(chemin) {
-            Some(p) => {
-                let connue = base
-                    .filter(|b| b.taille > 0 || b.date != 0)
-                    .filter(|b| taille_date(p) == Some((b.taille, b.date)))
-                    .map(|b| b.empreinte.clone());
-                let h = match connue {
-                    Some(h) => h,
-                    None => {
-                        rapport.relus += 1;
-                        empreinte(&fs::read(p)?)
-                    }
-                };
-                Some((h, p))
+    // Les fichiers sont traités par paquets : les fichiers du cloud à lire pour un paquet
+    // sont téléchargés ensemble (en parallèle quand le stockage le permet), et les envois
+    // sont faits à la fin, eux aussi en parallèle.
+    let mut envois: Vec<(String, Envoi)> = Vec::new();
+    let liste: Vec<&String> = tous.iter().collect();
+    let mut n = 0;
+    for paquet in liste.chunks(PAQUET) {
+        // 1. Empreintes locales, et fichiers du cloud qu'il faudra lire.
+        let mut prepares = Vec::with_capacity(paquet.len());
+        let mut a_lire: Vec<String> = Vec::new();
+        for &chemin in paquet {
+            let base = etat.fichiers.get(chemin);
+            // Empreinte locale : relue seulement si la taille ou la date ont changé.
+            let local: Option<(String, &PathBuf)> = match locaux.get(chemin) {
+                Some(p) => {
+                    let connue = base
+                        .filter(|b| b.taille > 0 || b.date != 0)
+                        .filter(|b| taille_date(p) == Some((b.taille, b.date)))
+                        .map(|b| b.empreinte.clone());
+                    let h = match connue {
+                        Some(h) => h,
+                        None => {
+                            rapport.relus += 1;
+                            empreinte(&fs::read(p)?)
+                        }
+                    };
+                    Some((h, p))
+                }
+                None => None,
+            };
+            let dist = distants.get(chemin).filter(|_| chemin_distant_valide(chemin));
+            let lire = match (&local, dist) {
+                (None, Some(d)) => !distant_inchange(base, d),
+                (Some((h, _)), Some(d)) => !distant_inchange(base, d) && d.empreinte.as_ref() != Some(h),
+                _ => false,
+            };
+            if lire {
+                a_lire.push(chemin.clone());
             }
-            None => None,
+            prepares.push((chemin, base, local, dist));
+        }
+        let mut recus: BTreeMap<String, Resultat<(Vec<u8>, Option<String>)>> =
+            a_lire.iter().cloned().zip(distant.lire_plusieurs(&a_lire)).collect();
+        // Contenu d'un fichier du cloud, et son étiquette : celle de la liste, sinon celle
+        // donnée à la lecture (fichiers connus par le manifeste, sans étiquette).
+        let mut recu = |c: &str, d: &EntreeDistante| -> Resultat<(Vec<u8>, String)> {
+            let (donnees, etag) = match recus.remove(c) {
+                Some(r) => r?,
+                None => (distant.lire(c)?, None),
+            };
+            let etag = if d.etag.is_empty() { etag.unwrap_or_default() } else { d.etag.clone() };
+            Ok((donnees, etag))
         };
-        let dist = distants.get(chemin).filter(|_| chemin_distant_valide(chemin));
-        let cible = racine.join(chemin);
 
-        match (local, dist) {
-            (None, None) => {}
-            (Some((h, p)), None) => {
-                if base.is_some_and(|b| b.empreinte == h) {
-                    // Supprimé sur le serveur, inchangé ici : on supprime aussi.
-                    fs::remove_file(&cible)?;
-                    rapport.supprimes_local.push(chemin.clone());
-                } else {
-                    distant.ecrire(chemin, &fs::read(p)?)?;
-                    envoyes.insert(chemin.clone());
-                    rapport.envoyes.push(chemin.clone());
-                    nouvelle_base.insert(chemin.clone(), Base { empreinte: h, ..Base::default() });
-                }
-            }
-            (None, Some(d)) => {
-                if distant_inchange(base, d) {
-                    // Supprimé ici, inchangé sur le serveur : on supprime là-bas.
-                    distant.supprimer(chemin)?;
-                    rapport.supprimes_distant.push(chemin.clone());
-                } else {
-                    let donnees = distant.lire(chemin)?;
-                    ecrire_atomique(&cible, &donnees)?;
-                    rapport.recus.push(chemin.clone());
-                    nouvelle_base.insert(chemin.clone(), Base { empreinte: empreinte(&donnees), etag: d.etag.clone(), ..Base::default() });
-                }
-            }
-            (Some((h, p)), Some(d)) => {
-                let local_change = base.is_none_or(|b| b.empreinte != h);
-                let distant_change = !distant_inchange(base, d);
-                if !local_change && !distant_change {
-                    nouvelle_base.insert(chemin.clone(), base.unwrap().clone());
-                } else if local_change && !distant_change {
-                    distant.ecrire(chemin, &fs::read(p)?)?;
-                    envoyes.insert(chemin.clone());
-                    rapport.envoyes.push(chemin.clone());
-                    nouvelle_base.insert(chemin.clone(), Base { empreinte: h, ..Base::default() });
-                } else if d.empreinte.as_ref() == Some(&h) {
-                    // Même contenu des deux côtés (d'après le manifeste) : rien à échanger.
-                    nouvelle_base.insert(chemin.clone(), Base { empreinte: h, etag: d.etag.clone(), ..Base::default() });
-                } else {
-                    let donnees = fs::read(p)?;
-                    let recu = distant.lire(chemin)?;
-                    let h_recu = empreinte(&recu);
-                    if h_recu == h {
-                        // Même contenu des deux côtés.
-                        nouvelle_base.insert(chemin.clone(), Base { empreinte: h, etag: d.etag.clone(), ..Base::default() });
-                    } else if !local_change {
-                        ecrire_atomique(&cible, &recu)?;
-                        rapport.recus.push(chemin.clone());
-                        nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag: d.etag.clone(), ..Base::default() });
+        // 2. Décisions, fichier par fichier.
+        for (chemin, base, local, dist) in prepares {
+            suivi(n, tous.len());
+            n += 1;
+            let cible = racine.join(chemin);
+            match (local, dist) {
+                (None, None) => {}
+                (Some((h, p)), None) => {
+                    if base.is_some_and(|b| b.empreinte == h) {
+                        // Supprimé sur le serveur, inchangé ici : on supprime aussi.
+                        fs::remove_file(&cible)?;
+                        rapport.supprimes_local.push(chemin.clone());
                     } else {
-                        // Conflit : une version garde le nom, l'autre est gardée à côté, ici et sur
-                        // le serveur. Fichier jamais synchronisé depuis cet appareil (nouvel appareil,
-                        // modèles ou roman d'exemple recréés) : la version du cloud garde le nom.
-                        // Sinon, la plus récente ; sans date distante, la locale.
-                        let date_locale = taille_date(&cible).map(|(_, d)| d / 1000);
-                        let distant_gagne =
-                            base.is_none() || matches!((d.modifie, date_locale), (Some(r), Some(l)) if r > l);
-                        let copie = nom_conflit(chemin, horodatage, |c| existants.contains(c));
-                        existants.insert(copie.clone());
-                        if distant_gagne {
-                            ecrire_atomique(&racine.join(&copie), &donnees)?;
-                            distant.ecrire(&copie, &donnees)?;
-                            envoyes.insert(copie.clone());
-                            nouvelle_base.insert(copie.clone(), Base { empreinte: h, ..Base::default() });
+                        envois.push((chemin.clone(), Envoi::Fichier(p.clone())));
+                        rapport.envoyes.push(chemin.clone());
+                        nouvelle_base.insert(chemin.clone(), Base { empreinte: h, ..Base::default() });
+                    }
+                }
+                (None, Some(d)) => {
+                    if distant_inchange(base, d) {
+                        // Supprimé ici, inchangé sur le serveur : on supprime là-bas.
+                        distant.supprimer(chemin)?;
+                        rapport.supprimes_distant.push(chemin.clone());
+                    } else {
+                        let (donnees, etag) = recu(chemin, d)?;
+                        ecrire_atomique(&cible, &donnees)?;
+                        rapport.recus.push(chemin.clone());
+                        nouvelle_base.insert(chemin.clone(), Base { empreinte: empreinte(&donnees), etag, ..Base::default() });
+                    }
+                }
+                (Some((h, p)), Some(d)) => {
+                    let local_change = base.is_none_or(|b| b.empreinte != h);
+                    let distant_change = !distant_inchange(base, d);
+                    if !local_change && !distant_change {
+                        let mut b = base.unwrap().clone();
+                        if b.etag.is_empty() {
+                            b.etag = d.etag.clone();
+                        }
+                        nouvelle_base.insert(chemin.clone(), b);
+                    } else if local_change && !distant_change {
+                        envois.push((chemin.clone(), Envoi::Fichier(p.clone())));
+                        rapport.envoyes.push(chemin.clone());
+                        nouvelle_base.insert(chemin.clone(), Base { empreinte: h, ..Base::default() });
+                    } else if d.empreinte.as_ref() == Some(&h) {
+                        // Même contenu des deux côtés (d'après le manifeste) : rien à échanger.
+                        nouvelle_base.insert(chemin.clone(), Base { empreinte: h, etag: d.etag.clone(), ..Base::default() });
+                    } else {
+                        let donnees = fs::read(p)?;
+                        let (recu, etag) = recu(chemin, d)?;
+                        let h_recu = empreinte(&recu);
+                        if h_recu == h {
+                            // Même contenu des deux côtés.
+                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h, etag, ..Base::default() });
+                        } else if !local_change {
                             ecrire_atomique(&cible, &recu)?;
                             rapport.recus.push(chemin.clone());
-                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag: d.etag.clone(), ..Base::default() });
+                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag, ..Base::default() });
                         } else {
-                            ecrire_atomique(&racine.join(&copie), &recu)?;
-                            distant.ecrire(&copie, &recu)?;
-                            envoyes.insert(copie.clone());
-                            nouvelle_base.insert(copie.clone(), Base { empreinte: h_recu, ..Base::default() });
-                            distant.ecrire(chemin, &donnees)?;
-                            envoyes.insert(chemin.clone());
-                            rapport.envoyes.push(chemin.clone());
-                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h, ..Base::default() });
+                            // Conflit : une version garde le nom, l'autre est gardée à côté, ici et sur
+                            // le serveur. Fichier jamais synchronisé depuis cet appareil (nouvel appareil,
+                            // modèles ou roman d'exemple recréés) : la version du cloud garde le nom.
+                            // Sinon, la plus récente ; sans date distante, la locale.
+                            let date_locale = taille_date(&cible).map(|(_, d)| d / 1000);
+                            let distant_gagne =
+                                base.is_none() || matches!((d.modifie, date_locale), (Some(r), Some(l)) if r > l);
+                            let copie = nom_conflit(chemin, horodatage, |c| existants.contains(c));
+                            existants.insert(copie.clone());
+                            if distant_gagne {
+                                ecrire_atomique(&racine.join(&copie), &donnees)?;
+                                nouvelle_base.insert(copie.clone(), Base { empreinte: h, ..Base::default() });
+                                envois.push((copie.clone(), Envoi::Donnees(donnees)));
+                                ecrire_atomique(&cible, &recu)?;
+                                rapport.recus.push(chemin.clone());
+                                nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag, ..Base::default() });
+                            } else {
+                                ecrire_atomique(&racine.join(&copie), &recu)?;
+                                nouvelle_base.insert(copie.clone(), Base { empreinte: h_recu, ..Base::default() });
+                                envois.push((copie.clone(), Envoi::Donnees(recu)));
+                                envois.push((chemin.clone(), Envoi::Donnees(donnees)));
+                                rapport.envoyes.push(chemin.clone());
+                                nouvelle_base.insert(chemin.clone(), Base { empreinte: h, ..Base::default() });
+                            }
+                            rapport.conflits.push(copie);
                         }
-                        rapport.conflits.push(copie);
                     }
                 }
             }
         }
     }
+
+    // 3. Envois, par paquets (pour ne pas tout charger en mémoire). L'étiquette (ETag)
+    // que le serveur renvoie après chaque envoi est gardée : inutile de relire sa liste.
+    let mut sans_etiquette: Vec<String> = Vec::new();
+    for paquet in envois.chunks_mut(PAQUET) {
+        let mut lots = Vec::with_capacity(paquet.len());
+        for (c, e) in paquet.iter_mut() {
+            let donnees = match e {
+                Envoi::Fichier(p) => fs::read(&*p)?,
+                Envoi::Donnees(d) => std::mem::take(d),
+            };
+            lots.push((c.clone(), donnees));
+        }
+        let resultats = distant.ecrire_plusieurs(&lots);
+        for ((c, _), r) in lots.iter().zip(resultats) {
+            match r? {
+                Some(etag) => {
+                    if let Some(b) = nouvelle_base.get_mut(c) {
+                        b.etag = etag;
+                    }
+                }
+                None => sans_etiquette.push(c.clone()),
+            }
+        }
+    }
+    let envoyes: BTreeSet<String> = envois.into_iter().map(|(c, _)| c).collect();
 
     suivi(tous.len(), tous.len());
 
@@ -494,11 +600,11 @@ pub fn synchroniser_suivi(
         }
     }
 
-    // Étiquettes des fichiers envoyés, lues après coup (inutiles quand on travaille
-    // avec le manifeste, qui donne les empreintes).
-    if !envoyes.is_empty() && !rapide && !par_manifeste {
+    // Étiquettes des fichiers envoyés que le serveur n'a pas données à l'envoi : lues
+    // après coup (inutiles quand on travaille avec le manifeste, qui donne les empreintes).
+    if !sans_etiquette.is_empty() && !rapide && !par_manifeste {
         let apres = distant.lister()?;
-        for c in &envoyes {
+        for c in &sans_etiquette {
             if let (Some(b), Some(d)) = (nouvelle_base.get_mut(c), apres.get(c)) {
                 b.etag = d.etag.clone();
             }
@@ -898,5 +1004,78 @@ pub mod tests {
         assert!(serveur.vides.borrow().is_empty());
         // Les dossiers hors du manuscrit (types de fiches vides) restent.
         assert!(a.join("Roman/fiches/lieux").exists());
+    }
+
+    /// Stockage qui donne l'étiquette à l'envoi, et dont la liste « d'un seul coup » peut
+    /// oublier des fichiers (comme une recherche incomplète) : la vérification la corrige.
+    struct Oublieux {
+        m: Memoire,
+        oublier: RefCell<BTreeSet<String>>,
+        verifications: RefCell<u32>,
+    }
+
+    impl Distant for Oublieux {
+        fn lister(&self) -> Resultat<BTreeMap<String, EntreeDistante>> {
+            let mut l = self.m.lister()?;
+            for c in self.oublier.borrow().iter() {
+                l.remove(c);
+            }
+            Ok(l)
+        }
+        fn lire(&self, c: &str) -> Resultat<Vec<u8>> {
+            self.m.lire(c)
+        }
+        fn lire_si_present(&self, c: &str) -> Resultat<Option<Vec<u8>>> {
+            self.m.lire_si_present(c)
+        }
+        fn ecrire(&self, c: &str, d: &[u8]) -> Resultat<()> {
+            self.m.ecrire(c, d)
+        }
+        fn ecrire_etiquette(&self, c: &str, d: &[u8]) -> Resultat<Option<String>> {
+            self.m.ecrire(c, d)?;
+            Ok(Some(format!("e{}", self.m.fichiers.borrow()[c].1)))
+        }
+        fn supprimer(&self, c: &str) -> Resultat<()> {
+            self.m.supprimer(c)
+        }
+        fn identite(&self) -> String {
+            "oublieux".into()
+        }
+        fn verifier_liste(
+            &self,
+            liste: BTreeMap<String, EntreeDistante>,
+            absents: &BTreeSet<String>,
+        ) -> Resultat<BTreeMap<String, EntreeDistante>> {
+            *self.verifications.borrow_mut() += 1;
+            if absents.iter().any(|c| self.m.fichiers.borrow().contains_key(c)) {
+                return self.m.lister();
+            }
+            Ok(liste)
+        }
+    }
+
+    #[test]
+    fn etiquettes_des_envois_gardees_et_liste_incomplete_verifiee() {
+        let tmp = tempfile::tempdir().unwrap();
+        let a = tmp.path().join("A");
+        let s = Oublieux { m: Memoire::default(), oublier: RefCell::default(), verifications: RefCell::default() };
+        fs::create_dir_all(a.join("R/manuscrit")).unwrap();
+        fs::write(a.join("R/manuscrit/s1.md"), "un").unwrap();
+        fs::write(a.join("R/manuscrit/s2.md"), "deux").unwrap();
+        let app = Appareil::default();
+        synchroniser_suivi(&a, &s, "t", &app, true, &|_, _| {}).unwrap();
+        // L'étiquette donnée à l'envoi suffit : la liste n'est lue qu'une fois.
+        assert_eq!(*s.m.listes.borrow(), 1);
+        // Synchronisation complète juste après : rien n'est relu ni renvoyé.
+        let lectures = *s.m.lectures.borrow();
+        let r = synchroniser_suivi(&a, &s, "t", &app, true, &|_, _| {}).unwrap();
+        assert!(r.recus.is_empty() && r.envoyes.is_empty(), "{r:?}");
+        assert_eq!(*s.m.lectures.borrow(), lectures);
+        // La liste oublie s2.md (présent sur le cloud) : il n'est ni supprimé ici, ni renvoyé.
+        s.oublier.borrow_mut().insert("R/manuscrit/s2.md".into());
+        let r = synchroniser_suivi(&a, &s, "t", &app, true, &|_, _| {}).unwrap();
+        assert!(r.supprimes_local.is_empty() && r.envoyes.is_empty(), "{r:?}");
+        assert!(a.join("R/manuscrit/s2.md").exists());
+        assert!(*s.verifications.borrow() >= 1);
     }
 }

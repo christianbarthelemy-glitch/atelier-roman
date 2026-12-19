@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import '../reglages.dart';
 import '../src/rust/api/ia.dart';
 import '../src/rust/api/projet.dart';
+import 'consignes.dart';
 import 'en_ligne.dart';
 import 'modeles.dart';
 
@@ -283,18 +284,15 @@ class IaException implements Exception {
 }
 
 // ------------------------------------------------------------------ consignes
+//
+// Les textes des consignes sont dans lib/ia/consignes.dart (modifiables par
+// l'utilisateur) ; ici, on calcule la valeur des variables.
 
-const _systeme = "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, "
-    "sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, "
-    "la typographie française (guillemets « », tirets de dialogue) et le temps du récit.";
-
-MessageIa _sys(String t) => MessageIa(role: 'system', contenu: t);
-MessageIa _user(String t) => MessageIa(role: 'user', contenu: t);
-
-String _exemplesStyle(String? extraits) => extraits == null || extraits.trim().isEmpty
-    ? ''
-    : "\n\nVoici des extraits du manuscrit de l'auteur. Imite fidèlement sa voix, son vocabulaire, "
-        "la longueur de ses phrases et son rythme :\n<<<\n${extraits.trim()}\n>>>";
+String _formeDe(String format) => switch (format) {
+      'dialogue' => 'Écris-le sous forme de scène dialoguée, avec des tirets de dialogue.',
+      'narration' => 'Écris-le en narration, sans dialogue (les paroles au style indirect).',
+      _ => '',
+    };
 
 /// Consigne de longueur pour un passage de [mots] mots.
 String _longueurVoulue(double rapport, int mots) {
@@ -312,23 +310,56 @@ String _longueurVoulue(double rapport, int mots) {
       'environ $cible mots (l\'original en compte $mots).';
 }
 
-List<MessageIa> consigneReformuler(String texte, {OptionsIa? options, String? extraits}) {
-  final o = options ?? OptionsIa.depuisReglages();
-  return [
-    _sys(_systeme + _exemplesStyle(extraits)),
-    _user('Reformule ce passage dans un style ${o._style}, sur un ton ${o._ton}.${_formeDe(o.format)} '
-        '${_longueurVoulue(o.rapport, _mots(texte))} '
-        'Garde le sens, les personnages et les événements.\n\nPassage :\n<<<\n$texte\n>>>'),
-  ];
+/// Valeurs des cinq réglages (style, ton, format, longueur, imiter mon style) pour un
+/// passage. [developper] : consigne de longueur propre à Développer.
+Map<String, String> valeursReglages(OptionsIa o, {String passage = '', String? extraits, bool developper = false, int? motsCible}) {
+  final mots = _mots(passage);
+  final longueur = _longueurVoulue(o.rapport, mots);
+  return {
+    'style': o._style,
+    'ton': o._ton,
+    'format': _formeDe(o.format),
+    'longueur': developper && o.rapport <= 1
+        ? 'Sans allonger le passage, remplace plutôt les généralités par des détails concrets. $longueur'
+        : longueur,
+    'mots': '$mots',
+    'mots_cible': '${motsCible ?? (mots * o.rapport).round().clamp(5, 1 << 20)}',
+    'extraits_style': extraits?.trim() ?? '',
+  };
 }
 
-List<MessageIa> consigneSynonymes(String expression, String phrase) => [
-      _sys(_systeme),
-      _user('Propose 10 synonymes ou expressions équivalentes de « $expression », qui conviennent dans cette phrase '
-          'et qui sont accordés comme dans la phrase (genre, nombre, temps). Du plus courant au plus littéraire. '
-          'Réponds avec un synonyme par ligne, sans numéro, sans tiret, sans explication.\n\n'
-          'Phrase :\n<<<\n$phrase\n>>>'),
-    ];
+/// Valeurs d'exemple des variables (aperçu des consignes dans les réglages).
+Map<String, String> valeursExemple(OptionsIa o, String passage, {String? extraits}) => {
+      ...valeursReglages(o, passage: passage, extraits: o.imiter ? (extraits ?? passage) : null),
+      'passage': passage,
+      'contexte': 'Le soir tombait sur le port. Marthe avait fermé la boutique plus tôt que d\'habitude.',
+      'demande': '',
+      'sujet': 'Marthe',
+      'titre': 'Chapitre 3',
+      'nombre': '${Reglages.instance.iaMomentsCles}',
+      'expression': 'tombait',
+      'phrase': 'Le soir tombait sur le port.',
+      'description': 'Marthe découvre la lettre.',
+      'objectifs': 'Installer le mystère.',
+      'plan': '1. Le port — Marthe reçoit une lettre sans signature.\n2. La lettre — Elle reconnaît l\'écriture de son frère disparu.',
+    };
+
+List<MessageIa> _consigne(String id, Map<String, String> valeurs) => ConsignesIa.instance.messages(id, valeurs);
+
+List<MessageIa> consigneReformuler(String texte, {OptionsIa? options, String? extraits}) => _consigne('reformuler', {
+      ...valeursReglages(options ?? OptionsIa.depuisReglages(), passage: texte, extraits: extraits),
+      'passage': texte,
+    });
+
+/// Consigne d'une action créée par l'utilisateur.
+List<MessageIa> consigneActionPerso(String id, String texte, {String? avant, OptionsIa? options, String? extraits}) => _consigne(id, {
+      ...valeursReglages(options ?? OptionsIa.depuisReglages(), passage: texte, extraits: extraits),
+      'passage': texte,
+      'contexte': avant?.trim() ?? '',
+    });
+
+List<MessageIa> consigneSynonymes(String expression, String phrase) =>
+    _consigne('synonymes', {'expression': expression, 'phrase': phrase});
 
 /// Lignes d'une réponse de synonymes, nettoyées (puces, numéros, guillemets, doublons).
 List<String> lireSynonymes(String reponse, String expression) {
@@ -346,81 +377,35 @@ List<String> lireSynonymes(String reponse, String expression) {
   return sortie;
 }
 
-List<MessageIa> consigneCorriger(String texte) => [
-      _sys(_systeme),
-      _user("Corrige l'orthographe, la grammaire, la conjugaison et la ponctuation de ce passage. "
-          'Ne change ni le style, ni le vocabulaire, ni le sens : seulement les fautes. '
-          'Rends le passage corrigé en entier.\n\nPassage :\n<<<\n$texte\n>>>'),
-    ];
+List<MessageIa> consigneCorriger(String texte) => _consigne('corriger', {'passage': texte});
 
-/// Consigne de forme tirée du format choisi.
-String _formeDe(String format) => switch (format) {
-      'dialogue' => ' Écris-le sous forme de scène dialoguée, avec des tirets de dialogue.',
-      'narration' => ' Écris-le en narration, sans dialogue (les paroles au style indirect).',
-      _ => '',
-    };
-
-List<MessageIa> consigneDevelopper(String texte, {String? avant, OptionsIa? options, String? extraits}) {
-  final o = options ?? OptionsIa.depuisReglages();
-  return [
-    _sys(_systeme + _exemplesStyle(extraits)),
-    _user('Développe ce passage : ajoute des détails sensoriels, les pensées et les gestes des personnages, '
-        'sans inventer d\'événement qui change l\'histoire. '
-        '${o.rapport <= 1 ? 'Sans allonger le passage, remplace plutôt les généralités par des détails concrets. ${_longueurVoulue(o.rapport, _mots(texte))}' : _longueurVoulue(o.rapport, _mots(texte))} '
-        'Style ${o._style}, ton ${o._ton}.${_formeDe(o.format)}'
-        '${avant == null || avant.trim().isEmpty ? '' : '\n\nCe qui précède (pour le contexte, à ne pas réécrire) :\n<<<\n$avant\n>>>'}'
-        '\n\nPassage à développer :\n<<<\n$texte\n>>>'),
-  ];
-}
+List<MessageIa> consigneDevelopper(String texte, {String? avant, OptionsIa? options, String? extraits}) => _consigne('developper', {
+      ...valeursReglages(options ?? OptionsIa.depuisReglages(), passage: texte, extraits: extraits, developper: true),
+      'passage': texte,
+      'contexte': avant?.trim() ?? '',
+    });
 
 /// Décrire une image (portrait, lieu, objet…) pour une fiche. [demande] :
 /// ce que l'utilisateur veut précisément (« décris juste le visage »).
 List<MessageIa> consigneDecrireImage({String? demande, String? sujet, OptionsIa? options, String? extraits}) {
   final o = options ?? OptionsIa.depuisReglages();
-  final mots = 'en ${((130 * o.rapport) / 10).round() * 10} mots environ';
-  final quoi = demande == null || demande.trim().isEmpty
-      ? 'Décris ce que montre cette image, comme le ferait un romancier qui la prend pour modèle : '
-          'apparence, détails marquants, couleurs, lumière, atmosphère.'
-      : 'Voici ce que l\'auteur attend de la description : ${demande.trim()}';
-  return [
-    _sys(_systeme + _exemplesStyle(extraits)),
-    _user('$quoi${sujet == null || sujet.trim().isEmpty ? '' : '\nCette image illustre la fiche « ${sujet.trim()} » du roman.'}\n'
-        'Écris la description $mots, dans un style ${o._style}, sur un ton ${o._ton}.${_formeDe(o.format)} '
-        'Décris seulement ce qui se voit, sans inventer de nom ni d\'histoire, et sans parler de « l\'image » ou de « la photo ».'),
-  ];
+  return _consigne('decrire_image', {
+    ...valeursReglages(o, extraits: extraits, motsCible: ((130 * o.rapport) / 10).round() * 10),
+    'demande': demande?.trim() ?? '',
+    'sujet': sujet?.trim() ?? '',
+  });
 }
 
-List<MessageIa> consigneResumer(String titre, String texte, int mots) => [
-      _sys(_systeme),
-      _user('Résume ce chapitre de roman en $mots mots au plus, au présent, en un seul paragraphe : '
-          'qui fait quoi, ce qui change, comment le chapitre se termine.\n\nChapitre « $titre » :\n<<<\n$texte\n>>>'),
-    ];
+List<MessageIa> consigneResumer(String titre, String texte, int mots) =>
+    _consigne('resumer', {'titre': titre, 'passage': texte, 'mots_cible': '$mots'});
 
-List<MessageIa> consigneMomentsCles(String titre, String texte, int nombre) => [
-      _sys(_systeme),
-      _user('Relève les $nombre moments clés de ce chapitre, dans l\'ordre du récit : '
-          'un moment par ligne, commençant par « - », en une phrase courte chacun.\n\n'
-          'Chapitre « $titre » :\n<<<\n$texte\n>>>'),
-    ];
+List<MessageIa> consigneMomentsCles(String titre, String texte, int nombre) =>
+    _consigne('moments_cles', {'titre': titre, 'passage': texte, 'nombre': '$nombre'});
 
-List<MessageIa> consigneAuditChapitre(String titre, String description, String objectifs, String texte) => [
-      _sys("Tu es un éditeur attentif qui relit un manuscrit de roman. Tu réponds en français, de façon brève et concrète."),
-      _user('Voici un chapitre, avec ce que l\'auteur avait prévu.\n'
-          'Description prévue : ${description.isEmpty ? '(aucune)' : description}\n'
-          'Objectifs du récit : ${objectifs.isEmpty ? '(aucun)' : objectifs}\n\n'
-          'Indique : 1) si le chapitre réalise la description et les objectifs (ce qui manque, ce qui s\'en écarte) ; '
-          '2) les incohérences internes (noms, lieux, moments de la journée, objets, personnages qui savent ce qu\'ils ne '
-          'devraient pas savoir). Liste à puces « - », 8 points au plus. Si tout est cohérent, dis-le en une phrase.\n\n'
-          'Chapitre « $titre » :\n<<<\n$texte\n>>>'),
-    ];
+List<MessageIa> consigneAuditChapitre(String titre, String description, String objectifs, String texte) => _consigne(
+    'audit_chapitre', {'titre': titre, 'description': description, 'objectifs': objectifs, 'passage': texte});
 
-List<MessageIa> consigneAuditGlobal(String plan) => [
-      _sys("Tu es un éditeur attentif qui relit un manuscrit de roman. Tu réponds en français, de façon brève et concrète."),
-      _user('Voici le plan du roman, chapitre par chapitre (description prévue, objectifs et résumé de ce qui est écrit). '
-          'Relève les incohérences d\'un chapitre à l\'autre (chronologie, personnages, lieux, intrigues abandonnées ou '
-          'résolues trop tôt) et les écarts entre ce qui était prévu et ce qui est écrit. Liste à puces « - », en citant '
-          'les chapitres concernés, 12 points au plus.\n\n$plan'),
-    ];
+List<MessageIa> consigneAuditGlobal(String plan) => _consigne('audit_global', {'plan': plan});
 
 /// Présentation du roman pour un éditeur ou des lecteurs, d'après le plan résumé.
 enum Presentation {
@@ -433,26 +418,9 @@ enum Presentation {
   final int jetons;
 }
 
-List<MessageIa> consignePresentation(Presentation p, String titre, String plan) => [
-      _sys("Tu es un éditeur littéraire français expérimenté. Tu réponds en français, sans préambule ni commentaire, "
-          "dans une langue sobre et vivante, sans inventer d'événement absent du plan."),
-      _user('${switch (p) {
-        Presentation.synopsis => "Rédige le synopsis du roman « $titre » à envoyer à une maison d'édition : 500 à 800 mots, "
-            "au présent, à la troisième personne, en suivant l'intrigue du début à la fin, fin comprise (un synopsis "
-            "dévoile le dénouement). Présente les personnages principaux à leur première apparition. Paragraphes, sans titres.",
-        Presentation.pitch => "Propose trois pitchs du roman « $titre », chacun en une seule phrase de 35 mots au plus, qui "
-            "donne le héros, son but, l'obstacle et l'enjeu. Un par ligne, précédé de « - ».",
-        Presentation.quatrieme => "Propose deux textes de quatrième de couverture pour le roman « $titre », de 120 à 180 "
-            "mots chacun : accrocheurs, sans dévoiler la fin, terminés par une question ou une phrase qui donne envie de "
-            "lire. Sépare les deux textes par une ligne contenant seulement « *** ».",
-      }}\n\nPlan du roman, chapitre par chapitre :\n\n$plan'),
-    ];
+List<MessageIa> consignePresentation(Presentation p, String titre, String plan) => _consigne(p.name, {'titre': titre, 'plan': plan});
 
-List<MessageIa> consigneTranscrire() => [
-      _user("Cette image est une page de manuscrit (écrite à la main ou imprimée). Recopie exactement tout le texte, "
-          "dans l'ordre de lecture, en gardant les paragraphes. Ne corrige rien, n'ajoute aucun commentaire. "
-          "Si un mot est illisible, écris [illisible]."),
-    ];
+List<MessageIa> consigneTranscrire() => _consigne('transcrire', {});
 
 /// Découpe un long texte en morceaux qui tiennent dans la mémoire de lecture.
 List<String> decouper(String texte, int jetonsMax) {

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'liste_centree.dart';
+import 'consignes_ia.dart';
 import 'options_ia.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -217,6 +218,22 @@ class _ReglagesIaState extends State<ReglagesIa> {
           Text('Choix proposés par défaut : vous les confirmez ou les changez à chaque demande.', style: theme.textTheme.bodySmall),
           const SizedBox(height: 8),
           ReglagesRedactionIa(options: OptionsIa.depuisReglages(), onChanged: (o) => o.memoriser()),
+          const SizedBox(height: 16),
+          Text("Consignes de l'IA", style: theme.textTheme.titleSmall),
+          Text(
+            "Les textes envoyés à l'IA pour chaque action, à modifier pour tous vos romans ou pour un seul, "
+            'avec retour possible aux consignes de Graphiarium. Vous pouvez aussi créer vos propres actions.',
+            style: theme.textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.edit_note),
+              label: const Text('Voir et modifier les consignes'),
+              onPressed: () => EcranConsignesIa.ouvrir(context),
+            ),
+          ),
           const SizedBox(height: 16),
           Text('Analyse des chapitres', style: theme.textTheme.titleSmall),
           Row(children: [

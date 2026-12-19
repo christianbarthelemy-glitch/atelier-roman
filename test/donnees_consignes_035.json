@@ -1,0 +1,168 @@
+{
+ "ref1": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit.\n\nVoici des extraits du manuscrit de l'auteur. Imite fidèlement sa voix, son vocabulaire, la longueur de ses phrases et son rythme :\n<<<\nMon style.\n>>>"
+  ],
+  [
+   "user",
+   "Reformule ce passage dans un style poétique, sur un ton tendu, suspense. Écris-le sous forme de scène dialoguée, avec des tirets de dialogue. Le résultat doit être environ deux fois plus long que l'original : environ 34 mots (l'original en compte 17). Garde le sens, les personnages et les événements.\n\nPassage :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "ref2": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit."
+  ],
+  [
+   "user",
+   "Reformule ce passage dans un style simple et direct, sur un ton neutre. Le résultat doit être environ deux fois plus court que l'original : environ 9 mots (l'original en compte 17). Garde le sens, les personnages et les événements.\n\nPassage :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "dev1": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit.\n\nVoici des extraits du manuscrit de l'auteur. Imite fidèlement sa voix, son vocabulaire, la longueur de ses phrases et son rythme :\n<<<\nX\n>>>"
+  ],
+  [
+   "user",
+   "Développe ce passage : ajoute des détails sensoriels, les pensées et les gestes des personnages, sans inventer d'événement qui change l'histoire. Le résultat doit être environ deux fois plus long que l'original : environ 34 mots (l'original en compte 17). Style poétique, ton tendu, suspense. Écris-le sous forme de scène dialoguée, avec des tirets de dialogue.\n\nCe qui précède (pour le contexte, à ne pas réécrire) :\n<<<\nAvant.\n>>>\n\nPassage à développer :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "dev2": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit."
+  ],
+  [
+   "user",
+   "Développe ce passage : ajoute des détails sensoriels, les pensées et les gestes des personnages, sans inventer d'événement qui change l'histoire. Sans allonger le passage, remplace plutôt les généralités par des détails concrets. Le résultat doit être environ deux fois plus court que l'original : environ 9 mots (l'original en compte 17). Style simple et direct, ton neutre.\n\nPassage à développer :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "img1": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit."
+  ],
+  [
+   "user",
+   "Décris ce que montre cette image, comme le ferait un romancier qui la prend pour modèle : apparence, détails marquants, couleurs, lumière, atmosphère.\nÉcris la description en 70 mots environ, dans un style simple et direct, sur un ton neutre. Décris seulement ce qui se voit, sans inventer de nom ni d'histoire, et sans parler de « l'image » ou de « la photo »."
+  ]
+ ],
+ "img2": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit.\n\nVoici des extraits du manuscrit de l'auteur. Imite fidèlement sa voix, son vocabulaire, la longueur de ses phrases et son rythme :\n<<<\nE\n>>>"
+  ],
+  [
+   "user",
+   "Voici ce que l'auteur attend de la description : le visage\nCette image illustre la fiche « Alice » du roman.\nÉcris la description en 260 mots environ, dans un style poétique, sur un ton tendu, suspense. Écris-le sous forme de scène dialoguée, avec des tirets de dialogue. Décris seulement ce qui se voit, sans inventer de nom ni d'histoire, et sans parler de « l'image » ou de « la photo »."
+  ]
+ ],
+ "cor": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit."
+  ],
+  [
+   "user",
+   "Corrige l'orthographe, la grammaire, la conjugaison et la ponctuation de ce passage. Ne change ni le style, ni le vocabulaire, ni le sens : seulement les fautes. Rends le passage corrigé en entier.\n\nPassage :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "syn": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit."
+  ],
+  [
+   "user",
+   "Propose 10 synonymes ou expressions équivalentes de « pleuvait », qui conviennent dans cette phrase et qui sont accordés comme dans la phrase (genre, nombre, temps). Du plus courant au plus littéraire. Réponds avec un synonyme par ligne, sans numéro, sans tiret, sans explication.\n\nPhrase :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "res": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit."
+  ],
+  [
+   "user",
+   "Résume ce chapitre de roman en 80 mots au plus, au présent, en un seul paragraphe : qui fait quoi, ce qui change, comment le chapitre se termine.\n\nChapitre « T » :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "mom": [
+  [
+   "system",
+   "Tu es un assistant d'écriture pour un romancier francophone. Tu réponds toujours en français, sans commentaire ni introduction : seulement le texte demandé. Tu respectes les noms propres, la typographie française (guillemets « », tirets de dialogue) et le temps du récit."
+  ],
+  [
+   "user",
+   "Relève les 5 moments clés de ce chapitre, dans l'ordre du récit : un moment par ligne, commençant par « - », en une phrase courte chacun.\n\nChapitre « T » :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "aud1": [
+  [
+   "system",
+   "Tu es un éditeur attentif qui relit un manuscrit de roman. Tu réponds en français, de façon brève et concrète."
+  ],
+  [
+   "user",
+   "Voici un chapitre, avec ce que l'auteur avait prévu.\nDescription prévue : (aucune)\nObjectifs du récit : (aucun)\n\nIndique : 1) si le chapitre réalise la description et les objectifs (ce qui manque, ce qui s'en écarte) ; 2) les incohérences internes (noms, lieux, moments de la journée, objets, personnages qui savent ce qu'ils ne devraient pas savoir). Liste à puces « - », 8 points au plus. Si tout est cohérent, dis-le en une phrase.\n\nChapitre « T » :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "aud2": [
+  [
+   "system",
+   "Tu es un éditeur attentif qui relit un manuscrit de roman. Tu réponds en français, de façon brève et concrète."
+  ],
+  [
+   "user",
+   "Voici un chapitre, avec ce que l'auteur avait prévu.\nDescription prévue : d\nObjectifs du récit : o\n\nIndique : 1) si le chapitre réalise la description et les objectifs (ce qui manque, ce qui s'en écarte) ; 2) les incohérences internes (noms, lieux, moments de la journée, objets, personnages qui savent ce qu'ils ne devraient pas savoir). Liste à puces « - », 8 points au plus. Si tout est cohérent, dis-le en une phrase.\n\nChapitre « T » :\n<<<\nIl pleuvait sur le port. Marthe attendait, les mains dans les poches, que le bateau revienne enfin.\n>>>"
+  ]
+ ],
+ "glob": [
+  [
+   "system",
+   "Tu es un éditeur attentif qui relit un manuscrit de roman. Tu réponds en français, de façon brève et concrète."
+  ],
+  [
+   "user",
+   "Voici le plan du roman, chapitre par chapitre (description prévue, objectifs et résumé de ce qui est écrit). Relève les incohérences d'un chapitre à l'autre (chronologie, personnages, lieux, intrigues abandonnées ou résolues trop tôt) et les écarts entre ce qui était prévu et ce qui est écrit. Liste à puces « - », en citant les chapitres concernés, 12 points au plus.\n\nplan"
+  ]
+ ],
+ "synopsis": [
+  [
+   "system",
+   "Tu es un éditeur littéraire français expérimenté. Tu réponds en français, sans préambule ni commentaire, dans une langue sobre et vivante, sans inventer d'événement absent du plan."
+  ],
+  [
+   "user",
+   "Rédige le synopsis du roman « Titre » à envoyer à une maison d'édition : 500 à 800 mots, au présent, à la troisième personne, en suivant l'intrigue du début à la fin, fin comprise (un synopsis dévoile le dénouement). Présente les personnages principaux à leur première apparition. Paragraphes, sans titres.\n\nPlan du roman, chapitre par chapitre :\n\nplan"
+  ]
+ ],
+ "pitch": [
+  [
+   "system",
+   "Tu es un éditeur littéraire français expérimenté. Tu réponds en français, sans préambule ni commentaire, dans une langue sobre et vivante, sans inventer d'événement absent du plan."
+  ],
+  [
+   "user",
+   "Propose trois pitchs du roman « Titre », chacun en une seule phrase de 35 mots au plus, qui donne le héros, son but, l'obstacle et l'enjeu. Un par ligne, précédé de « - ».\n\nPlan du roman, chapitre par chapitre :\n\nplan"
+  ]
+ ],
+ "quatrieme": [
+  [
+   "system",
+   "Tu es un éditeur littéraire français expérimenté. Tu réponds en français, sans préambule ni commentaire, dans une langue sobre et vivante, sans inventer d'événement absent du plan."
+  ],
+  [
+   "user",
+   "Propose deux textes de quatrième de couverture pour le roman « Titre », de 120 à 180 mots chacun : accrocheurs, sans dévoiler la fin, terminés par une question ou une phrase qui donne envie de lire. Sépare les deux textes par une ligne contenant seulement « *** ».\n\nPlan du roman, chapitre par chapitre :\n\nplan"
+  ]
+ ],
+ "tra": [
+  [
+   "user",
+   "Cette image est une page de manuscrit (écrite à la main ou imprimée). Recopie exactement tout le texte, dans l'ordre de lecture, en gardant les paragraphes. Ne corrige rien, n'ajoute aucun commentaire. Si un mot est illisible, écris [illisible]."
+  ]
+ ]
+}
