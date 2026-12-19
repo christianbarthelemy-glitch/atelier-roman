@@ -19,7 +19,8 @@ enum SorteChamp {
   texte('Texte court'),
   texteLong('Texte long'),
   nombre('Nombre'),
-  date('Date'),
+  date('Date (calendrier)'),
+  dateSouple('Date souple (texte libre ou calendrier)'),
   case_('Case à cocher'),
   choix('Liste de choix'),
   image('Image'),
@@ -50,6 +51,7 @@ class Champ {
       ('boolean', _) => SorteChamp.case_,
       (_, 'textarea') => SorteChamp.texteLong,
       (_, 'date') => SorteChamp.date,
+      (_, 'date-souple') => SorteChamp.dateSouple,
       (_, 'image') => SorteChamp.image,
       (_, 'fiche') => SorteChamp.fiche,
       _ when choix != null => SorteChamp.choix,
@@ -88,6 +90,7 @@ class Champ {
   bool get estLienFiche => sorte == SorteChamp.fiche;
   bool get estNombre => sorte == SorteChamp.nombre;
   bool get estDate => sorte == SorteChamp.date;
+  bool get estDateSouple => sorte == SorteChamp.dateSouple;
   bool get estCase => sorte == SorteChamp.case_;
   bool get estChoix => sorte == SorteChamp.choix;
 
@@ -101,6 +104,7 @@ class Champ {
         if (description.isNotEmpty) 'description': description,
         if (sorte == SorteChamp.texteLong) 'format': 'textarea',
         if (sorte == SorteChamp.date) 'format': 'date',
+        if (sorte == SorteChamp.dateSouple) 'format': 'date-souple',
         if (sorte == SorteChamp.image) 'format': 'image',
         if (sorte == SorteChamp.fiche) 'format': 'fiche',
         if (sorte == SorteChamp.fiche && typeFicheLiee != null) 'x-type-fiche': typeFicheLiee,

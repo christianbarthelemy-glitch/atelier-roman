@@ -6,6 +6,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 import 'liste_centree.dart';
 
+import '../date_souple.dart';
 import '../ia/assistant.dart';
 import '../ia/fiches_ia.dart';
 import '../modele.dart';
@@ -596,6 +597,58 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
             IconButton(icon: const Icon(Icons.clear), tooltip: 'Effacer', onPressed: () => _changer(champ.cle, null)),
         ]),
       );
+    }
+    if (champ.estDateSouple) {
+      final texte = valeur is String ? valeur : (valeur == null ? '' : '$valeur');
+      final ctrl = _controleurTexte(champ.cle);
+      final lue = DateSouple.lire(texte);
+      final theme = Theme.of(context);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          controller: ctrl,
+          decoration: InputDecoration(
+            labelText: champ.titre,
+            hintText: 'Par exemple : 12 mars 1908, vers 1908, printemps 1912',
+            helperText: aide,
+            helperMaxLines: 3,
+            border: const OutlineInputBorder(),
+            suffixIcon: IconButton(
+              icon: const Icon(Icons.calendar_month_outlined),
+              tooltip: 'Choisir une date',
+              onPressed: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: lue.pourCalendrier ?? DateTime.now(),
+                  firstDate: DateTime(1),
+                  lastDate: DateTime(9999),
+                );
+                if (d == null) return;
+                final t = DateSouple.ecrire(d);
+                ctrl.text = t;
+                _changer(champ.cle, t);
+              },
+            ),
+          ),
+          onChanged: (t) => _changer(champ.cle, t.trim().isEmpty ? null : t),
+        ),
+        if (texte.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 12, top: 4),
+            child: Row(children: [
+              Icon(lue.comprise ? Icons.event_available_outlined : Icons.help_outline,
+                  size: 14, color: lue.comprise ? theme.colorScheme.primary : theme.colorScheme.outline),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  lue.comprise
+                      ? 'Compris : ${lue.comprehension} (sert à la chronologie)'
+                      : 'Gardé tel quel : sans année, ce texte ne sert pas à la chronologie',
+                  style: theme.textTheme.bodySmall?.copyWith(color: lue.comprise ? null : theme.colorScheme.outline),
+                ),
+              ),
+            ]),
+          ),
+      ]);
     }
     if (champ.estChoix) {
       return DropdownButtonFormField<String>(

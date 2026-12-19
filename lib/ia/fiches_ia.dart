@@ -84,6 +84,8 @@ String _descriptionChamp(Champ c) {
           ? 'true ou false'
           : c.estDate
               ? 'date AAAA-MM-JJ si elle est connue, sinon texte'
+              : c.estDateSouple
+              ? 'date en toutes lettres (« 12 mars 1908 ») ou approximative (« vers 1908 », « printemps 1912 »)'
               : c.estChoix
                   ? 'une valeur parmi : ${c.choix.map((e) => '"$e"').join(', ')}'
                   : c.estTexteLong

@@ -471,7 +471,7 @@ pub fn modele_personnage() -> Value {
             "portrait": { "type": "string", "format": "image", "title": "Portrait" },
             "role": { "type": "string", "title": "Rôle", "enum": ["Protagoniste", "Antagoniste", "Secondaire", "Figurant"] },
             "age": { "type": "number", "title": "Âge" },
-            "naissance": { "type": "string", "format": "date", "title": "Naissance", "description": "Apparaît dans la chronologie" },
+            "naissance": { "type": "string", "format": "date-souple", "title": "Naissance", "description": "Une date (12 mars 1908) ou un texte (vers 1908, printemps 1912) ; apparaît dans la chronologie" },
             "apparence": { "type": "string", "format": "textarea", "title": "Apparence" },
             "lieu": { "type": "string", "format": "fiche", "x-type-fiche": "lieux", "title": "Lieu principal" }
         },
