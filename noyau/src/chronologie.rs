@@ -5,6 +5,8 @@
 //! une suite de nombres : `1892-03-14 08h30` → [1892, 3, 14, 8, 30].
 //! `14/03/1892` est compris comme jour/mois/année. Une date commençant par `-`
 //! (ex. `-52`) est avant l'an 1. « Jour 3 » ou « An 12 » fonctionnent aussi.
+//! Les mois et les saisons écrits en toutes lettres sont compris : « 14 mars 1892 »
+//! → [1892, 3, 14], « printemps 1912 » → [1912, 4], « vers 1908 » → [1908].
 
 use crate::{
     analyser_document, ecrire_document, entrees_triees, relatif, resoudre, slug, texte_meta, Document, Projet,
@@ -37,6 +39,37 @@ pub struct Evenement {
     pub resume: String,
 }
 
+/// Mois (1 à 12) d'un mot : nom de mois (« mars », « févr. »), de saison
+/// (printemps = avril, été = juillet, automne = octobre, hiver = janvier) ou de
+/// moment de l'année (début = février, milieu = juin, fin = novembre).
+fn mois_en_lettres(texte: &str) -> Option<i64> {
+    let sans_accents: String = texte
+        .to_lowercase()
+        .chars()
+        .map(|c| match c {
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'û' | 'ù' | 'ü' => 'u',
+            'â' | 'à' => 'a',
+            'ô' => 'o',
+            'î' | 'ï' => 'i',
+            autre => autre,
+        })
+        .collect();
+    let mots: Vec<&str> = sans_accents.split(|c: char| !c.is_alphabetic()).filter(|m| !m.is_empty()).collect();
+    const MOIS: [(&str, i64); 19] = [
+        ("janvier", 1), ("janv", 1), ("fevrier", 2), ("fevr", 2), ("fev", 2), ("mars", 3), ("avril", 4), ("avr", 4),
+        ("mai", 5), ("juin", 6), ("juillet", 7), ("juil", 7), ("aout", 8), ("septembre", 9), ("sept", 9),
+        ("octobre", 10), ("oct", 10), ("novembre", 11), ("decembre", 12),
+    ];
+    const AUTRES: [(&str, i64); 9] = [
+        ("nov", 11), ("dec", 12), ("printemps", 4), ("ete", 7), ("automne", 10), ("hiver", 1), ("debut", 2),
+        ("milieu", 6), ("fin", 11),
+    ];
+    // Un vrai mois l'emporte sur « début » ou « fin » (« fin août 1914 » → août).
+    let chercher = |liste: &[(&str, i64)]| mots.iter().find_map(|m| liste.iter().find(|(n, _)| n == m).map(|(_, v)| *v));
+    chercher(&MOIS).or_else(|| chercher(&AUTRES))
+}
+
 /// Suite de nombres qui sert à ranger une date libre.
 pub fn cle_date(date: &str) -> Vec<i64> {
     let t = date.trim();
@@ -58,6 +91,16 @@ pub fn cle_date(date: &str) -> Vec<i64> {
     };
     if jma {
         nombres.swap(0, 2);
+    }
+    // Mois ou saison en toutes lettres : « 14 mars 1892 », « printemps 1912 ».
+    if !jma
+        && let Some(mois) = mois_en_lettres(t)
+        && let Some(i) = nombres.iter().position(|n| *n > 31)
+    {
+        let jour = nombres.iter().enumerate().find(|(j, n)| *j != i && **n >= 1 && **n <= 31).map(|(_, n)| *n);
+        let mut v = vec![nombres[i], mois];
+        v.extend(jour);
+        nombres = v;
     }
     if t.starts_with('-') {
         if let Some(a) = nombres.first_mut() {
@@ -165,7 +208,7 @@ pub fn lister_chronologie(projet: &Projet) -> Resultat<Vec<Evenement>> {
             .map(|props| {
                 props
                     .iter()
-                    .filter(|(_, p)| p.get("format").and_then(|f| f.as_str()) == Some("date"))
+                    .filter(|(_, p)| matches!(p.get("format").and_then(|f| f.as_str()), Some("date" | "date-souple")))
                     .map(|(k, p)| (k.clone(), p.get("title").and_then(|x| x.as_str()).unwrap_or(k).to_string()))
                     .collect()
             })
@@ -250,6 +293,13 @@ mod tests {
         assert_eq!(cle_date("14/03/1892"), vec![1892, 3, 14]);
         assert_eq!(cle_date("-52"), vec![-52]);
         assert_eq!(cle_date("Jour 3, soir"), vec![3]);
+        // Dates souples.
+        assert_eq!(cle_date("14 mars 1892"), vec![1892, 3, 14]);
+        assert_eq!(cle_date("Printemps 1912"), vec![1912, 4]);
+        assert_eq!(cle_date("Vers 1908"), vec![1908]);
+        assert_eq!(cle_date("fin août 1914"), vec![1914, 8]);
+        assert_eq!(cle_date("1er décembre 1870"), vec![1870, 12, 1]);
+        assert_eq!(cle_date("avant la guerre"), Vec::<i64>::new());
         assert!(cle_date("un jour").is_empty());
         assert_eq!(comparer_dates("1892-03-14", "1892-3-2"), Ordering::Greater);
         assert_eq!(comparer_dates("", "1892"), Ordering::Greater);
