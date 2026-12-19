@@ -96,6 +96,7 @@ void main() {
     final corps = recues.single;
     expect(corps['model'], 'claude-sonnet-5-5');
     expect(corps['system'], 'Consigne');
+    expect(corps.containsKey('temperature'), isFalse); // refusée par les modèles Claude récents
     final contenu = (corps['messages'] as List).single['content'] as List;
     expect(contenu.first['source']['data'], base64Encode([1, 2, 3]));
     expect(contenu.first['source']['media_type'], 'image/png');
@@ -103,9 +104,9 @@ void main() {
 
   test('modèle qui refuse la température : nouvel essai sans elle, puis plus jamais', () async {
     final r = Reglages.instance;
-    r.iaFournisseur = 'anthropic';
-    r.iaUrlEnLigne = {'anthropic': 'http://127.0.0.1:${serveur.port}/v1'};
-    r.iaModelesEnLigne = {'anthropic': 'sans-temperature'};
+    r.iaFournisseur = 'autre';
+    r.iaUrlEnLigne = {'autre': 'http://127.0.0.1:${serveur.port}/v1'};
+    r.iaModelesEnLigne = {'autre': 'sans-temperature'};
     expect(await IaEnLigne.instance.generer(messages).join(), 'Bonjour');
     expect(recues.length, 2);
     expect(recues.last.containsKey('temperature'), isFalse);

@@ -345,7 +345,8 @@ class IaEnLigne {
       'model': modele,
       'stream': true,
       'max_tokens': maxJetons,
-      if (!_sansTemperature.contains('${fournisseur.id}/$modele')) 'temperature': temperature.clamp(0, 1),
+      // Pas de température chez Anthropic : les modèles Claude récents la refusent
+      // (« `temperature` is deprecated for this model ») et les autres s'en passent très bien.
       if (systeme.isNotEmpty) 'system': systeme,
       'messages': [
         for (final (i, m) in autres.indexed)
