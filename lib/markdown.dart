@@ -7,6 +7,7 @@
 //   listes (- puce, 1. numéro), séparateur de scène (---),
 //   alignement en fin de paragraphe : {align=center}, {align=right}, {align=justify}
 //   image liée à une fiche : ![légende](medias/x.png){fiche=fiches/personnages/alice.md}
+//   image seule (importée d'un document) : ![légende](medias/x.png){fiche=}
 //   ligne vide voulue (paragraphe vide) : &nbsp; seul sur sa ligne
 //   note (bas de page ou fin de chapitre, choisi à l'export) : ^[texte de la note]
 import 'dart:convert';
@@ -25,7 +26,7 @@ String noteVersMarkdown(String texte) =>
 const String typeSeparateur = 'separateur';
 
 final RegExp _motifImageFiche = RegExp(
-  r'^!\[([^\]\n]*)\]\(([^)\s]+)\)\{fiche=([^}\s]+)\}\s*$',
+  r'^!\[([^\]\n]*)\]\(([^)\s]+)\)\{fiche=([^}\s]*)\}\s*$',
 );
 final RegExp _motifTitre = RegExp(r'^(#{1,3})\s+(.*)$');
 final RegExp _motifSeparateur = RegExp(r'^\s*(?:-{3,}|\*{3,}|\* \* \*|⁂)\s*$');

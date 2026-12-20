@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,6 +33,8 @@ import 'editeur.dart';
 import 'assistant_ia.dart';
 import 'export.dart';
 import 'import_texte.dart';
+import 'import_ia.dart';
+import '../import_manuscrit.dart' show DocumentLu, extensionsManuscrit, lireDocumentManuscrit;
 import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
@@ -349,10 +352,36 @@ class _EcranProjetState extends State<EcranProjet> {
         }
       case 'vide':
         await _nouvelleScene(chapitre);
+      case 'ia':
+        await _importAvecIa(chapitre: chapitre);
       default:
         final t = await _texteAImporter(choix);
         if (t != null) await _sceneImportee(chapitre, t);
     }
+  }
+
+  /// « Import avec IA » : un manuscrit (DOCX, ODT, Markdown) ajouté au roman, découpé en
+  /// scènes par l'IA, avec les fiches des personnages et lieux repérés.
+  Future<void> _importAvecIa({String? chapitre, String parent = ''}) async {
+    final f = await openFile(acceptedTypeGroups: const [
+      XTypeGroup(label: 'Manuscrits (Word, LibreOffice, Markdown)', extensions: extensionsManuscrit),
+    ]);
+    if (f == null || !mounted) return;
+    DocumentLu doc;
+    try {
+      doc = await lireDocumentManuscrit(f.path);
+    } catch (e) {
+      _erreur('lecture impossible : $e');
+      return;
+    }
+    if (!mounted) return;
+    await Modifications.instance.toutEnregistrer();
+    await enregistrementsTermines();
+    if (!mounted) return;
+    final premiere = await ouvrirImportIa(context, _projet, doc, chapitre: chapitre, parent: parent);
+    if (premiere == null) return;
+    await _recharger();
+    if (premiere.isNotEmpty) _choisir(Selection(Genre.scene, premiere));
   }
 
   /// Texte à importer selon l'entrée choisie dans un menu « + ».
@@ -383,6 +412,7 @@ class _EcranProjetState extends State<EcranProjet> {
   /// presse-papiers, corrigé ou non) ou une image.
   Future<void> _ajouterChapitre(String choix, [String parent = '']) async {
     if (choix == 'vide') return _nouveauChapitre(parent);
+    if (choix == 'ia') return _importAvecIa(parent: parent);
     final t = await _texteAImporter(choix);
     if (t == null) return;
     try {
@@ -637,6 +667,15 @@ class _EcranProjetState extends State<EcranProjet> {
     const PopupMenuItem(
       value: 'coller',
       child: ListTile(leading: Icon(Icons.content_paste_go), title: Text('Coller avec corrections'), dense: true),
+    ),
+    const PopupMenuItem(
+      value: 'ia',
+      child: ListTile(
+        leading: Icon(Icons.auto_awesome_outlined),
+        title: Text('Import avec IA'),
+        subtitle: Text('Word, LibreOffice ou Markdown : scènes et fiches proposées'),
+        dense: true,
+      ),
     ),
     const PopupMenuItem(
       value: 'image',

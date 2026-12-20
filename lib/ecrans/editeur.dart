@@ -2401,7 +2401,8 @@ class _ConstructeurImageFiche extends EmbedBuilder {
         const SizedBox(height: 6),
         Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
           Text(donnees.alt, style: theme.textTheme.bodySmall),
-          ActionChip(
+          if (donnees.fiche.isNotEmpty)
+            ActionChip(
             avatar: const Icon(Icons.badge_outlined, size: 16),
             label: Text(nomFiche(donnees.fiche)),
             onPressed: () => ouvrirFiche(donnees.fiche),

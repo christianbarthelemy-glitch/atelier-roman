@@ -51,7 +51,7 @@ class Repartition {
 final _lettre = RegExp(r'[\p{L}\p{N}]', unicode: true);
 int _nombreMots(String t) => t.split(RegExp(r'\s+')).where(_lettre.hasMatch).length;
 
-final _image = RegExp(r'^!\[[^\]\n]*\]\([^)\s]+\)\{fiche=[^}\s]+\}\s*$');
+final _image = RegExp(r'^!\[[^\]\n]*\]\([^)\s]+\)\{fiche=[^}\s]*\}\s*$');
 
 /// Retire les marques Markdown pour ne garder que le texte lu.
 String texteBrut(String ligne) => ligne
