@@ -143,9 +143,11 @@ Le bouton **minuteur** en bas à droite de l'éditeur lance un **sprint** de 10,
 
 ### Rechercher et remplacer
 
-Le bouton 🔍 de la barre (ou **Ctrl + F**) ouvre la recherche sous la barre d'outils. Toutes les occurrences sont surlignées en **jaune**, celle en cours en **orange**, avec leur nombre (« 2 sur 7 »). **Entrée** passe à la suivante, **Maj + Entrée** à la précédente. **Aa** respecte les majuscules, **Mot entier** ignore les mots qui ne font que contenir le texte cherché. La flèche ⌄ à gauche (ou **Ctrl + H**) affiche **Remplacer par** : **Remplacer** change l'occurrence en cours, **Tout remplacer** les change toutes d'un coup (un seul **Ctrl + Z** annule tout). **Échap** ferme la recherche.
+**Scène ou manuscrit** : la barre de recherche et la fenêtre de recherche dans le manuscrit ont toutes deux, à droite, le choix **Scène | Manuscrit**. Graphiarium retient votre dernier choix : le bouton 🔍 de la barre, **Ctrl + F** et **Ctrl + H** ouvrent ensuite cette recherche-là (dans la scène ouverte, ou dans tout le manuscrit). Le texte cherché et les options passent de l'une à l'autre. **Ctrl + Maj + F** ouvre toujours la recherche dans tout le manuscrit.
 
-**Dans tout le manuscrit** : le bouton à loupe et lignes de la barre de recherche (ou **Ctrl + Maj + F**) ouvre une fenêtre qui cherche dans **toutes les scènes**, dans l'ordre de lecture, avec les mêmes options (Aa, Mot entier). Les passages trouvés sont listés par chapitre et par scène : touchez-en un pour ouvrir sa scène, l'occurrence sélectionnée. **Tout remplacer** change toutes les occurrences du manuscrit, après confirmation. Ce remplacement ne s'annule pas par Ctrl + Z, mais un **instantané** de chaque scène modifiée est pris juste avant (voir « Instantanés ») ; une copie est aussi gardée dans le dossier de l'application (`versions-ecartees`). La mise en forme (gras, italique…) est conservée ; une occurrence à moitié mise en forme est signalée, à remplacer dans sa scène. Les notes ne sont pas modifiées.
+**Dans la scène** : le bouton 🔍 de la barre (ou **Ctrl + F**) ouvre la recherche sous la barre d'outils. Toutes les occurrences sont surlignées en **jaune**, celle en cours en **orange**, avec leur nombre (« 2 sur 7 »). **Entrée** passe à la suivante, **Maj + Entrée** à la précédente. **Aa** respecte les majuscules, **Mot entier** ignore les mots qui ne font que contenir le texte cherché. La flèche ⌄ à gauche (ou **Ctrl + H**) affiche **Remplacer par** : **Remplacer** change l'occurrence en cours, **Tout remplacer** les change toutes d'un coup (un seul **Ctrl + Z** annule tout). **Échap** ferme la recherche.
+
+**Dans tout le manuscrit** : **Manuscrit** dans la barre de recherche (ou **Ctrl + Maj + F**) ouvre une fenêtre qui cherche dans **toutes les scènes**, dans l'ordre de lecture, avec les mêmes options (Aa, Mot entier). Les passages trouvés sont listés par chapitre et par scène : touchez-en un pour ouvrir sa scène, l'occurrence sélectionnée. **Tout remplacer** change toutes les occurrences du manuscrit, après confirmation. Ce remplacement ne s'annule pas par Ctrl + Z, mais un **instantané** de chaque scène modifiée est pris juste avant (voir « Instantanés ») ; une copie est aussi gardée dans le dossier de l'application (`versions-ecartees`). La mise en forme (gras, italique…) est conservée ; une occurrence à moitié mise en forme est signalée, à remplacer dans sa scène. Les notes ne sont pas modifiées.
 
 Si la fenêtre est trop étroite (téléphone, tablette), **faites défiler la barre du doigt** vers la gauche pour voir les autres boutons.
 
@@ -204,10 +206,12 @@ Dans Réglages → Écriture, vous pouvez désactiver la grammaire.
 
 ### Typographie fine
 
-En français, un roman s'écrit avec l'apostrophe courbe **’** (et non l'apostrophe droite ' de la machine à écrire), et avec une **espace insécable** avant ; : ! ? » et après « (elle empêche le signe de partir seul à la ligne). Réglages → Écriture → **Typographie fine** propose trois règles : **apostrophe typographique**, **espaces en trop** (double espace, espace en début de paragraphe) et **espaces insécables**. Pour chacune, deux cases, cochées par défaut :
+En français, un roman s'écrit avec l'apostrophe courbe **’** (et non l'apostrophe droite ' de la machine à écrire), les guillemets **« »** pour les dialogues (et non les guillemets droits " "), et avec une **espace insécable** avant ; : ! ? » et après « (elle empêche le signe de partir seul à la ligne). Réglages → Écriture → **Typographie fine** propose quatre règles : **apostrophe typographique**, **guillemets de dialogue**, **espaces en trop** (double espace, espace en début de paragraphe) et **espaces insécables**. Pour chacune, deux cases, cochées par défaut (les guillemets n'ont que la seconde, Grammalecte ne les vérifie pas) :
 
 - **Signaler (Grammalecte)** : les écarts déjà présents dans le texte sont soulignés en bleu, avec la correction au clic droit (si la grammaire est activée).
 - **Corriger automatiquement** : la correction se fait d'elle-même pendant que vous tapez ou dictez (' devient ’, la deuxième espace est ignorée, l'espace devant ? devient insécable, ou est ajoutée si vous l'avez oubliée). **Ctrl+Z** annule une correction dont vous ne voulez pas. Les deux-points ne reçoivent d'espace que si vous en tapez une, pour respecter les heures (10:30) et les adresses. Les mêmes corrections servent à **Importer avec corrections** et **Coller avec corrections** (voir *Importer un texte ou une image*). Avec les claviers qui envoient le mot en cours d'un bloc (méthodes de saisie d'Ubuntu, claviers de téléphone), l'apostrophe est corrigée au plus tard quand vous tapez la lettre suivante. La correction ne touche que ce que vous tapez : pour un texte déjà écrit ou importé, utilisez le clic droit sur le soulignement bleu.
+
+**Guillemets de dialogue** : chaque guillemet droit **"** que vous tapez devient **«** ou **»**, de façon intelligente : le premier ouvre, le suivant ferme, et ainsi de suite (les guillemets impairs sont ouvrants, les pairs fermants). Graphiarium regarde le texte de la scène avant le curseur : les « » déjà présents comptent, et un dialogue ouvert dans un paragraphe peut se fermer dans un suivant. Avec les **espaces insécables**, l'espace est placée d'elle-même : « Bonjour. ». La même conversion s'applique à **Importer avec corrections**, **Coller avec corrections**, à la dictée, et au **Nettoyer la typographie** de l'import d'un manuscrit (le compte repart de zéro à chaque scène importée).
 
 ## Plan du roman
 
@@ -484,7 +488,7 @@ Les consignes de tous vos romans sont rangées dans le dossier des romans (`_con
 Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle scène) propose aussi :
 
 - **Importer un texte** : un fichier .txt ou .md, repris tel quel.
-- **Importer avec corrections** : le même import, mais le texte est nettoyé au passage selon les corrections typographiques cochées dans **Réglages → Écriture → Typographie fine** (« Corriger automatiquement ») : apostrophes courbes, espaces en trop (doubles espaces, espaces et tabulations en début et en fin de ligne), espaces insécables devant ; : ! ? » et après «. Pour un fichier .txt, chaque ligne devient un paragraphe (un fichier .md garde sa mise en forme Markdown). Un message indique combien de caractères ont été corrigés.
+- **Importer avec corrections** : le même import, mais le texte est nettoyé au passage selon les corrections typographiques cochées dans **Réglages → Écriture → Typographie fine** (« Corriger automatiquement ») : apostrophes courbes, guillemets de dialogue (" devient « ou »), espaces en trop (doubles espaces, espaces et tabulations en début et en fin de ligne), espaces insécables devant ; : ! ? » et après «. Pour un fichier .txt, chaque ligne devient un paragraphe (un fichier .md garde sa mise en forme Markdown). Un message indique combien de caractères ont été corrigés.
 - **Coller avec corrections** : même nettoyage (une ligne = un paragraphe), pour le texte copié dans le presse-papiers (depuis un traitement de texte, un courriel, une page web…) ; Graphiarium demande le titre du chapitre ou de la scène créé.
 - **Importer depuis une image** : choisissez une ou plusieurs photos de pages, manuscrites ou imprimées ; l'IA les recopie, vous relisez et corrigez, puis **Créer la scène**. Il faut un modèle qui lit les images.
 
@@ -497,7 +501,7 @@ Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle sc�
 - **Titre du roman** : repris du style « Titre » du document, d'un titre unique au-dessus des chapitres, ou du nom du fichier.
 - **Structure du roman** : une de vos structures (Chapitre > Scène, Chapitre seul, Livre > Chapitre > Scène…). Graphiarium propose celle qui colle au document. Avec *Chapitre seul*, les scènes trouvées sont réunies dans leur chapitre, séparées par ⁂. Les parties (« Partie II », titres au-dessus des chapitres) deviennent des regroupements si la structure en a, sinon leur titre est ignoré.
 - **Découper automatiquement** : chapitres et scènes d'après, dans l'ordre : les styles de titre (« Titre 1 », « Titre 2 »…, le niveau utilisé au moins deux fois sert de chapitre) ; sinon les lignes « Chapitre 3 », « CHAPITRE III », « 3. », « III », « Prologue », « Partie II », les lignes courtes en majuscules ; sinon les sauts de page. Une ligne « CHAPITRE III » suivie d'une ligne courte prend celle-ci pour titre. Les séparateurs ⁂, `***`, `* * *`, `#`, `~` coupent les scènes. Le numéro écrit dans un titre (« Chapitre 3 – La tempête ») est retiré : Graphiarium numérote lui-même. Décoché : tout le texte va dans un seul chapitre.
-- **Nettoyer la typographie** : les corrections cochées dans **Réglages → Écriture → Typographie fine** (apostrophes courbes, espaces en trop, espaces insécables) sont appliquées au texte et aux titres.
+- **Nettoyer la typographie** : les corrections cochées dans **Réglages → Écriture → Typographie fine** (apostrophes courbes, guillemets de dialogue, espaces en trop, espaces insécables) sont appliquées au texte et aux titres.
 - **Hors récit** : un prologue, un épilogue, une dédicace, des remerciements, une préface ou une postface sont classés hors récit (ni numérotés, ni comptés). Le menu de l'élément les remet dans le récit.
 - **Corriger le plan** : touchez un élément pour le renommer. Son menu permet de le **réunir au morceau précédent**, de **couper ailleurs** (vous touchez le paragraphe qui commencera la nouvelle scène ou le nouveau chapitre ; pour un chapitre, une ligne courte devient son titre), de **changer son niveau** (chapitre, scène, regroupement) ou de le classer hors récit.
 - **Ce qui est gardé** : gras, italique, souligné, barré ; les **images** (rangées dans le dossier `medias` du roman) ; les **notes de bas de page** et de fin, qui deviennent des notes Graphiarium ; les **commentaires** Word et LibreOffice, qui deviennent des commentaires en marge sur le même passage.
@@ -627,9 +631,9 @@ Sur Windows et Linux, **Ctrl** est la touche Contrôle et **Maj** la touche Maju
 
 | Touches | Action |
 | --- | --- |
-| Ctrl + F | Rechercher dans la scène |
-| Ctrl + H | Rechercher et remplacer |
-| Ctrl + Maj + F | Rechercher dans tout le manuscrit |
+| Ctrl + F | Rechercher (dans la scène ou dans tout le manuscrit, selon votre dernier choix « Scène / Manuscrit ») |
+| Ctrl + H | Rechercher et remplacer (même choix) |
+| Ctrl + Maj + F | Rechercher dans tout le manuscrit (toujours) |
 | Entrée / Maj + Entrée | Occurrence suivante / précédente |
 | Échap | Fermer la recherche |
 

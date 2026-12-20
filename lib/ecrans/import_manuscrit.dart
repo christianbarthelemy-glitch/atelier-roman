@@ -150,7 +150,7 @@ class _EcranImportManuscritState extends State<EcranImportManuscrit> {
         value: _nettoyer,
         onChanged: _enCours ? null : (v) => setState(() => _nettoyer = v),
         title: const Text('Nettoyer la typographie'),
-        subtitle: const Text('Corrections automatiques de Réglages → Écriture : apostrophes courbes, '
+        subtitle: const Text('Corrections automatiques cochées dans Réglages → Écriture : apostrophes courbes, guillemets de dialogue « », '
             'espaces en trop, espaces insécables avant ; : ! ? et dans les guillemets.'),
       ),
       const SizedBox(height: 8),

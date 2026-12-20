@@ -1,17 +1,26 @@
-// Typographie fine du français : apostrophe typographique, espaces surnuméraires,
-// espaces insécables. Chaque règle peut être vérifiée par Grammalecte (catégories
-// « apos », « esp », « nbsp ») et corrigée automatiquement pendant la frappe et la dictée.
+// Typographie fine du français : apostrophe typographique, guillemets de dialogue,
+// espaces surnuméraires, espaces insécables. Chaque règle peut être corrigée
+// automatiquement pendant la frappe et la dictée ; sauf les guillemets, elles peuvent
+// aussi être vérifiées par Grammalecte (catégories « apos », « esp », « nbsp »).
 import 'package:flutter_quill/quill_delta.dart' show Delta;
 
 /// Règles de typographie fine : clé Grammalecte → (intitulé, explication).
 const reglesTypographie = <String, (String, String)>{
   'apos': ('Apostrophe typographique', 'Remplace l\'apostrophe droite \' par l\'apostrophe courbe ’.'),
+  'guill': (
+    'Guillemets de dialogue',
+    'Remplace les guillemets droits " par « et » : le premier ouvre, le suivant ferme, et ainsi de suite '
+        '(les « » déjà présents dans la scène comptent).'
+  ),
   'esp': ('Espaces en trop', 'Pas de double espace, ni d\'espace en début de paragraphe.'),
   'nbsp': (
     'Espaces insécables',
     'Espace insécable avant ; : ! ? » et après « (elle ne se sépare jamais du signe en fin de ligne).'
   ),
 };
+
+/// Règles que Grammalecte ne vérifie pas (correction automatique seulement).
+const reglesSansGrammalecte = {'guill'};
 
 /// Espace insécable (U+00A0), acceptée par Grammalecte et présente dans toutes les polices.
 const insecable = '\u00a0';
@@ -20,12 +29,75 @@ const _espaces = ' \u00a0\u202f';
 
 bool _lettreOuChiffre(String c) => RegExp(r'[\p{L}\p{N}’)\]…]', unicode: true).hasMatch(c);
 
+/// Un guillemet est ouvert à la fin de [texte] : le dernier guillemet est « (ou un "
+/// de rang impair, en comptant « et » comme des guillemets déjà placés).
+bool guillemetOuvert(String texte) {
+  var ouvert = false;
+  for (var k = 0; k < texte.length; k++) {
+    switch (texte[k]) {
+      case '«':
+        ouvert = true;
+      case '»':
+        ouvert = false;
+      case '"':
+        ouvert = !ouvert;
+    }
+  }
+  return ouvert;
+}
+
+/// Remplace les guillemets droits de [t] : ouvrant si aucun guillemet n'est ouvert,
+/// fermant sinon ([ouvert] : état au début du texte). Avec [insecables], l'espace
+/// après « et avant » devient insécable (ajoutée s'il n'y en a pas).
+String convertirGuillemets(String t, {bool ouvert = false, bool insecables = false}) {
+  if (!t.contains('"')) return t;
+  const blancs = ' \t\u00a0\u202f';
+  final sortie = <String>[];
+  var k = 0;
+  while (k < t.length) {
+    final c = t[k++];
+    if (c != '"') {
+      if (c == '«') ouvert = true;
+      if (c == '»') ouvert = false;
+      sortie.add(c);
+      continue;
+    }
+    if (!ouvert) {
+      sortie.add('«');
+      if (insecables) {
+        while (k < t.length && blancs.contains(t[k])) {
+          k++;
+        }
+        if (k < t.length && t[k] != '\n') sortie.add(insecable);
+      }
+    } else {
+      if (insecables) {
+        // Espaces avant le guillemet fermant retirées, puis une insécable (sauf en début de ligne).
+        while (sortie.isNotEmpty && blancs.contains(sortie.last)) {
+          sortie.removeLast();
+        }
+        if (sortie.isNotEmpty && sortie.last != '\n') sortie.add(insecable);
+      }
+      sortie.add('»');
+    }
+    ouvert = !ouvert;
+  }
+  return sortie.join();
+}
+
 /// Correction à appliquer après la frappe du caractère [c] à la position [i] de [texte]
 /// (texte qui contient déjà ce caractère). Renvoie (début, longueur, remplacement) ou null.
 (int, int, String)? correctionFrappe(String texte, int i, String c, Map<String, bool> regles) {
   if (i < 0 || i >= texte.length || texte[i] != c) return null;
   final avant = i > 0 ? texte[i - 1] : '\n';
   if (regles['apos'] == true && c == "'") return (i, 1, '’');
+  if (regles['guill'] == true && c == '"') {
+    if (!guillemetOuvert(texte.substring(0, i))) return (i, 1, '«');
+    // Guillemet fermant : précédé d'une insécable (« Bonjour. »), sauf en début de ligne.
+    if (regles['nbsp'] != true || avant == '\n' || avant == insecable || avant == '\u202f') return (i, 1, '»');
+    if (avant == ' ') return (i - 1, 2, '$insecable»');
+    return (i, 1, '$insecable»');
+  }
   if (c == ' ') {
     if (regles['nbsp'] == true && avant == '«') return (i, 1, insecable);
     if (regles['esp'] == true && (avant == '\n' || _espaces.contains(avant))) return (i, 1, '');
@@ -84,8 +156,12 @@ List<(int, int, String)> correctionsFrappe(String texte, int i, String insere, M
 }
 
 /// Corrige un texte entier (dictée, texte collé…) selon les règles activées.
-String corrigerTexte(String t, Map<String, bool> regles) {
+/// [guillemetOuvert] : un guillemet est déjà ouvert avant ce texte (règle « guill »).
+String corrigerTexte(String t, Map<String, bool> regles, {bool guillemetOuvert = false}) {
   if (regles['apos'] == true) t = t.replaceAll("'", '’');
+  if (regles['guill'] == true) {
+    t = convertirGuillemets(t, ouvert: guillemetOuvert, insecables: regles['nbsp'] == true);
+  }
   if (regles['esp'] == true) t = t.replaceAll(RegExp(' {2,}'), ' ');
   if (regles['nbsp'] == true) {
     t = t
