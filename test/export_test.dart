@@ -12,7 +12,7 @@ Livre _livre() => Livre(titre: 'Le Port des Brumes', auteur: 'C. B.', racine: 'e
         "Le brouillard **montait** de l'eau, *lent* et <u>épais</u>.\n\nPersonne ne l'attendait !",
         '![Alice sur le quai](medias/alice.png){fiche=fiches/personnages/alice.md}\n\n## Intertitre\n\nTexte centré.{align=center}\n\n- un\n- deux',
       ]),
-      chapitreDepuisScenes(2, 'La tempête', ['${'Une phrase assez longue pour remplir la page. ' * 120}\n\n> Une citation.\n\n1. premier\n2. second\n\n~~barré~~ et ==surligné==']),
+      chapitreDepuisScenes(2, 'La tempête', ['${'Une phrase assez longue pour remplir la page. ' * 120}\n\n> Une citation.\n\n1. premier\n2. second\n\n~~barré~~ et ==surligné==\n\nÉcole, Ça, Œuvre — 𝓐𝓵𝓲𝓬𝓮 𝔄𝔩𝔦𝔠𝔢 𝔸𝕝𝕚𝕔𝕖 ★ ✓ ♥']),
     ]);
 
 final _sortie = Directory.systemTemp.createTempSync('export');
@@ -65,10 +65,19 @@ void main() {
 
   test('PDF', () async {
     ByteData lire(String n) => ByteData.sublistView(File('assets/polices/PT_Serif-Web-$n.ttf').readAsBytesSync());
+    ByteData secours(String n) => ByteData.sublistView(File('assets/polices/secours/$n.ttf').readAsBytesSync());
     final octets = await exporterPdf(_livre(), const MiseEnPage(),
-        PolicesPdf(normal: lire('Regular'), italique: lire('Italic'), gras: lire('Bold'), grasItalique: lire('BoldItalic')));
+        PolicesPdf(normal: lire('Regular'), italique: lire('Italic'), gras: lire('Bold'), grasItalique: lire('BoldItalic'),
+            secours: [secours('NotoSansMath-Regular'), secours('NotoSansSymbols2-Regular')]));
     expect(String.fromCharCodes(octets.take(5)), '%PDF-');
+    // PDF/A-2b : métadonnées XMP, profil sRGB, polices incorporées.
+    final texte = latin1.decode(octets);
+    expect(texte, contains('<pdfaid:part>2</pdfaid:part>'));
+    expect(texte, contains('/OutputIntents'));
+    expect(texte, contains('/FontFile2'));
     File('${_sortie.path}/livre.pdf').writeAsBytesSync(octets);
+    final cible = Platform.environment['GRAPHIARIUM_PDF'];
+    if (cible != null) File(cible).writeAsBytesSync(octets);
   });
 
   test('taille des images', () {

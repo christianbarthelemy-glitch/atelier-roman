@@ -1,0 +1,5 @@
+Polices de secours du PDF : Noto Sans Math et Noto Sans Symbols 2
+(Google, projet Noto : https://notofonts.github.io), sous licence SIL Open Font
+License 1.1 (texte complet dans ../OFL.txt, licence identique à celle de PT Serif).
+Elles servent aux caractères absents de la police du livre : lettres « stylées »
+(𝓐 𝔄 𝔸 𝐀…) et symboles (★ ✓ ♥ →…).

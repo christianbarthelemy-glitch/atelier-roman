@@ -6,9 +6,14 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:pdf/pdf.dart';
+// Dates et textes du dictionnaire d'informations (PDF/A : ils doivent concorder avec le XMP).
+// ignore: implementation_imports
+import 'package:pdf/src/pdf/format/string.dart' show PdfString;
 import 'package:pdf/widgets.dart' as pw;
+import 'package:xml/xml.dart';
 
 import 'livre.dart';
+import 'profil_srgb.dart';
 
 /// Réglages de mise en pages utilisés par l'export.
 class MiseEnPage {
@@ -760,13 +765,94 @@ String _uuid(String graine) {
 
 // ----------------------------------------------------------------------- PDF
 
-/// Les quatre styles d'une police TrueType.
+/// Les quatre styles d'une police TrueType, et les polices de secours.
 class PolicesPdf {
-  PolicesPdf({required this.normal, required this.italique, required this.gras, required this.grasItalique});
+  PolicesPdf({
+    required this.normal,
+    required this.italique,
+    required this.gras,
+    required this.grasItalique,
+    this.secours = const [],
+  });
   final ByteData normal;
   final ByteData italique;
   final ByteData gras;
   final ByteData grasItalique;
+
+  /// Polices TrueType pour les caractères absents de la police du livre (lettres
+  /// mathématiques « stylées » 𝓐 𝔄 𝔸, symboles ★ ✓ ♥…). Elles sont incorporées comme
+  /// les autres, et seulement pour les caractères employés.
+  final List<ByteData> secours;
+}
+
+/// Producteur inscrit dans le PDF (dictionnaire d'informations et métadonnées XMP,
+/// qui doivent concorder pour la norme PDF/A).
+const _producteurPdf = 'Graphiarium';
+
+String _xmlEchappe(String s) =>
+    s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+/// Date au format XMP (UTC), à la seconde, comme celle du dictionnaire d'informations.
+String _dateXmp(DateTime d) {
+  final u = d.toUtc();
+  String n(int v, [int l = 2]) => v.toString().padLeft(l, '0');
+  return '${n(u.year, 4)}-${n(u.month)}-${n(u.day)}T${n(u.hour)}:${n(u.minute)}:${n(u.second)}Z';
+}
+
+/// Métadonnées XMP d'un PDF/A-2b : identification de la norme, et les mêmes titre,
+/// auteur, producteur et dates que le dictionnaire d'informations.
+XmlDocument metadonneesPdfA({required String? titre, required String? auteur, required String producteur, required DateTime date}) {
+  final d = _dateXmp(date);
+  return XmlDocument.parse('''<?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<pdfaid:part>2</pdfaid:part>
+<pdfaid:conformance>B</pdfaid:conformance>
+<pdf:Producer>${_xmlEchappe(producteur)}</pdf:Producer>
+<xmp:CreatorTool>$_producteurPdf</xmp:CreatorTool>
+<xmp:CreateDate>$d</xmp:CreateDate>
+<xmp:ModifyDate>$d</xmp:ModifyDate>
+<xmp:MetadataDate>$d</xmp:MetadataDate>
+<dc:format>application/pdf</dc:format>
+${titre == null ? '' : '<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${_xmlEchappe(titre)}</rdf:li></rdf:Alt></dc:title>'}
+${auteur == null ? '' : '<dc:creator><rdf:Seq><rdf:li>${_xmlEchappe(auteur)}</rdf:li></rdf:Seq></dc:creator>'}
+</rdf:Description>
+</rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>''');
+}
+
+/// Fait du document un PDF/A-2b (archivage, imprimeurs) : métadonnées XMP concordant
+/// avec le dictionnaire d'informations, et profil de couleur sRGB incorporé comme
+/// intention de sortie. Les polices sont toujours incorporées (TrueType, sous-ensemble
+/// des caractères employés) et les images gardent leur pleine résolution : c'est le
+/// PDF « standard (publication en ligne et impression) », pas « taille minimale ».
+pw.Document documentPdfA({required String titre, required String auteur, required pw.ThemeData theme, DateTime? date}) {
+  // Les dates du PDF sont à la seconde : la même valeur des deux côtés.
+  final maintenant = date ?? DateTime.now();
+  final instant = DateTime.fromMillisecondsSinceEpoch(maintenant.millisecondsSinceEpoch ~/ 1000 * 1000, isUtc: true);
+  final t = titre.trim().isEmpty ? null : titre.trim();
+  final a = auteur.trim().isEmpty ? null : auteur.trim();
+  final doc = pw.Document(theme: theme);
+  final info = PdfInfo(doc.document, title: t, author: a, creator: _producteurPdf, producer: _producteurPdf);
+  info.params['/CreationDate'] = PdfString.fromDate(instant);
+  info.params['/ModDate'] = PdfString.fromDate(instant);
+  // Le producteur que le paquet pdf écrit réellement (il y ajoute son nom).
+  final producteur = _texteChainePdf(info.params['/Producer']);
+  PdfMetadata(doc.document, metadonneesPdfA(titre: t, auteur: a, producteur: producteur, date: instant));
+  PdfaColorProfile(doc.document, base64Decode(profilSrgbBase64));
+  return doc;
+}
+
+/// Texte d'une chaîne PDF du dictionnaire d'informations.
+String _texteChainePdf(Object? valeur) {
+  if (valeur is! PdfString) return '';
+  final o = valeur.value;
+  if (o.length >= 2 && o[0] == 0xFE && o[1] == 0xFF) {
+    return String.fromCharCodes([for (var i = 2; i + 1 < o.length; i += 2) (o[i] << 8) | o[i + 1]]);
+  }
+  return latin1.decode(o);
 }
 
 /// Le livre au format PDF, prêt à imprimer, au format choisi.
@@ -823,9 +909,10 @@ Future<_PassePdf> _passePdf(Livre livre, MiseEnPage mp, PolicesPdf polices, List
     italic: pw.Font.ttf(polices.italique),
     bold: pw.Font.ttf(polices.gras),
     boldItalic: pw.Font.ttf(polices.grasItalique),
+    fontFallback: [for (final s in polices.secours) pw.Font.ttf(s)],
   );
   final format = PdfPageFormat(mp.largeurCm * PdfPageFormat.cm, mp.hauteurCm * PdfPageFormat.cm, marginAll: mp.margeCm * PdfPageFormat.cm);
-  final doc = pw.Document(title: livre.titre, author: livre.auteur, theme: theme);
+  final doc = documentPdfA(titre: livre.titre, auteur: livre.auteur, theme: theme);
   final t = mp.taillePt;
   final interligne = (mp.interligne - 1) * t; // espace ajouté entre les lignes
   final base = pw.TextStyle(fontSize: t, lineSpacing: interligne);

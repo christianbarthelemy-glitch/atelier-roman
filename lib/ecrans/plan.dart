@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../recit.dart';
 import '../reglages.dart';
 import '../scenes.dart';
+import '../structures.dart';
 import '../src/rust/api/projet.dart';
 import 'fiche_scene.dart';
 
@@ -97,6 +98,7 @@ const colonnesDuPlan = <String, String>{
   'date': 'Date',
   'mots': 'Mots',
   'etiquettes': 'Étiquettes',
+  'etape': 'Étape (structure)',
   'but': 'But',
   'conflit': 'Conflit',
   'issue': 'Issue',
@@ -111,6 +113,7 @@ Comparable<Object> valeurColonne(ScenePlan s, String cle) => switch (cle) {
       'pov' => (s.nomPov ?? '').toLowerCase(),
       'mots' => s.scene.mots,
       'etiquettes' => s.scene.etiquettes.join(' ').toLowerCase(),
+      'etape' => (nomEtape(s.meta['etape'] is String ? s.meta['etape'] as String : null) ?? '').toLowerCase(),
       _ => s.champ(cle).toLowerCase(),
     };
 
@@ -412,6 +415,7 @@ class _EcranPlanState extends State<EcranPlan> {
       'pov' => texte(s.nomPov ?? '', largeur: 140),
       'mots' => Text('${s.scene.mots}'),
       'etiquettes' => texte(s.scene.etiquettes.map((e) => '#$e').join(' '), largeur: 160),
+      'etape' => texte(nomEtape(s.meta['etape'] is String ? s.meta['etape'] as String : null) ?? '', largeur: 160),
       _ => texte(s.champ(cle)),
     };
   }
