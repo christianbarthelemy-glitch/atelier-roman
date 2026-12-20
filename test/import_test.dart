@@ -163,16 +163,22 @@ void main() {
 
   test('corrections du plan : fusionner, couper, changer de niveau', () {
     final m = decouper(lireTexte(_md, markdown: true), 'm');
-    // Sections : Le port (chapitre), scène sans titre, La lettre (chapitre), Le matin (scène).
+    // Sections : Le port (chapitre), sa première scène, scène sans titre, La lettre, Le matin.
     expect([for (final s in m.sections) '${s.genre.name}:${s.titre}'],
-        ['chapitre:Le port', 'scene:', 'chapitre:La lettre', 'scene:Le matin']);
-    m.fusionner(1);
+        ['chapitre:Le port', 'scene:', 'scene:', 'chapitre:La lettre', 'scene:Le matin']);
+    m.fusionner(2);
     expect(resume(m), 'Le port: Le port=Alice arrive. Elle **regarde** le *phare*.||Plus tard, la nuit tombe.\n'
         'La lettre: Le matin=Une lettre attend.');
-    m.couper(0, 1, GenreSection.chapitre, titre: 'La nuit');
-    m.changerGenre(3, GenreSection.chapitre);
+    m.couper(1, 1, GenreSection.chapitre, titre: 'La nuit');
+    m.changerGenre(4, GenreSection.chapitre);
     expect(resume(m), 'Le port: Le port=Alice arrive. Elle **regarde** le *phare*.\nLa nuit: La nuit=Plus tard, la nuit tombe.\n'
         'La lettre: La lettre=\nLe matin: Le matin=Une lettre attend.');
+  });
+
+  test('le texte d\'un chapitre suivi de scènes devient sa scène 1, visible dans le plan', () {
+    final m = decouper(lireTexte('# Un\n\nDébut.\n\n***\n\nSuite.\n\n# Deux\n\nFin.\n', markdown: true), 't');
+    expect([for (final s in m.sections) '${s.genre.name}:${s.blocs.length}'], ['chapitre:0', 'scene:1', 'scene:1', 'chapitre:1']);
+    expect(resume(m), 'Un: Scène 1=Début. / Scène 2=Suite.\nDeux: Deux=Fin.');
   });
 
   test('sans découpage : un seul chapitre', () {
