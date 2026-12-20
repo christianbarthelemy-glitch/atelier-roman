@@ -101,7 +101,8 @@ class EditeurScene extends StatefulWidget {
   final VoidCallback? onConcentration;
 
   /// Ouvre la recherche dans tout le manuscrit avec le texte et les options en cours.
-  final void Function(RequeteRecherche requete)? onRechercheManuscrit;
+  /// Recherche dans tout le manuscrit ; renvoie la requête si l'auteur revient à la scène.
+  final Future<RequeteRecherche?> Function(RequeteRecherche requete)? onRechercheManuscrit;
 
 
   @override
@@ -562,12 +563,21 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
   List<(int, int)> _resultats = [];
   int _courant = -1;
 
-  void _ouvrirRecherche({bool remplacer = false}) {
+  /// Ctrl+F, Ctrl+H et bouton 🔍 : la recherche choisie dans la barre (scène ou manuscrit).
+  void _rechercher({bool remplacer = false}) {
+    if (Reglages.instance.rechercheManuscrit && widget.onRechercheManuscrit != null) {
+      _rechercheManuscrit();
+    } else {
+      _ouvrirRecherche(remplacer: remplacer);
+    }
+  }
+
+  void _ouvrirRecherche({bool remplacer = false, bool depuisSelection = true}) {
     final c = _controleur;
     if (c == null) return;
     // La sélection courte devient le texte cherché.
     final sel = c.selection;
-    if (sel.isValid && !sel.isCollapsed && sel.end - sel.start <= 80) {
+    if (depuisSelection && sel.isValid && !sel.isCollapsed && sel.end - sel.start <= 80) {
       final t = c.document.getPlainText(sel.start, sel.end - sel.start);
       if (!t.contains('\n')) _texteRecherche.text = t;
     }
@@ -580,16 +590,25 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
     _chercher();
   }
 
-  void _rechercheManuscrit() {
+  Future<void> _rechercheManuscrit() async {
     final f = widget.onRechercheManuscrit;
     if (f == null) return;
     var t = _texteRecherche.text;
     final c = _controleur;
-    if (c != null && !c.selection.isCollapsed) {
+    if (c != null && c.selection.isValid && !c.selection.isCollapsed) {
       final choisi = c.document.toPlainText().substring(c.selection.start, c.selection.end);
       if (!choisi.contains('\n')) t = choisi;
     }
-    f(RequeteRecherche(texte: t, remplacement: _texteRemplacement.text, casse: _casse, motEntier: _motEntier));
+    if (_rechercheOuverte) _fermerRecherche();
+    final retour =
+        await f(RequeteRecherche(texte: t, remplacement: _texteRemplacement.text, casse: _casse, motEntier: _motEntier));
+    // « Scène » choisi dans la fenêtre : la barre de la scène reprend la même recherche.
+    if (retour == null || !mounted) return;
+    _texteRecherche.text = retour.texte;
+    _texteRemplacement.text = retour.remplacement;
+    _casse = retour.casse;
+    _motEntier = retour.motEntier;
+    _ouvrirRecherche(remplacer: retour.remplacement.isNotEmpty, depuisSelection: false);
   }
 
   void _fermerRecherche() {
@@ -775,12 +794,10 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
               const SizedBox(width: 4),
               option('Mot entier', 'Mots entiers seulement', _motEntier, (v) => _motEntier = v),
             ],
-            if (widget.onRechercheManuscrit != null)
-              IconButton(
-                tooltip: 'Dans tout le manuscrit (Ctrl+Maj+F)',
-                icon: const Icon(Icons.manage_search),
-                onPressed: _rechercheManuscrit,
-              ),
+            if (widget.onRechercheManuscrit != null && !etroit) ...[
+              const SizedBox(width: 6),
+              ChoixPortee(manuscrit: false, onChoix: (m) => m ? _rechercheManuscrit() : null),
+            ],
             IconButton(tooltip: 'Fermer (Échap)', icon: const Icon(Icons.close), onPressed: _fermerRecherche),
           ]),
           if (etroit)
@@ -790,6 +807,10 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
                 option('Aa', 'Respecter les majuscules', _casse, (v) => _casse = v),
                 const SizedBox(width: 6),
                 option('Mot entier', 'Mots entiers seulement', _motEntier, (v) => _motEntier = v),
+                if (widget.onRechercheManuscrit != null) ...[
+                  const Spacer(),
+                  ChoixPortee(manuscrit: false, onChoix: (m) => m ? _rechercheManuscrit() : null),
+                ],
               ]),
             ),
           if (_avecRemplacement)
@@ -1164,7 +1185,9 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
     if (debutPhrase && t.isNotEmpty) t = t[0].toUpperCase() + t.substring(1);
     if (avant != '\n' && avant != ' ' && !t.startsWith(RegExp(r'[,. …;:!?»\u00a0]'))) t = ' $t';
     // Typographie fine, en tenant compte du caractère qui précède (« mot » + « ? »).
-    t = corrigerTexte(avant + t, Reglages.instance.typoCorriger).substring(1);
+    final regles = Reglages.instance.typoCorriger;
+    final ouvert = regles['guill'] == true && guillemetOuvert(c.document.getPlainText(0, index > 0 ? index - 1 : 0));
+    t = corrigerTexte(avant + t, regles, guillemetOuvert: ouvert).substring(1);
     c.replaceText(index, 0, t, TextSelection.collapsed(offset: index + t.length));
   }
 
@@ -1328,9 +1351,9 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
         SingleActivator(k, control: true, shift: maj, alt: alt);
     return {
       ctrl(LogicalKeyboardKey.keyS): () => _enregistrer(force: true),
-      ctrl(LogicalKeyboardKey.keyF): () => _ouvrirRecherche(),
+      ctrl(LogicalKeyboardKey.keyF): () => _rechercher(),
       ctrl(LogicalKeyboardKey.keyF, maj: true): _rechercheManuscrit,
-      ctrl(LogicalKeyboardKey.keyH): () => _ouvrirRecherche(remplacer: true),
+      ctrl(LogicalKeyboardKey.keyH): () => _rechercher(remplacer: true),
       ctrl(LogicalKeyboardKey.keyC, maj: true): _caracteresSpeciaux,
       if (c != null) ...{
         ctrl(LogicalKeyboardKey.keyY): () => c.hasRedo ? c.redo() : null,
@@ -1511,9 +1534,11 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
             ),
             IconButton(
               icon: const Icon(Icons.find_replace),
-              tooltip: 'Rechercher et remplacer (Ctrl+F, Ctrl+H)',
+              tooltip: Reglages.instance.rechercheManuscrit && widget.onRechercheManuscrit != null
+                  ? 'Rechercher et remplacer dans tout le manuscrit (Ctrl+F, Ctrl+H)'
+                  : 'Rechercher et remplacer dans la scène (Ctrl+F, Ctrl+H)',
               isSelected: _rechercheOuverte,
-              onPressed: () => _rechercheOuverte ? _fermerRecherche() : _ouvrirRecherche(),
+              onPressed: () => _rechercheOuverte ? _fermerRecherche() : _rechercher(),
             ),
             if (!widget.compacte)
               if (_boutonMicro() case final micro?) ...[trait, micro],

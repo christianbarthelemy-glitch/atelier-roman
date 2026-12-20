@@ -414,7 +414,10 @@ class Reglages extends ChangeNotifier {
 
   /// Typographie fine, règle par règle (voir [reglesTypographie]) : signalée par Grammalecte,
   /// et corrigée automatiquement pendant la frappe et la dictée.
-  final Map<String, bool> typoVerifier = {for (final r in reglesTypographie.keys) r: true};
+  final Map<String, bool> typoVerifier = {
+    for (final r in reglesTypographie.keys)
+      if (!reglesSansGrammalecte.contains(r)) r: true,
+  };
   final Map<String, bool> typoCorriger = {for (final r in reglesTypographie.keys) r: true};
 
   /// Au moins une règle de typographie fine est vérifiée par Grammalecte.
@@ -440,6 +443,10 @@ class Reglages extends ChangeNotifier {
 
   /// Affiche la description et les objectifs du chapitre au-dessus du texte.
   bool donneesChapitreVisibles = true;
+
+  /// Recherche choisie dans la barre de recherche de l'éditeur : dans tout le manuscrit
+  /// (true) ou dans la scène ouverte. Ctrl+F, Ctrl+H et le bouton 🔍 ouvrent celle-ci.
+  bool rechercheManuscrit = false;
 
   File? _fichier;
 
@@ -482,12 +489,13 @@ class Reglages extends ChangeNotifier {
       synchroAuto = (j['synchroAuto'] as bool?) ?? synchroAuto;
       intervalleSauvegarde = (j['intervalleSauvegarde'] as int?) ?? intervalleSauvegarde;
       donneesChapitreVisibles = (j['donneesChapitreVisibles'] as bool?) ?? donneesChapitreVisibles;
+      rechercheManuscrit = j['rechercheManuscrit'] == true;
       correcteur = (j['correcteur'] as bool?) ?? correcteur;
       grammaire = (j['grammaire'] as bool?) ?? grammaire;
       for (final (cle, table) in [('typoVerifier', typoVerifier), ('typoCorriger', typoCorriger)]) {
         final m = j[cle];
         if (m is Map) {
-          for (final r in reglesTypographie.keys) {
+          for (final r in table.keys.toList()) {
             if (m[r] is bool) table[r] = m[r] as bool;
           }
         }
@@ -583,6 +591,7 @@ class Reglages extends ChangeNotifier {
         'synchroAuto': synchroAuto,
         'intervalleSauvegarde': intervalleSauvegarde,
         'donneesChapitreVisibles': donneesChapitreVisibles,
+        'rechercheManuscrit': rechercheManuscrit,
         'correcteur': correcteur,
         'grammaire': grammaire,
         'typoVerifier': typoVerifier,

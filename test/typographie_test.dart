@@ -68,4 +68,50 @@ void main() {
     expect(insertionDe(Delta()..retain(3)..delete(1)), isNull);
     expect(insertionDe(Delta()..retain(1)..insert('a')..retain(2)..insert('b')), isNull);
   });
+
+  group('guillemets de dialogue', () {
+    const guill = {'apos': true, 'esp': true, 'nbsp': true, 'guill': true};
+    const seuls = {'guill': true};
+
+    test('frappe : impair ouvrant, pair fermant', () {
+      expect(taper('"Oui", dit-il. "Non."', guill), '«\u00a0Oui\u00a0», dit-il. «\u00a0Non.\u00a0»');
+      expect(taper('"Oui" "Non"', seuls), '«Oui» «Non»');
+      // Espace tapée avant le guillemet fermant : elle devient insécable.
+      expect(taper('"Oui "', guill), '«\u00a0Oui\u00a0»');
+      // Sans la règle, rien ne change.
+      expect(taper('"Oui"', tout), '"Oui"');
+    });
+
+    test('frappe : les « » déjà présents comptent', () {
+      expect(taper('« Bonjour "', guill), '«\u00a0Bonjour\u00a0»');
+      expect(taper('« Bonjour » "Salut"', seuls), '« Bonjour » «Salut»');
+    });
+
+    test('dialogue sur plusieurs paragraphes', () {
+      expect(guillemetOuvert('«\u00a0Viens.\nIl faut partir'), isTrue);
+      expect(guillemetOuvert('"a" "b'), isTrue);
+      expect(guillemetOuvert('"a" "b"'), isFalse);
+    });
+
+    test('texte entier (import, dictée)', () {
+      expect(corrigerTexte('Il dit : "Viens ici." Puis "Pars !"', guill),
+          'Il dit\u00a0: «\u00a0Viens ici.\u00a0» Puis «\u00a0Pars\u00a0!\u00a0»');
+      expect(corrigerTexte('" Oui  "', guill), '«\u00a0Oui\u00a0»');
+      expect(corrigerTexte('"Oui"', seuls), '«Oui»');
+      expect(corrigerTexte('fin."', guill, guillemetOuvert: true), 'fin.\u00a0»');
+      // Guillemet en fin ou en début de ligne : pas d'insécable du côté du saut de ligne.
+      expect(corrigerTexte('"\nSuite"', guill), '«\nSuite\u00a0»');
+      expect(corrigerTexte('Elle dit "oui"', {'guill': false, 'nbsp': true}), 'Elle dit "oui"');
+    });
+
+    test('import avec nettoyage', () {
+      expect(corrigerImport('"Bonjour", dit-elle.\n\n"Au revoir"\n', guill),
+          '«\u00a0Bonjour\u00a0», dit-elle.\n\n«\u00a0Au revoir\u00a0»\n');
+    });
+
+    test('Grammalecte ne vérifie pas les guillemets', () {
+      expect(reglesTypographie.containsKey('guill'), isTrue);
+      expect(reglesSansGrammalecte, contains('guill'));
+    });
+  });
 }

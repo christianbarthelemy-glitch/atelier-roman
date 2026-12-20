@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../conflits.dart' show dossierVersionsEcartees;
 import '../instantanes.dart';
 import '../markdown.dart';
+import '../reglages.dart';
 import '../src/rust/api/projet.dart';
 
 /// Ce que l'on cherche, avec les mêmes options que la recherche de l'éditeur.
@@ -71,26 +72,55 @@ String texteDeScene(String corps) {
   return (sortie, n);
 }
 
-/// Fenêtre de recherche dans le manuscrit. Renvoie la scène à ouvrir (et le texte à y
-/// sélectionner), et si des fichiers ont été modifiés.
-Future<({String? scene, String? texte, bool modifie})> rechercherDansManuscrit(
+/// Résultat de la fenêtre : la scène à ouvrir (et le texte à y sélectionner), si des
+/// fichiers ont été modifiés, et si l'auteur est revenu à la recherche dans la scène.
+typedef ResultatRechercheManuscrit = ({String? scene, String? texte, bool modifie, bool versScene});
+
+/// Fenêtre de recherche dans le manuscrit. Avec [depuisScene] (ouverte depuis l'éditeur),
+/// le choix « Cette scène / Tout le manuscrit » est proposé, comme dans la barre de l'éditeur.
+Future<ResultatRechercheManuscrit> rechercherDansManuscrit(
   BuildContext context, {
   required ProjetInfo projet,
   required RequeteRecherche requete,
   required bool sansScenes,
+  bool depuisScene = false,
 }) async {
-  final r = await showDialog<({String? scene, String? texte, bool modifie})>(
+  final r = await showDialog<ResultatRechercheManuscrit>(
     context: context,
-    builder: (_) => _Recherche(projet: projet, requete: requete, sansScenes: sansScenes),
+    builder: (_) => _Recherche(projet: projet, requete: requete, sansScenes: sansScenes, depuisScene: depuisScene),
   );
-  return r ?? (scene: null, texte: null, modifie: false);
+  return r ?? (scene: null, texte: null, modifie: false, versScene: false);
+}
+
+/// Choix de la portée de la recherche, commun à la barre de l'éditeur et à la fenêtre
+/// du manuscrit. Le choix est retenu (Ctrl+F ouvre ensuite la même recherche).
+class ChoixPortee extends StatelessWidget {
+  const ChoixPortee({super.key, required this.manuscrit, required this.onChoix});
+  final bool manuscrit;
+  final ValueChanged<bool> onChoix;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<bool>(
+        showSelectedIcon: false,
+        style: const ButtonStyle(visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+        segments: const [
+          ButtonSegment(value: false, label: Text('Scène'), tooltip: 'Chercher dans la scène ouverte'),
+          ButtonSegment(value: true, label: Text('Manuscrit'), tooltip: 'Chercher dans tout le manuscrit (Ctrl+Maj+F)'),
+        ],
+        selected: {manuscrit},
+        onSelectionChanged: (s) {
+          Reglages.instance.modifier((r) => r.rechercheManuscrit = s.first);
+          onChoix(s.first);
+        },
+      );
 }
 
 class _Recherche extends StatefulWidget {
-  const _Recherche({required this.projet, required this.requete, required this.sansScenes});
+  const _Recherche({required this.projet, required this.requete, required this.sansScenes, required this.depuisScene});
   final ProjetInfo projet;
   final RequeteRecherche requete;
   final bool sansScenes;
+  final bool depuisScene;
 
   @override
   State<_Recherche> createState() => _RechercheState();
@@ -242,8 +272,12 @@ class _RechercheState extends State<_Recherche> {
     setState(() => _message = message);
   }
 
-  void _fermer({String? scene, String? texte}) =>
-      Navigator.of(context).pop((scene: scene, texte: texte, modifie: _modifie));
+  void _fermer({String? scene, String? texte, bool versScene = false}) {
+    widget.requete
+      ..texte = _texte.text
+      ..remplacement = _remplacement.text;
+    Navigator.of(context).pop((scene: scene, texte: texte, modifie: _modifie, versScene: versScene));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -268,7 +302,12 @@ class _RechercheState extends State<_Recherche> {
         if (!fait) _fermer();
       },
       child: AlertDialog(
-        title: const Text('Rechercher dans tout le manuscrit'),
+        title: Row(children: [
+          const Expanded(child: Text('Rechercher dans tout le manuscrit')),
+          if (widget.depuisScene) ChoixPortee(manuscrit: true, onChoix: (m) {
+            if (!m) _fermer(versScene: true);
+          }),
+        ]),
         content: SizedBox(
           width: 680,
           height: 520,

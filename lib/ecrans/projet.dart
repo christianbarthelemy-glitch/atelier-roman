@@ -835,26 +835,39 @@ class _EcranProjetState extends State<EcranProjet> {
   }
 
   /// Recherche (et remplacement) dans toutes les scènes du roman.
-  Future<void> _rechercheManuscrit([RequeteRecherche? requete]) async {
+  Future<void> _rechercheManuscrit([RequeteRecherche? requete]) => _rechercherDansManuscrit(requete ?? RequeteRecherche());
+
+  /// Recherche dans le manuscrit demandée par l'éditeur (Ctrl+F…). Renvoie la requête si
+  /// l'auteur a choisi « Scène » dans la fenêtre : l'éditeur rouvre alors sa barre.
+  Future<RequeteRecherche?> _rechercheDepuisEditeur(RequeteRecherche requete) =>
+      _rechercherDansManuscrit(requete, depuisScene: true);
+
+  Future<RequeteRecherche?> _rechercherDansManuscrit(RequeteRecherche requete, {bool depuisScene = false}) async {
     if (_tiroirOuvert) Navigator.of(context).pop();
     await Modifications.instance.toutEnregistrer();
     await enregistrementsTermines();
-    if (!mounted) return;
+    if (!mounted) return null;
     final r = await rechercherDansManuscrit(context,
-        projet: _projet, requete: requete ?? RequeteRecherche(), sansScenes: sansScenes(_niveaux));
-    if (!mounted || (!r.modifie && r.scene == null)) return;
+        projet: _projet, requete: requete, sansScenes: sansScenes(_niveaux), depuisScene: depuisScene);
+    if (!mounted) return null;
+    if (!r.modifie && r.scene == null) return r.versScene ? requete : null;
     final avant = _selection;
     // L'éditeur est refermé puis rouvert : il relit la scène modifiée et cherche le passage.
     setState(() => _selection = null);
     await WidgetsBinding.instance.endOfFrame;
     if (r.modifie) await _recharger();
-    if (!mounted) return;
+    if (!mounted) return null;
     if (r.scene != null) {
       PassageDemande.instance.demander(r.scene!, r.texte ?? '');
       setState(() => _selection = Selection(Genre.scene, r.scene!));
     } else {
+      // Retour à la scène après un remplacement : l'éditeur rouvert affiche sa barre de recherche.
+      if (r.versScene && avant != null && avant.genre == Genre.scene && requete.texte.trim().isNotEmpty) {
+        PassageDemande.instance.demander(avant.chemin, requete.texte);
+      }
       setState(() => _selection = avant);
     }
+    return null;
   }
 
   /// Ouvre une scène et y sélectionne un passage (l'éditeur est rouvert s'il l'affichait déjà).
@@ -1089,7 +1102,7 @@ class _EcranProjetState extends State<EcranProjet> {
         onTypographie: () => _reglages(OngletReglages.apparence),
         concentration: _concentration,
         onConcentration: () => setState(() => _concentration = !_concentration),
-        onRechercheManuscrit: _rechercheManuscrit,
+        onRechercheManuscrit: _rechercheDepuisEditeur,
         onOuvrirPassage: _ouvrirPassage,
         chemin: s.chemin,
         onModifie: _recharger,
