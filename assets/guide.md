@@ -83,7 +83,7 @@ Quand vous changez la structure d'un roman, l'application montre ce qui va chang
 
 ### La barre d'outils
 
-Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (typographie à l'écran), **lecture à voix haute**, **instantanés**, **commentaires**, **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
+Annuler et rétablir, gras, italique, souligné, barré, alignements, style du paragraphe (Normal, Titre 1 à 3, Citation), listes, séparateur de scène ⁂, **caractères spéciaux**, **note**, surligneur, **pinceau**, effacer la mise en forme, image d'une fiche, **Aa** (typographie à l'écran), **lecture à voix haute**, **instantanés**, **commentaires**, **rechercher et remplacer**, puis, après un trait, le micro pour la dictée. Laissez la souris sur un bouton pour voir son nom et son **raccourci clavier**.
 
 **Lignes vides** : appuyez sur Entrée sur une ligne vide pour sauter des lignes (après un exergue en citation, avant une chute…). Elles sont gardées, dans l'aperçu et dans les exports aussi (en Markdown, une ligne sautée s'écrit `&nbsp;`). Les lignes vides au tout début et à la toute fin d'une scène sont retirées.
 
@@ -96,6 +96,20 @@ Un **⁂** tapé seul sur sa ligne devient un séparateur de scène, comme celui
 **Pinceau** (reproduire la mise en forme) : placez le curseur dans un texte dont la mise en forme vous plaît (gras, italique, titre, citation, alignement…), touchez le pinceau, puis sélectionnez le texte à mettre pareil. Un **double clic** sur le pinceau le garde actif pour plusieurs passages ; **Échap** ou un nouveau clic l'arrête.
 
 Tous les boutons tiennent sur une seule ligne. Le bouton **Mode concentration** (plein écran) est à gauche du titre du chapitre ; l'**Aperçu du livre** est dans le panneau de gauche.
+
+### Caractères spéciaux
+
+Le bouton **caractères spéciaux** de la barre d'outils (ou **Ctrl + Maj + C**) ouvre une fenêtre à onglets ; touchez un caractère pour l'insérer au curseur :
+
+- **Majuscules accentuées** : À, É, È, Ê, Ç, Œ, Æ… (difficiles à taper sur un clavier AZERTY), et les **Minuscules** d'autres langues (ñ, ø, ß…).
+- **Ponctuation** : guillemets « » “ ” ‹ ›, tirets — –, points de suspension …, astérisme ⁂, **espace insécable** et **espace fine insécable**…
+- **Symboles** : ©, °, €, ½, flèches, étoiles ★, cœurs ♥, coches ✓… et **Grec**.
+- **Récents** : les derniers caractères insérés, retenus d'une fois sur l'autre.
+- **Styles de lettres** : tapez un texte (ou sélectionnez-le avant d'ouvrir la fenêtre) et choisissez parmi 15 styles : **gras** 𝐀, *italique* 𝐴, cursive 𝒜 𝓐, gothique 𝔄, ajourée 𝔸, sans empattement 𝖠, machine à écrire 𝙰, petites capitales ᴀ, cerclées Ⓐ… Les accents sont gardés. Ce ne sont pas des polices mais d'autres caractères : ils s'affichent partout (y compris en PDF, grâce aux polices de secours incorporées), mais le correcteur, la recherche et les lecteurs d'écran ne les lisent pas comme du texte. À réserver aux titres, enseignes, lettres ou effets ponctuels.
+
+![Les styles de lettres, avec la casse de la sélection](resource:assets/captures/caracteres.png)
+
+Si du texte est sélectionné, l'onglet **Styles de lettres** propose aussi de changer sa **casse** : MAJUSCULES (accents gardés : « école » devient « ÉCOLE »), minuscules, Début de phrase ou Chaque Mot.
 
 ### Instantanés
 
@@ -201,6 +215,36 @@ En français, un roman s'écrit avec l'apostrophe courbe **’** (et non l'apost
 
 - **Tableau de liège** : une carte par scène, rangées par chapitre, avec le statut (pastille de couleur), le résumé de la fiche de scène ou, à défaut, le début du texte, et le nombre de mots. **Appuyez longuement** sur une carte et glissez-la sur une autre pour placer la scène juste avant, ou sur le titre d'un chapitre pour la mettre à la fin de ce chapitre. Touchez une carte pour ouvrir la scène.
 - **Tableau des scènes** : un tableau avec une ligne par scène : chapitre, scène, statut, point de vue, date dans l'histoire, mots, but… Touchez un en-tête pour **trier**, une ligne pour ouvrir la scène. Le bouton à colonnes, à droite, choisit les colonnes affichées (les champs de la fiche de scène y sont proposés) ; ce choix est retenu.
+
+Le **Tableau des scènes** peut aussi afficher la colonne **Étape (structure)** : l'étape de la structure narrative à laquelle la scène est rattachée.
+
+## Structure narrative
+
+**Structure narrative**, en bas du panneau de gauche (sous Plan du roman), aide à construire et vérifier le récit. Trois onglets :
+
+**Structure** : choisissez une structure pour le roman :
+
+- **Structure en trois actes** (exposition, élément déclencheur, premier nœud, complications, point médian, crise, climax, dénouement) ;
+- **Le voyage du héros** (Campbell, Vogler : douze étapes, du monde ordinaire au retour avec l'élixir) ;
+- **La méthode Flocon** (Ingermanson : dix étapes de préparation, d'une phrase jusqu'au premier jet ; chaque étape a sa zone de travail) ;
+- **La structure en sept points** (Dan Wells : accroche, pivots, pincements, point médian, résolution) ;
+- **Save the Cat** (Blake Snyder : quinze battements, de l'image d'ouverture à l'image finale) ;
+- **Le schéma quinaire** (situation initiale, élément perturbateur, péripéties, résolution, situation finale) ;
+- **Kishōtenketsu** (quatre temps, sans conflit obligatoire).
+
+![La structure Save the Cat : frise, étapes et scènes rattachées](resource:assets/captures/structure.png)
+
+Chaque étape est expliquée, avec des questions pour guider l'écriture, sa **place conseillée** dans le livre (en pourcentage et en mots, calculés sur l'objectif du roman s'il est fixé, sinon sur la longueur actuelle) et une zone de **notes**. **Rattacher des scènes** associe des scènes à l'étape (une scène appartient à une seule étape ; on peut aussi la choisir dans la **fiche de scène**). Graphiarium indique alors si la scène tombe **à sa place**, **tôt** ou **tard**, et la **frise** en haut montre les étapes (traits numérotés) et les scènes rattachées (pastilles) sur toute la longueur du livre. Changer de structure ne perd rien : les rattachements et notes de l'ancienne sont gardés et réapparaissent si vous y revenez.
+
+**Arcs des personnages** : l'évolution intérieure d'un personnage. Ajoutez un arc (**positif**, **plat**, **désillusion**, **chute**, **corruption**, d'après K. M. Weiland), choisissez le personnage, puis notez pour chaque étape ce qui se passe et dans quelle scène.
+
+![L'arc positif d'un personnage](resource:assets/captures/arcs.png)
+
+**Grille POEDEM** : pour chaque scène, six questions qui vérifient qu'elle « travaille » : **P**ersonnage (qui vit la scène ?), **O**bjectif (que veut-il ?), **E**njeu (que se passe-t-il s'il échoue ?), **D**écision (quel choix fait-il ?), **É**motion (que ressent-il ?), **M**anque (ce que la scène ne résout pas encore). Le compteur (par exemple 4/6) signale les scènes à renforcer. La même grille est dans la **fiche de scène**.
+
+![La grille POEDEM d'une scène](resource:assets/captures/poedem.png)
+
+Tout est enregistré dans le roman (fichier `structure.json` et en-tête des scènes), donc synchronisé avec vos autres appareils.
 
 ## Fiches et Univers
 
@@ -476,7 +520,7 @@ Dans un roman déjà commencé, le bouton **+** de *Manuscrit* (nouveaux chapitr
 
 **Exporter le livre**, en bas du panneau de gauche : tout le manuscrit, chapitre par chapitre, en un seul fichier.
 
-- **PDF** : mis en pages au format du livre (poche, roman, A5…), prêt à imprimer ou à envoyer. Page de titre, chaque chapitre sur une nouvelle page, numéros de page.
+- **PDF** : mis en pages au format du livre (poche, roman, A5…), prêt à imprimer ou à envoyer. Page de titre, chaque chapitre sur une nouvelle page, numéros de page. Le PDF est **conforme PDF/A-2b** (norme d'archivage demandée par de nombreux imprimeurs et plateformes), en qualité **standard (publication en ligne et impression)** et non « taille minimale » : les **polices sont incorporées** (seulement les caractères employés), les images gardent leur **pleine résolution**, et le profil de couleur sRGB est inclus. Les caractères absents de la police du livre (lettres stylées, symboles ★ ✓…) sont pris dans des polices de secours (Noto), incorporées elles aussi.
 - **Word (DOCX)** : pour Microsoft Word, Google Docs, ou un éditeur qui demande un .docx.
 - **LibreOffice (ODT)** : le format libre de LibreOffice Writer.
 - **ePub** : livre numérique pour liseuse, avec table des matières et notes cliquables.
@@ -577,6 +621,7 @@ Sur Windows et Linux, **Ctrl** est la touche Contrôle et **Maj** la touche Maju
 | Ctrl + Maj + Q | Citation |
 | Ctrl + Maj + 7 / Ctrl + Maj + 8 | Liste numérotée / liste à puces |
 | Ctrl + Espace | Effacer la mise en forme |
+| Ctrl + Maj + C | Caractères spéciaux (majuscules accentuées, symboles, styles de lettres) |
 
 ### Rechercher
 

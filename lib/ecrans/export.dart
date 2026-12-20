@@ -26,7 +26,8 @@ class FormatExport {
 }
 
 const formatsExport = <String, FormatExport>{
-  'pdf': FormatExport('pdf', 'PDF', 'Mis en pages au format du livre, prêt à imprimer ou à envoyer.', Icons.picture_as_pdf_outlined),
+  'pdf': FormatExport('pdf', 'PDF', 'Mis en pages au format du livre, prêt à imprimer ou à envoyer. Conforme PDF/A-2b, '
+      'qualité standard (impression), polices incorporées, images en pleine résolution.', Icons.picture_as_pdf_outlined),
   'docx': FormatExport('docx', 'Word (DOCX)', 'Pour Microsoft Word, Google Docs, ou un éditeur qui demande un .docx.', Icons.description_outlined),
   'odt': FormatExport('odt', 'LibreOffice (ODT)', 'Le format libre de LibreOffice Writer.', Icons.article_outlined),
   'epub': FormatExport('epub', 'ePub', 'Livre numérique pour liseuse (Kobo, Calibre, Apple Livres…).', Icons.menu_book_outlined),
@@ -116,7 +117,7 @@ Future<PolicesPdf> chargerPolicesPdf(String police) async {
       final gras = await trouver('$p:bold', gras: true);
       final grasItalique = await trouver('$p:bold:italic', italique: true, gras: true);
       if (normal != null && italique != null && gras != null && grasItalique != null) {
-        return PolicesPdf(normal: normal, italique: italique, gras: gras, grasItalique: grasItalique);
+        return PolicesPdf(normal: normal, italique: italique, gras: gras, grasItalique: grasItalique, secours: await policesDeSecours());
       }
     } catch (_) {}
   }
@@ -128,7 +129,15 @@ Future<PolicesPdf> policesPdfIntegrees() async => PolicesPdf(
       italique: await rootBundle.load('assets/polices/PT_Serif-Web-Italic.ttf'),
       gras: await rootBundle.load('assets/polices/PT_Serif-Web-Bold.ttf'),
       grasItalique: await rootBundle.load('assets/polices/PT_Serif-Web-BoldItalic.ttf'),
+      secours: await policesDeSecours(),
     );
+
+/// Polices pour les caractères que la police du livre n'a pas : lettres « stylées »
+/// (𝓐 𝔄 𝔸 𝐀…) et symboles (★ ✓ ♥ →…), Noto (licence SIL OFL).
+Future<List<ByteData>> policesDeSecours() async => [
+      await rootBundle.load('assets/polices/secours/NotoSansMath-Regular.ttf'),
+      await rootBundle.load('assets/polices/secours/NotoSansSymbols2-Regular.ttf'),
+    ];
 
 /// Fabrique le fichier (dans un fil séparé : un long roman ne bloque pas l'écran).
 Future<Uint8List> fabriquerExport(String format, Livre livre, MiseEnPage mp, PolicesPdf? polices) async {

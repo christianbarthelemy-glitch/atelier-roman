@@ -30,6 +30,7 @@ import '../instantanes.dart';
 import '../commentaires.dart';
 import '../journal.dart';
 import '../lecture.dart';
+import 'caracteres_speciaux.dart';
 import 'chronologie.dart';
 import 'commentaires.dart';
 import 'fiche_scene.dart';
@@ -1137,6 +1138,20 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
     _focus.requestFocus();
   }
 
+  /// Fenêtre « Caractères spéciaux » : le choix remplace la sélection (ou s'insère au curseur).
+  Future<void> _caracteresSpeciaux() async {
+    final c = _controleur;
+    if (c == null) return;
+    final sel = c.selection;
+    final debut = sel.start < 0 ? c.document.length - 1 : sel.start;
+    final longueur = sel.start < 0 ? 0 : sel.end - sel.start;
+    final texte = longueur > 0 ? c.document.getPlainText(debut, longueur) : '';
+    final choix = await choisirCaracteres(context, selection: texte.contains('\n') ? '' : texte);
+    if (choix == null || !mounted || _controleur != c) return;
+    c.replaceText(debut, texte.contains('\n') ? 0 : longueur, choix, TextSelection.collapsed(offset: debut + choix.length));
+    _focus.requestFocus();
+  }
+
   void _insererDicte(String texte) {
     final c = _controleur;
     if (c == null || !mounted) return;
@@ -1316,6 +1331,7 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
       ctrl(LogicalKeyboardKey.keyF): () => _ouvrirRecherche(),
       ctrl(LogicalKeyboardKey.keyF, maj: true): _rechercheManuscrit,
       ctrl(LogicalKeyboardKey.keyH): () => _ouvrirRecherche(remplacer: true),
+      ctrl(LogicalKeyboardKey.keyC, maj: true): _caracteresSpeciaux,
       if (c != null) ...{
         ctrl(LogicalKeyboardKey.keyY): () => c.hasRedo ? c.redo() : null,
         ctrl(LogicalKeyboardKey.keyX, maj: true): () => _basculer(Attribute.strikeThrough),
@@ -1418,6 +1434,11 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
               icon: const Icon(Icons.more_horiz),
               tooltip: 'Séparateur de scène (⁂)',
               onPressed: () => _insererEmbed(const BlockEmbed(typeSeparateur, '⁂')),
+            ),
+            IconButton(
+              icon: const Icon(Icons.emoji_symbols_outlined),
+              tooltip: 'Caractères spéciaux : É, Œ, « », —, symboles, lettres stylées 𝓐 𝔄 𝔸 (Ctrl+Maj+C)',
+              onPressed: _caracteresSpeciaux,
             ),
             IconButton(
               icon: const Icon(Icons.sticky_note_2_outlined),

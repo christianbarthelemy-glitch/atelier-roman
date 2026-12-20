@@ -372,6 +372,9 @@ class Reglages extends ChangeNotifier {
   /// Vue Plan : colonnes affichées dans le tableau des scènes.
   List<String> colonnesPlan = ['chapitre', 'scene', 'statut', 'pov', 'jour', 'mots', 'but'];
 
+  /// Caractères spéciaux insérés dernièrement (les plus récents d'abord).
+  List<String> caracteresRecents = [];
+
   /// Parts de la hauteur du panneau de gauche : Manuscrit, Univers, fonctions (somme 1).
   List<double> panneauParts = [0.45, 0.25, 0.30];
 
@@ -462,6 +465,7 @@ class Reglages extends ChangeNotifier {
       dossierRomans = j['dossierRomans'] as String?;
       romansAilleurs = ((j['romansAilleurs'] as List?) ?? const []).map((e) => '$e').toList();
       if (j['colonnesPlan'] case final List l) colonnesPlan = l.map((e) => '$e').toList();
+      if (j['caracteresRecents'] case final List l) caracteresRecents = l.map((e) => '$e').toList();
       if (j['panneauParts'] case final List l when l.length == 3 && l.every((e) => e is num && e > 0)) {
         panneauParts = l.map((e) => (e as num).toDouble()).toList();
       }
@@ -564,6 +568,7 @@ class Reglages extends ChangeNotifier {
         'dossierRomans': dossierRomans,
         'romansAilleurs': romansAilleurs,
         'colonnesPlan': colonnesPlan,
+        'caracteresRecents': caracteresRecents,
         'panneauParts': panneauParts,
         if (fenetreLargeur != null) 'fenetreLargeur': fenetreLargeur,
         if (fenetreHauteur != null) 'fenetreHauteur': fenetreHauteur,

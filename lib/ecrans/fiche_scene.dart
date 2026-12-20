@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../modele.dart';
 import '../scenes.dart';
 import '../src/rust/api/projet.dart';
+import '../structures.dart';
+import 'structure.dart' show ChampsPoedem;
 
 /// Pastille de couleur d'un statut.
 class PastilleStatut extends StatelessWidget {
@@ -106,11 +108,13 @@ class BandeauScene extends StatelessWidget {
 /// Ouvre la fiche de la scène. Renvoie vrai si `meta` a été modifié.
 Future<bool> modifierFicheScene(BuildContext context, {required ProjetInfo projet, required Map<String, dynamic> meta}) async {
   final modele = await modeleScene(projet.racine);
+  final structure = structureParId((await StructureRoman.charger(projet.racine)).structure);
   if (!context.mounted) return false;
   final copie = Map<String, dynamic>.from(meta);
+  if (copie['poedem'] is Map) copie['poedem'] = Map<String, dynamic>.from(copie['poedem'] as Map);
   final ok = await showDialog<bool>(
     context: context,
-    builder: (_) => _DialogueFicheScene(projet: projet, modele: modele, meta: copie),
+    builder: (_) => _DialogueFicheScene(projet: projet, modele: modele, meta: copie, structure: structure),
   );
   if (ok != true) return false;
   meta
@@ -120,8 +124,11 @@ Future<bool> modifierFicheScene(BuildContext context, {required ProjetInfo proje
 }
 
 class _DialogueFicheScene extends StatefulWidget {
-  const _DialogueFicheScene({required this.projet, required this.modele, required this.meta});
+  const _DialogueFicheScene({required this.projet, required this.modele, required this.meta, this.structure});
   final ProjetInfo projet;
+
+  /// Structure narrative du roman : la scène peut être rattachée à l'une de ses étapes.
+  final StructureNarrative? structure;
   final Modele modele;
   final Map<String, dynamic> meta;
 
@@ -211,6 +218,25 @@ class _DialogueFicheSceneState extends State<_DialogueFicheScene> {
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             for (final c in widget.modele.champs) ...[_champ(c), const SizedBox(height: 12)],
+            if (widget.structure case final st? when !st.methode) ...[
+              DropdownButtonFormField<String?>(
+                initialValue: st.etapes.any((e) => '${st.id}/${e.id}' == widget.meta['etape']) ? widget.meta['etape'] as String : null,
+                decoration: InputDecoration(labelText: 'Étape de la structure (${st.nom})', border: const OutlineInputBorder()),
+                items: [
+                  const DropdownMenuItem(value: null, child: Text('—')),
+                  for (final e in st.etapes) DropdownMenuItem(value: '${st.id}/${e.id}', child: Text(e.nom)),
+                ],
+                onChanged: (v) => _poser('etape', v),
+              ),
+              const SizedBox(height: 12),
+            ],
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text('Grille POEDEM (${casesPoedem(widget.meta)}/${grillePoedem.length})', style: theme.textTheme.labelLarge),
+              subtitle: Text('Personnage, Objectif, Enjeu, Décision, Émotion, Manque', style: theme.textTheme.bodySmall),
+              children: [ChampsPoedem(meta: widget.meta, onModifie: () => setState(() {}))],
+            ),
+            const SizedBox(height: 12),
             Text('Étiquettes', style: theme.textTheme.labelLarge),
             Text('Mots libres pour regrouper les scènes : intrigue, flash-back, à revoir…', style: theme.textTheme.bodySmall),
             const SizedBox(height: 6),

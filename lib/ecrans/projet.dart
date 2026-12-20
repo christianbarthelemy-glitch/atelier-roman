@@ -25,6 +25,7 @@ import 'objectifs.dart';
 import 'elements_supprimes.dart';
 import 'panneau_parties.dart';
 import 'plan.dart';
+import 'structure.dart';
 import 'cartes.dart';
 import 'lexique.dart';
 import 'aide.dart';
@@ -47,7 +48,7 @@ import 'saisie.dart';
 import 'univers.dart';
 import 'icone_ia.dart';
 
-enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant, objectifs, plan, cartes, lexique }
+enum Genre { scene, fiche, analyse, chronologie, idees, relations, univers, assistant, objectifs, plan, cartes, lexique, structure }
 
 class Selection {
   const Selection(this.genre, this.chemin);
@@ -883,6 +884,12 @@ class _EcranProjetState extends State<EcranProjet> {
           onTap: () => _choisir(const Selection(Genre.plan, '')),
         ),
         ListTile(
+          leading: const Icon(Icons.account_tree_outlined),
+          title: const Text('Structure narrative'),
+          selected: _selection?.genre == Genre.structure,
+          onTap: () => _choisir(const Selection(Genre.structure, '')),
+        ),
+        ListTile(
           leading: const Icon(Icons.sticky_note_2_outlined),
           title: const Text('Notes et idées'),
           selected: _selection?.genre == Genre.idees,
@@ -1132,6 +1139,12 @@ class _EcranProjetState extends State<EcranProjet> {
         onDeplacer: (element, parent, position) => _modifierStructure(
             () => deplacerElement(racine: _projet.racine, element: element, parent: parent, position: position)
                 .then((d) => [for (var i = 0; i < d.anciens.length; i++) (d.anciens[i], d.nouveaux[i])])),
+      ),
+      Genre.structure => EcranStructure(
+        key: ValueKey(_projet),
+        projet: _projet,
+        onOuvrirScene: (c) => _choisir(Selection(Genre.scene, c)),
+        onOuvrirFiche: (c) => _choisir(Selection(Genre.fiche, c)),
       ),
       Genre.chronologie => EcranChronologie(
         key: ValueKey(_projet),
