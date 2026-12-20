@@ -111,6 +111,18 @@ class ManuscritImporte {
   int get niveauxGroupes =>
       sections.where((s) => s.genre == GenreSection.groupe).fold(0, (n, s) => s.profondeur + 1 > n ? s.profondeur + 1 : n);
 
+  /// Le texte d'un chapitre suivi de scènes forme sa première scène : elle est rendue
+  /// visible (et corrigeable) dans le plan, comme les autres.
+  void normaliser() {
+    for (var i = sections.length - 2; i >= 0; i--) {
+      final s = sections[i];
+      if (s.genre == GenreSection.chapitre && s.blocs.isNotEmpty && sections[i + 1].genre == GenreSection.scene) {
+        sections.insert(i + 1, Section(GenreSection.scene, '', blocs: [...s.blocs]));
+        s.blocs.clear();
+      }
+    }
+  }
+
   // ---------------------------------------------------------------- corrections du plan
 
   /// Réunit la section [i] à celle qui la précède (son texte va à la fin de la précédente).
@@ -118,6 +130,7 @@ class ManuscritImporte {
     if (i <= 0 || i >= sections.length) return;
     sections[i - 1].blocs.addAll(sections[i].blocs);
     sections.removeAt(i);
+    normaliser();
   }
 
   /// Coupe la section [i] avant son bloc [bloc] : le reste devient une nouvelle section.
@@ -127,6 +140,7 @@ class ManuscritImporte {
     final reste = s.blocs.sublist(bloc);
     s.blocs.removeRange(bloc, s.blocs.length);
     sections.insert(i + 1, Section(genre, titre, blocs: reste, horsRecit: genre == GenreSection.chapitre && estHorsRecit(titre)));
+    normaliser();
   }
 
   void changerGenre(int i, GenreSection genre) {
@@ -134,6 +148,7 @@ class ManuscritImporte {
     s.genre = genre;
     if (genre != GenreSection.chapitre) s.horsRecit = false;
     if (genre == GenreSection.groupe) s.profondeur = 0;
+    normaliser();
   }
 
   // ---------------------------------------------------------------- vue selon la structure
@@ -836,7 +851,7 @@ ManuscritImporte decouper(List<Paragraphe> paragraphes, String titreParDefaut, {
     sections.removeLast();
   }
   if (sections.isEmpty) sections.add(Section(GenreSection.chapitre, titreRoman));
-  return ManuscritImporte(titreRoman, sections, images: images);
+  return ManuscritImporte(titreRoman, sections, images: images)..normaliser();
 }
 
 /// Un manuscrit lu, avant découpage.
