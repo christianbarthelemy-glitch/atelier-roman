@@ -13,6 +13,7 @@ import '../import_manuscrit.dart';
 import '../romans.dart';
 import '../stockage.dart';
 import 'projet.dart';
+import 'import_manuscrit.dart';
 import 'aide.dart';
 import 'synchro_demarrage.dart';
 import 'reglages.dart';
@@ -104,62 +105,19 @@ class _EcranAccueilState extends State<EcranAccueil> {
 
   Future<void> _importer() async {
     final f = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Manuscrits', extensions: ['docx', 'odt', 'md', 'markdown', 'txt']),
+      XTypeGroup(label: 'Manuscrits (Word, LibreOffice, Markdown)', extensions: extensionsManuscrit),
     ]);
     if (f == null || !mounted) return;
-    ManuscritImporte m;
+    DocumentLu doc;
     try {
-      m = await lireManuscrit(f.path);
+      doc = await lireDocumentManuscrit(f.path);
     } catch (e) {
       _erreur('lecture impossible : $e');
       return;
     }
     if (!mounted) return;
-    final champ = TextEditingController(text: m.titre);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('Importer un manuscrit'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(controller: champ, decoration: const InputDecoration(labelText: 'Titre du roman')),
-              const SizedBox(height: 16),
-              Text('${m.chapitres.length} chapitre(s), ${m.nombreScenes} scène(s) trouvé(s).'),
-              const SizedBox(height: 8),
-              Text(
-                m.avecScenes
-                    ? 'Structure : Chapitre > Scène (séparateurs ⁂ ou *** repérés).'
-                    : 'Structure : Chapitre seul.',
-                style: Theme.of(c).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Scrivener, novelWriter ou Word : exportez d\'abord en DOCX ou ODT, '
-                'avec des styles de titres pour les chapitres.',
-                style: Theme.of(c).textTheme.bodySmall,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Annuler')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Importer')),
-        ],
-      ),
-    );
-    final titre = champ.text.trim().isEmpty ? m.titre : champ.text.trim();
-    champ.dispose();
-    if (ok != true) return;
-    try {
-      final projet = await creerRomanImporte('$_dossier${Platform.pathSeparator}${nomDeDossier(titre)}', m, titre: titre);
-      await _ouvrir(projet.racine);
-    } catch (e) {
-      _erreur(e);
-    }
+    final projet = await ouvrirImportManuscrit(context, doc, _dossier);
+    if (projet != null) await _ouvrir(projet.racine);
   }
 
   Future<void> _ouvrirAutre() async {

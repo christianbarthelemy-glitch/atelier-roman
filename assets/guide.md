@@ -15,7 +15,7 @@ Au **premier lancement**, deux réglages vous sont demandés avant d'arriver à 
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes ». Il contient un personnage, un lieu, une image liée et une petite chronologie : idéal pour essayer.
 - **Nouveau roman** : touchez **Nouveau roman** et donnez-lui un titre. Un premier chapitre et une première scène sont créés. Le roman reçoit sa **propre copie** des modèles de fiches, des types de relations et du découpage choisis dans les réglages : si vous les modifiez plus tard dans l'application (par exemple en retirant un champ de la fiche Personnage), les romans déjà commencés ne changent pas.
-- **Importer un manuscrit…** : crée un roman à partir d'un fichier **Word (.docx)**, **LibreOffice (.odt)**, **Markdown** ou **texte**. Les titres (styles « Titre 1 », « Titre 2 »…) deviennent les chapitres : le niveau de titre utilisé au moins deux fois sert de chapitre, et un titre unique au-dessus devient le titre du roman. Sans styles de titre, les lignes « Chapitre… », « Prologue », « Épilogue » sont reconnues. Les séparateurs ⁂, `***` ou `* * *` coupent les scènes ; gras, italique, souligné et barré sont gardés. Le numéro écrit dans un titre (« Chapitre 3 – La tempête ») est retiré, Graphiarium numérote lui-même. Une fenêtre montre le titre (modifiable) et le nombre de chapitres et de scènes trouvés avant de créer le roman. Depuis Scrivener, novelWriter ou un autre logiciel, exportez d'abord en DOCX ou ODT.
+- **Importer un manuscrit…** : crée un roman à partir d'un fichier **Word (.docx)**, **LibreOffice (.odt)** ou **Markdown (.md)**. Depuis Scrivener, novelWriter ou un autre logiciel, exportez d'abord en DOCX ou ODT. Un écran d'aperçu s'ouvre avant la création du roman (voir *Importer un manuscrit* plus bas).
 - **Ouvrir un dossier…** : ouvre un roman rangé ailleurs. Il reste ensuite dans la liste « Mes romans ».
 - **Gérer un roman** : le bouton ⋮ à droite de chaque roman permet de le **renommer** (titre et, au choix, nom du dossier), le **dupliquer**, le **déplacer** dans un autre dossier, **ouvrir son dossier** (sur ordinateur) ou le **mettre à la corbeille**. La **corbeille**, en bas de l'écran d'accueil, permet de restaurer un roman ou de le supprimer définitivement. Elle reste sur l'appareil : avec la synchronisation, un roman mis à la corbeille est aussi retiré du cloud, mais sa copie de la corbeille reste récupérable ici.
 
@@ -443,6 +443,34 @@ Le bouton **+** de *Manuscrit* (nouveau chapitre) ou d'un chapitre (nouvelle sc�
 - **Importer avec corrections** : le même import, mais le texte est nettoyé au passage selon les corrections typographiques cochées dans **Réglages → Écriture → Typographie fine** (« Corriger automatiquement ») : apostrophes courbes, espaces en trop (doubles espaces, espaces et tabulations en début et en fin de ligne), espaces insécables devant ; : ! ? » et après «. Pour un fichier .txt, chaque ligne devient un paragraphe (un fichier .md garde sa mise en forme Markdown). Un message indique combien de caractères ont été corrigés.
 - **Coller avec corrections** : même nettoyage (une ligne = un paragraphe), pour le texte copié dans le presse-papiers (depuis un traitement de texte, un courriel, une page web…) ; Graphiarium demande le titre du chapitre ou de la scène créé.
 - **Importer depuis une image** : choisissez une ou plusieurs photos de pages, manuscrites ou imprimées ; l'IA les recopie, vous relisez et corrigez, puis **Créer la scène**. Il faut un modèle qui lit les images.
+
+### Importer un manuscrit
+
+**Importer un manuscrit…**, sur l'écran de démarrage, crée un nouveau roman à partir d'un fichier Word (.docx), LibreOffice (.odt) ou Markdown (.md). Un écran d'aperçu montre, à gauche, les réglages de l'import et, à droite (en dessous sur téléphone), le plan trouvé avec le début de chaque morceau et son nombre de mots.
+
+![L'aperçu avant import : réglages à gauche, plan trouvé à droite](resource:assets/captures/import-apercu.png)
+
+- **Titre du roman** : repris du style « Titre » du document, d'un titre unique au-dessus des chapitres, ou du nom du fichier.
+- **Structure du roman** : une de vos structures (Chapitre > Scène, Chapitre seul, Livre > Chapitre > Scène…). Graphiarium propose celle qui colle au document. Avec *Chapitre seul*, les scènes trouvées sont réunies dans leur chapitre, séparées par ⁂. Les parties (« Partie II », titres au-dessus des chapitres) deviennent des regroupements si la structure en a, sinon leur titre est ignoré.
+- **Découper automatiquement** : chapitres et scènes d'après, dans l'ordre : les styles de titre (« Titre 1 », « Titre 2 »…, le niveau utilisé au moins deux fois sert de chapitre) ; sinon les lignes « Chapitre 3 », « CHAPITRE III », « 3. », « III », « Prologue », « Partie II », les lignes courtes en majuscules ; sinon les sauts de page. Une ligne « CHAPITRE III » suivie d'une ligne courte prend celle-ci pour titre. Les séparateurs ⁂, `***`, `* * *`, `#`, `~` coupent les scènes. Le numéro écrit dans un titre (« Chapitre 3 – La tempête ») est retiré : Graphiarium numérote lui-même. Décoché : tout le texte va dans un seul chapitre.
+- **Nettoyer la typographie** : les corrections cochées dans **Réglages → Écriture → Typographie fine** (apostrophes courbes, espaces en trop, espaces insécables) sont appliquées au texte et aux titres.
+- **Hors récit** : un prologue, un épilogue, une dédicace, des remerciements, une préface ou une postface sont classés hors récit (ni numérotés, ni comptés). Le menu de l'élément les remet dans le récit.
+- **Corriger le plan** : touchez un élément pour le renommer. Son menu permet de le **réunir au morceau précédent**, de **couper ailleurs** (vous touchez le paragraphe qui commencera la nouvelle scène ou le nouveau chapitre ; pour un chapitre, une ligne courte devient son titre), de **changer son niveau** (chapitre, scène, regroupement) ou de le classer hors récit.
+- **Ce qui est gardé** : gras, italique, souligné, barré ; les **images** (rangées dans le dossier `medias` du roman) ; les **notes de bas de page** et de fin, qui deviennent des notes Graphiarium ; les **commentaires** Word et LibreOffice, qui deviennent des commentaires en marge sur le même passage.
+
+**Importer** crée le roman et l'ouvre. Les scènes importées prennent le statut qui suit « À écrire » (Premier jet par défaut).
+
+### Import avec IA
+
+Dans un roman déjà commencé, le bouton **+** de *Manuscrit* (nouveaux chapitres, à la fin) ou d'un chapitre (nouvelles scènes, à la fin du chapitre) propose **Import avec IA** : un fichier Word, LibreOffice ou Markdown est ajouté au roman.
+
+- Le document est d'abord découpé comme ci-dessus (titres, lignes « Chapitre… », séparateurs). Ses regroupements ne sont pas repris : ses chapitres s'ajoutent à la fin du manuscrit, ou ses morceaux deviennent des scènes du chapitre choisi.
+- Si le roman a des scènes, l'IA propose ensuite des **coupures de scènes** dans les chapitres qui n'en ont pas (aux changements de lieu, de moment ou de personnage-narrateur), avec un titre court pour chaque scène. Un long chapitre est lu en plusieurs parties.
+- L'IA **repère les personnages et les lieux** nommés qui n'ont pas encore de fiche. Cochez ceux à créer : leur description va dans les notes de la fiche.
+- Rien n'est appliqué sans vous : le plan proposé se corrige comme pour *Importer un manuscrit* (renommer, réunir, couper ailleurs, changer de niveau). **Arrêter** interrompt l'IA et garde ce qu'elle a déjà proposé.
+- Sans modèle IA prêt (Réglages → Assistant IA), l'import se fait quand même, d'après les titres et les séparateurs du document seulement, sans fiches.
+
+![Import avec IA dans un roman existant](resource:assets/captures/import-ia.png)
 
 ## Exporter le livre
 
