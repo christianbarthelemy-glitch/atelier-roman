@@ -901,13 +901,13 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
   }
 
   /// Passages commentés (non traités) dans le texte actuel.
-  List<(int, int)> _plagesCommentaires(QuillController c) {
+  List<(int, int, int)> _plagesCommentaires(QuillController c) {
     if (_commentaires.isEmpty) return const [];
     final texte = c.document.toPlainText();
     return [
       for (final k in _commentaires)
         if (!k.fait)
-          if (placeDuCommentaire(texte, k) case final p?) (p, k.extrait.length),
+          if (placeDuCommentaire(texte, k) case final p?) (p, k.extrait.length, k.rvb),
     ];
   }
 
@@ -927,13 +927,14 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
       final debut = sel.start;
       final extrait = c.document.getPlainText(debut, sel.end - debut).trim();
       if (extrait.isEmpty) return;
-      final texte = await demanderCommentaire(context, extrait: extrait);
-      if (texte == null) return;
+      final saisie = await demanderCommentaire(context, extrait: extrait);
+      if (saisie == null) return;
       final position = c.document.toPlainText().indexOf(extrait, debut);
       _commentaires.add(Commentaire(
         id: '${DateTime.now().microsecondsSinceEpoch}',
         extrait: extrait,
-        texte: texte,
+        texte: saisie.texte,
+        couleur: saisie.couleur,
         position: position < 0 ? debut : position,
       ));
       _commentairesModifies();
@@ -2049,7 +2050,9 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
               placeholder: 'Il était une fois…',
               textCapitalization: TextCapitalization.sentences,
               contextMenuBuilder: _menuContextuel,
-              customStyleBuilder: (attribut) => attribut.key == 'color' && attribut.value == couleurRepetition
+              customStyleBuilder: (attribut) => attribut.key == 'color' && couleurMarqueCommentaire(attribut.value) != null
+                  ? TextStyle(color: encre, backgroundColor: Color(0x55000000 | couleurMarqueCommentaire(attribut.value)!))
+                  : attribut.key == 'color' && attribut.value == couleurRepetition
                   ? TextStyle(color: encre, backgroundColor: const Color(0x55B388FF))
                   : attribut.key == 'color' && attribut.value == couleurTic
                   ? TextStyle(
@@ -2067,8 +2070,6 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
                       decorationColor: couleurSoulignementGrammaire,
                       decorationThickness: 1.6,
                     )
-                  : attribut.key == 'color' && attribut.value == couleurCommentaire
-                  ? TextStyle(color: encre, backgroundColor: const Color(0x55FFB300))
                   : attribut.key == 'color' && attribut.value == couleurRechercheCourante
                   ? TextStyle(color: Colors.black, backgroundColor: const Color(0xFFFF9800))
                   : attribut.key == 'color' && attribut.value == couleurRecherche

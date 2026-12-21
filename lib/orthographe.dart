@@ -33,8 +33,18 @@ const String couleurRechercheCourante = '#fe0003';
 const String couleurRepetition = '#fe0004';
 const String couleurTic = '#fe0005';
 
-/// Valeur réservée qui surligne les passages commentés (commentaires de révision).
-const String couleurCommentaire = '#fe0006';
+/// Valeurs réservées qui surlignent les passages commentés (commentaires de révision) :
+/// « #fc » suivi de la couleur du commentaire (RRVVBB), par exemple « #fcffb300 ».
+const String _prefixeCommentaire = '#fc';
+
+/// Valeur réservée qui surligne un passage commenté de couleur [rvb] (0xRRVVBB).
+String marqueCommentaire(int rvb) => '$_prefixeCommentaire${(rvb & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+/// Couleur (0xRRVVBB) d'une marque de commentaire, ou null si [valeur] n'en est pas une.
+int? couleurMarqueCommentaire(Object? valeur) {
+  if (valeur is! String || valeur.length != 9 || !valeur.startsWith(_prefixeCommentaire)) return null;
+  return int.tryParse(valeur.substring(3), radix: 16);
+}
 
 bool estMarque(Object? couleur) =>
     couleur == couleurFaute ||
@@ -43,7 +53,7 @@ bool estMarque(Object? couleur) =>
     couleur == couleurRechercheCourante ||
     couleur == couleurRepetition ||
     couleur == couleurTic ||
-    couleur == couleurCommentaire;
+    couleurMarqueCommentaire(couleur) != null;
 
 /// Un mot du lexique du roman (mot inventé, nom propre…) et sa définition.
 class EntreeLexique {
@@ -299,7 +309,7 @@ List<Map<String, dynamic>> calculerMarquage(
   (int, int)? rechercheCourante,
   List<(int, int)> repetitions = const [],
   List<(int, int)> tics = const [],
-  List<(int, int)> commentaires = const [],
+  List<(int, int, int)> commentaires = const [],
 ]) {
   // Marquage actuel, caractère par caractère, et caractères marquables (texte).
   final actuel = <String?>[];
@@ -318,9 +328,15 @@ List<Map<String, dynamic>> calculerMarquage(
     }
   }
   final voulu = List<String?>.filled(actuel.length, null);
+  // Passages commentés, chacun de sa couleur (debut, longueur, 0xRRVVBB).
+  for (final (debut, longueur, rvb) in commentaires) {
+    final marque = marqueCommentaire(rvb);
+    for (var i = debut; i < debut + longueur && i < voulu.length; i++) {
+      if (texte[i]) voulu[i] = marque;
+    }
+  }
   // Les derniers posés l'emportent : la recherche passe devant les fautes.
   for (final (couleur, liste) in [
-    (couleurCommentaire, commentaires),
     (couleurRepetition, repetitions),
     (couleurTic, tics),
     (couleurGrammaire, grammaire),

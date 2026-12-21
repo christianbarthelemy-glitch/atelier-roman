@@ -10,6 +10,7 @@ import 'choix_dossier.dart';
 import 'dictionnaire_perso.dart';
 import 'donnees_appli.dart';
 import 'structures.dart';
+import 'commentaires.dart' show EditeurCouleursCommentaires;
 import 'statuts.dart';
 import '../scenes.dart' show Statuts, NiveauStatuts;
 import '../orthographe.dart';
@@ -291,6 +292,11 @@ class _EcritureState extends State<_Ecriture> {
               "le plan et les objectifs). Ces statuts valent pour tous vos romans et sont synchronisés avec eux ; "
               "un roman peut avoir les siens (onglet « Ce roman » des réglages ouverts depuis ce roman).", [
         const EditeurStatuts(niveau: NiveauStatuts.application),
+      ]),
+      _section(context, 'Couleurs des commentaires',
+          aide: "Le surlignage des passages commentés (bouton « Commenter » de la barre). Chaque couleur peut "
+              "avoir un sens (À revoir, Idée…). Cette palette vaut pour tous vos romans et est synchronisée avec eux.", [
+        const EditeurCouleursCommentaires(),
       ]),
       _section(context, 'Correcteur orthographique', [
         SwitchListTile(
