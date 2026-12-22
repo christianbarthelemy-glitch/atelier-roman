@@ -352,7 +352,7 @@ Les dates sont du texte libre, bien rangées : `1892-03-14`, `14/03/1892 08h30`,
 - **Calendrier** : les 18 dernières semaines, une case par jour, plus foncée quand vous avez beaucoup écrit ; survolez une case pour le détail.
 - **Avancement des scènes** : combien de scènes (et de mots) à chaque statut.
 
-Les objectifs sont rangés dans `objectifs.json` et le journal dans le dossier `journal` du roman (un fichier par appareil) : sur tous vos appareils synchronisés, les chiffres s'additionnent.
+Les objectifs sont rangés dans `objectifs.json` et le journal dans le dossier `journal` du roman (un fichier par appareil) : sur tous vos appareils synchronisés, les chiffres s'additionnent. Vous n'avez jamais de conflit à régler sur le journal : si deux versions se croisent, elles sont fusionnées jour par jour.
 
 ## Notes et idées
 
