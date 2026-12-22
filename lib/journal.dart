@@ -4,7 +4,8 @@
 // - `objectifs.json` : {"mots": 120000, "echeance": "2027-06-30", "seance": 1000} ;
 // - `journal/<appareil>.json` : {"2026-12-18": {"mots": 850, "secondes": 3600}, …}.
 //   Un fichier par appareil : deux appareils n'écrivent jamais le même fichier,
-//   donc pas de conflit de synchronisation ; les totaux additionnent les fichiers.
+//   et les totaux additionnent les fichiers. Si deux versions d'un même journal se
+//   croisent quand même, la synchronisation les fusionne jour par jour (noyau/src/synchro.rs).
 //
 // Les mots comptés sont la différence nette du nombre de mots des scènes
 // modifiées dans l'éditeur (un passage effacé compte en moins).
@@ -14,6 +15,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'conflits.dart';
 import 'synchro.dart';
 
 const nomFichierObjectifs = 'objectifs.json';
@@ -163,6 +165,8 @@ class JournalEcriture extends ChangeNotifier {
     if (await d.exists()) {
       await for (final e in d.list()) {
         if (e is! File || !e.path.endsWith('.json')) continue;
+        // Copie de conflit : le même travail, déjà compté dans le journal d'origine.
+        if (estCopieConflit(e.path)) continue;
         Map<String, Jour> j;
         try {
           j = _lireJours(jsonDecode(await e.readAsString()));

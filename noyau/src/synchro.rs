@@ -299,6 +299,61 @@ fn nom_conflit(chemin: &str, horodatage: &str, existe: impl Fn(&str) -> bool) ->
     }
 }
 
+/// Journal d'écriture d'un appareil (« Roman/journal/<appareil>.json ») : jamais de
+/// conflit à régler à la main, deux versions sont fusionnées jour par jour.
+fn est_journal(chemin: &str) -> bool {
+    let parties: Vec<&str> = chemin.split('/').collect();
+    parties.len() >= 3 && parties[parties.len() - 2] == "journal" && chemin.ends_with(".json")
+}
+
+/// Journal d'origine d'une copie de conflit (« x (conflit 2026-12-22 09h13).json » → « x.json »).
+fn journal_de_copie(chemin: &str) -> Option<String> {
+    let debut = chemin.rfind(" (conflit ")?;
+    (est_journal(chemin) && chemin.ends_with(").json")).then(|| format!("{}.json", &chemin[..debut]))
+}
+
+/// Fusionne deux versions du journal d'un même appareil. Pour chaque jour, les compteurs
+/// ne font que s'accumuler : on garde la version la plus avancée (le plus de temps
+/// d'écriture, puis le plus de mots). Les additionner compterait deux fois le même travail.
+/// None si l'une des versions n'est pas un journal lisible.
+fn fusionner_journaux(a: &[u8], b: &[u8]) -> Option<Vec<u8>> {
+    type Jours = BTreeMap<String, serde_json::Map<String, serde_json::Value>>;
+    let avance = |j: &serde_json::Map<String, serde_json::Value>| {
+        let n = |c: &str| j.get(c).and_then(|v| v.as_i64()).unwrap_or(0);
+        (n("secondes"), n("mots"))
+    };
+    let mut jours: Jours = serde_json::from_slice(a).ok()?;
+    let autres: Jours = serde_json::from_slice(b).ok()?;
+    for (jour, v) in autres {
+        if jours.get(&jour).is_none_or(|x| avance(&v) > avance(x)) {
+            jours.insert(jour, v);
+        }
+    }
+    let mut texte = serde_json::to_string_pretty(&jours).ok()?;
+    texte.push('\n');
+    Some(texte.into_bytes())
+}
+
+/// Copies de conflit de journaux laissées par une version précédente : fusionnées dans
+/// leur journal d'origine, puis retirées. Une copie illisible est laissée en place.
+fn absorber_copies_de_journaux(racine: &Path) -> Resultat<()> {
+    for (chemin, copie) in lister_local(racine)? {
+        let Some(original) = journal_de_copie(&chemin).map(|o| racine.join(o)) else { continue };
+        let donnees = fs::read(&copie)?;
+        if original.exists() {
+            let actuel = fs::read(&original)?;
+            let Some(fusion) = fusionner_journaux(&actuel, &donnees) else { continue };
+            if fusion != actuel {
+                ecrire_atomique(&original, &fusion)?;
+            }
+            fs::remove_file(&copie)?;
+        } else {
+            fs::rename(&copie, &original)?;
+        }
+    }
+    Ok(())
+}
+
 /// Synchronise `racine` avec `distant`. `horodatage` sert à nommer les copies de conflit.
 pub fn synchroniser(racine: &Path, distant: &dyn Distant, horodatage: &str) -> Resultat<Rapport> {
     synchroniser_suivi(racine, distant, horodatage, &Appareil::default(), false, &|_, _| {})
@@ -318,6 +373,7 @@ pub fn synchroniser_suivi(
 ) -> Resultat<Rapport> {
     suivi(0, 0);
     fs::create_dir_all(racine)?;
+    absorber_copies_de_journaux(racine)?;
     let fichier_etat = racine.join(DOSSIER_ETAT).join("etat.json");
     let mut etat: Etat = fs::read_to_string(&fichier_etat)
         .ok()
@@ -407,6 +463,9 @@ pub fn synchroniser_suivi(
     // sont téléchargés ensemble (en parallèle quand le stockage le permet), et les envois
     // sont faits à la fin, eux aussi en parallèle.
     let mut envois: Vec<(String, Envoi)> = Vec::new();
+    // Taille et date de chaque fichier local, relevées avant de lire son contenu : un
+    // fichier enregistré pendant la synchronisation sera ainsi vu comme modifié à la suivante.
+    let mut releves: BTreeMap<String, (u64, i64)> = BTreeMap::new();
     let liste: Vec<&String> = tous.iter().collect();
     let mut n = 0;
     for paquet in liste.chunks(PAQUET) {
@@ -418,9 +477,13 @@ pub fn synchroniser_suivi(
             // Empreinte locale : relue seulement si la taille ou la date ont changé.
             let local: Option<(String, &PathBuf)> = match locaux.get(chemin) {
                 Some(p) => {
+                    let releve = taille_date(p);
+                    if let Some(r) = releve {
+                        releves.insert(chemin.clone(), r);
+                    }
                     let connue = base
                         .filter(|b| b.taille > 0 || b.date != 0)
-                        .filter(|b| taille_date(p) == Some((b.taille, b.date)))
+                        .filter(|b| releve == Some((b.taille, b.date)))
                         .map(|b| b.empreinte.clone());
                     let h = match connue {
                         Some(h) => h,
@@ -482,9 +545,17 @@ pub fn synchroniser_suivi(
                         rapport.supprimes_distant.push(chemin.clone());
                     } else {
                         let (donnees, etag) = recu(chemin, d)?;
-                        ecrire_atomique(&cible, &donnees)?;
-                        rapport.recus.push(chemin.clone());
-                        nouvelle_base.insert(chemin.clone(), Base { empreinte: empreinte(&donnees), etag, ..Base::default() });
+                        let h_recu = empreinte(&donnees);
+                        if base.is_some_and(|b| b.empreinte == h_recu) {
+                            // Seule l'étiquette différait : le fichier du cloud n'a pas changé,
+                            // la suppression faite ici s'applique.
+                            distant.supprimer(chemin)?;
+                            rapport.supprimes_distant.push(chemin.clone());
+                        } else {
+                            ecrire_atomique(&cible, &donnees)?;
+                            rapport.recus.push(chemin.clone());
+                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag, ..Base::default() });
+                        }
                     }
                 }
                 (Some((h, p)), Some(d)) => {
@@ -504,7 +575,6 @@ pub fn synchroniser_suivi(
                         // Même contenu des deux côtés (d'après le manifeste) : rien à échanger.
                         nouvelle_base.insert(chemin.clone(), Base { empreinte: h, etag: d.etag.clone(), ..Base::default() });
                     } else {
-                        let donnees = fs::read(p)?;
                         let (recu, etag) = recu(chemin, d)?;
                         let h_recu = empreinte(&recu);
                         if h_recu == h {
@@ -514,7 +584,27 @@ pub fn synchroniser_suivi(
                             ecrire_atomique(&cible, &recu)?;
                             rapport.recus.push(chemin.clone());
                             nouvelle_base.insert(chemin.clone(), Base { empreinte: h_recu, etag, ..Base::default() });
+                        } else if base.is_some_and(|b| b.empreinte == h_recu) {
+                            // Faux conflit : l'étiquette du cloud diffère de celle retenue (absente,
+                            // ou réécrite par le serveur), mais son contenu est celui de la dernière
+                            // synchronisation. Seul cet appareil a modifié le fichier : on l'envoie.
+                            envois.push((chemin.clone(), Envoi::Fichier(p.clone())));
+                            rapport.envoyes.push(chemin.clone());
+                            nouvelle_base.insert(chemin.clone(), Base { empreinte: h, ..Base::default() });
+                        } else if let Some(fusion) =
+                            est_journal(chemin).then(|| fs::read(p).ok()).flatten().and_then(|l| fusionner_journaux(&l, &recu))
+                        {
+                            ecrire_atomique(&cible, &fusion)?;
+                            releves.remove(chemin);
+                            nouvelle_base.insert(chemin.clone(), Base { empreinte: empreinte(&fusion), ..Base::default() });
+                            envois.push((chemin.clone(), Envoi::Donnees(fusion)));
+                            rapport.envoyes.push(chemin.clone());
                         } else {
+                            if let Some(r) = taille_date(p) {
+                                releves.insert(chemin.clone(), r);
+                            }
+                            let donnees = fs::read(p)?;
+                            let h = empreinte(&donnees);
                             // Conflit : une version garde le nom, l'autre est gardée à côté, ici et sur
                             // le serveur. Fichier jamais synchronisé depuis cet appareil (nouvel appareil,
                             // modèles ou roman d'exemple recréés) : la version du cloud garde le nom.
@@ -554,7 +644,18 @@ pub fn synchroniser_suivi(
         let mut lots = Vec::with_capacity(paquet.len());
         for (c, e) in paquet.iter_mut() {
             let donnees = match e {
-                Envoi::Fichier(p) => fs::read(&*p)?,
+                Envoi::Fichier(p) => {
+                    // Le fichier a pu être enregistré de nouveau depuis le calcul de son
+                    // empreinte : on retient celle du contenu réellement envoyé.
+                    if let Some(r) = taille_date(p) {
+                        releves.insert(c.clone(), r);
+                    }
+                    let d = fs::read(&*p)?;
+                    if let Some(b) = nouvelle_base.get_mut(c) {
+                        b.empreinte = empreinte(&d);
+                    }
+                    d
+                }
                 Envoi::Donnees(d) => std::mem::take(d),
             };
             lots.push((c.clone(), donnees));
@@ -611,11 +712,12 @@ pub fn synchroniser_suivi(
         }
     }
 
-    // Fichier « dernière synchronisation » : réécrit quand le contenu du cloud a changé
-    // (ou qu'il n'en avait pas encore).
-    // Taille et date des fichiers locaux tels qu'ils sont maintenant (identiques à la base).
+    // Taille et date des fichiers locaux : celles relevées avant de les lire, ou celles
+    // d'après l'écriture pour les fichiers reçus et les copies de conflit.
+    let ecrits_ici: BTreeSet<&String> = rapport.recus.iter().collect();
     for (c, b) in nouvelle_base.iter_mut() {
-        if let Some((t, d)) = taille_date(&racine.join(c)) {
+        let releve = releves.get(c).copied().filter(|_| !ecrits_ici.contains(c));
+        if let Some((t, d)) = releve.or_else(|| taille_date(&racine.join(c))) {
             b.taille = t;
             b.date = d;
         }
@@ -1004,6 +1106,134 @@ pub mod tests {
         assert!(serveur.vides.borrow().is_empty());
         // Les dossiers hors du manuscrit (types de fiches vides) restent.
         assert!(a.join("Roman/fiches/lieux").exists());
+    }
+
+    fn complete(r: &Path, s: &dyn Distant) -> Rapport {
+        synchroniser_suivi(r, s, "t", &Appareil::default(), true, &|_, _| {}).unwrap()
+    }
+
+    /// Oublie les étiquettes retenues, comme après un envoi en mode rapide (serveur qui ne
+    /// donne pas d'étiquette, ou version antérieure à la 0.36).
+    fn oublier_etiquettes(r: &Path) {
+        let f = r.join(DOSSIER_ETAT).join("etat.json");
+        let mut e: Etat = serde_json::from_str(&fs::read_to_string(&f).unwrap()).unwrap();
+        e.fichiers.values_mut().for_each(|b| b.etag.clear());
+        fs::write(&f, serde_json::to_string(&e).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn etiquette_perdue_sans_changement_du_cloud_nest_pas_un_conflit() {
+        let tmp = tempfile::tempdir().unwrap();
+        let serveur = Memoire::default();
+        fs::create_dir_all(tmp.path().join("R/journal")).unwrap();
+        let fichiers = ["R/journal/abc.json", "R/scene.md"];
+        for c in fichiers {
+            fs::write(tmp.path().join(c), "{}").unwrap();
+        }
+        fs::write(tmp.path().join("R/supprimee.md"), "x").unwrap();
+        synchroniser(tmp.path(), &serveur, "t").unwrap();
+        oublier_etiquettes(tmp.path());
+        for c in fichiers {
+            fs::write(tmp.path().join(c), r#"{"2026-12-22": {"mots": 43, "secondes": 1325}}"#).unwrap();
+        }
+        fs::remove_file(tmp.path().join("R/supprimee.md")).unwrap();
+        // Bouton « Synchroniser » : seul cet appareil a changé quelque chose.
+        let r = complete(tmp.path(), &serveur);
+        assert!(r.conflits.is_empty() && r.recus.is_empty(), "{r:?}");
+        assert_eq!(r.envoyes, fichiers);
+        assert_eq!(r.supprimes_distant, ["R/supprimee.md"]);
+        assert!(serveur.contenu("R/scene.md").unwrap().contains("43"));
+    }
+
+    #[test]
+    fn journal_modifie_des_deux_cotes_fusionne_par_jour() {
+        let tmp = tempfile::tempdir().unwrap();
+        let serveur = Memoire::default();
+        let j = "R/journal/abc.json";
+        fs::create_dir_all(tmp.path().join("R/journal")).unwrap();
+        fs::write(tmp.path().join(j), "{}").unwrap();
+        synchroniser(tmp.path(), &serveur, "t").unwrap();
+        fs::write(tmp.path().join(j), r#"{"2026-12-18": {"mots": 5, "secondes": 10}, "2026-12-22": {"mots": 43, "secondes": 1325}}"#).unwrap();
+        serveur.poser(j, br#"{"2026-12-18": {"mots": 90, "secondes": 600}, "2026-12-20": {"mots": 7, "secondes": 60}}"#);
+        let r = complete(tmp.path(), &serveur);
+        assert!(r.conflits.is_empty(), "{r:?}");
+        let v: serde_json::Value = serde_json::from_str(&lire(tmp.path(), j).unwrap()).unwrap();
+        assert_eq!(
+            v,
+            serde_json::json!({"2026-12-18": {"mots": 90, "secondes": 600}, "2026-12-20": {"mots": 7, "secondes": 60}, "2026-12-22": {"mots": 43, "secondes": 1325}})
+        );
+        assert_eq!(serveur.contenu(j), lire(tmp.path(), j));
+        let r = complete(tmp.path(), &serveur);
+        assert!(r.envoyes.is_empty() && r.recus.is_empty(), "{r:?}");
+        // Journal illisible : on ne devine pas, les deux versions sont gardées.
+        fs::write(tmp.path().join(j), "abîmé").unwrap();
+        serveur.poser(j, b"{}");
+        assert_eq!(complete(tmp.path(), &serveur).conflits.len(), 1);
+    }
+
+    #[test]
+    fn anciennes_copies_de_conflit_du_journal_absorbees() {
+        let tmp = tempfile::tempdir().unwrap();
+        let serveur = Memoire::default();
+        let copie = "R/journal/abc (conflit 2026-12-22 09h13).json";
+        let scene = "R/manuscrit/s (conflit 2026-12-22 09h13).md";
+        for (c, t) in [
+            ("R/journal/abc.json", r#"{"2026-12-18": {"mots": -1, "secondes": 0}, "2026-12-22": {"mots": 43, "secondes": 1325}}"#),
+            (copie, r#"{"2026-12-18": {"mots": -1, "secondes": 0}}"#),
+            (scene, "à régler"),
+        ] {
+            serveur.poser(c, t.as_bytes());
+        }
+        synchroniser(tmp.path(), &serveur, "t").unwrap();
+        synchroniser(tmp.path(), &serveur, "t").unwrap();
+        assert!(!tmp.path().join(copie).exists() && serveur.contenu(copie).is_none());
+        assert!(serveur.contenu("R/journal/abc.json").unwrap().contains("1325"));
+        // Les copies de scènes restent à régler par l'auteur.
+        assert!(tmp.path().join(scene).exists());
+    }
+
+    /// Stockage pendant l'envoi duquel l'éditeur enregistre de nouveau la scène.
+    struct PendantEnvoi {
+        m: Memoire,
+        fichier: PathBuf,
+        fait: RefCell<bool>,
+    }
+
+    impl Distant for PendantEnvoi {
+        fn lister(&self) -> Resultat<BTreeMap<String, EntreeDistante>> {
+            self.m.lister()
+        }
+        fn lire(&self, c: &str) -> Resultat<Vec<u8>> {
+            self.m.lire(c)
+        }
+        fn lire_si_present(&self, c: &str) -> Resultat<Option<Vec<u8>>> {
+            self.m.lire_si_present(c)
+        }
+        fn ecrire(&self, c: &str, d: &[u8]) -> Resultat<()> {
+            if c == "s.md" && !self.fait.replace(true) {
+                fs::write(&self.fichier, "deuxième version, plus longue")?;
+            }
+            self.m.ecrire(c, d)
+        }
+        fn supprimer(&self, c: &str) -> Resultat<()> {
+            self.m.supprimer(c)
+        }
+        fn identite(&self) -> String {
+            "pendant".into()
+        }
+    }
+
+    #[test]
+    fn fichier_enregistre_pendant_la_synchro_part_a_la_suivante() {
+        let tmp = tempfile::tempdir().unwrap();
+        let f = tmp.path().join("s.md");
+        fs::write(&f, "première version").unwrap();
+        let s = PendantEnvoi { m: Memoire::default(), fichier: f, fait: RefCell::new(false) };
+        synchroniser(tmp.path(), &s, "t").unwrap();
+        assert_eq!(s.m.contenu("s.md").unwrap(), "première version");
+        let r = synchroniser(tmp.path(), &s, "t").unwrap();
+        assert_eq!(r.envoyes, ["s.md"]);
+        assert_eq!(s.m.contenu("s.md").unwrap(), "deuxième version, plus longue");
     }
 
     /// Stockage qui donne l'étiquette à l'envoi, et dont la liste « d'un seul coup » peut
