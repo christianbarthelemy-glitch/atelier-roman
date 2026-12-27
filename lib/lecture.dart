@@ -1,6 +1,6 @@
 // Lecture à voix haute d'une scène, paragraphe par paragraphe.
 //
-// - Android : la voix de synthèse du système (canal « graphiarium/voix »).
+// - Android et iPad : la voix de synthèse du système (canal « graphiarium/voix »).
 // - Windows : la voix française du système (System.Speech, par PowerShell).
 // - Linux : une voix hors ligne (sherpa-onnx), Piper « Siwis » ou Kokoro, téléchargée une fois. Le texte
 //   est d'abord converti en phonèmes par espeak-ng (paquet espeak-ng), puis chaque

@@ -16,6 +16,7 @@ import 'reglages.dart' show AvertissementPolice;
 import '../reglages.dart';
 import '../recit.dart';
 import '../src/rust/api/projet.dart';
+import '../stockage.dart';
 
 class FormatExport {
   const FormatExport(this.extension, this.nom, this.description, this.icone);
@@ -419,7 +420,7 @@ class _DialogueExportState extends State<DialogueExport> {
                     const Expanded(child: Text('Livre exporté')),
                   ]),
                   const SizedBox(height: 4),
-                  SelectableText(_resultat!, style: theme.textTheme.bodySmall),
+                  SelectableText(cheminLisible(_resultat!), style: theme.textTheme.bodySmall),
                   if (!_mobile)
                     Wrap(spacing: 8, children: [
                       TextButton.icon(

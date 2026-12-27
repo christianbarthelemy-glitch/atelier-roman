@@ -119,8 +119,8 @@ class Synchro extends ChangeNotifier {
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(jsonEncode({'active': active, 'compte': compte.versJson()}), flush: true);
-    if (!Platform.isWindows) {
-      // Lisible par vous seul.
+    if (!Platform.isWindows && !Platform.isIOS) {
+      // Lisible par vous seul (sur iOS, le dossier de l'application est déjà privé).
       await Process.run('chmod', ['600', tmp.path]);
     }
     await tmp.rename(f.path);
@@ -162,7 +162,7 @@ class Synchro extends ChangeNotifier {
     }
     String nom;
     try {
-      nom = Platform.isAndroid ? 'Android' : Platform.localHostname;
+      nom = Platform.isAndroid ? 'Android' : Platform.isIOS ? 'iPad' : Platform.localHostname;
     } catch (_) {
       nom = Platform.operatingSystem;
     }

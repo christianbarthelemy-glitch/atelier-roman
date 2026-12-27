@@ -926,7 +926,10 @@ class _SectionLectureState extends State<_SectionLecture> {
                     ? 'La voix française de Windows est utilisée. Si le texte est lu avec un accent anglais, ajoutez '
                         'une voix française : Paramètres de Windows → Heure et langue → Voix (ou Langue → Français → '
                         'Options → Synthèse vocale).'
-                    : "La voix de synthèse d'Android est utilisée (réglable dans les paramètres d'Android → Synthèse vocale).",
+                    : Platform.isIOS
+                        ? "La voix française de l'iPad est utilisée. Pour une voix plus naturelle : Réglages de l'iPad → "
+                            'Accessibilité → Lire et énoncer → Voix → Français.'
+                        : "La voix de synthèse d'Android est utilisée (réglable dans les paramètres d'Android → Synthèse vocale).",
                 style: theme.textTheme.bodySmall)
           else ...[
             Text('Sur ordinateur, la voix française hors ligne choisie est téléchargée une fois.', style: theme.textTheme.bodySmall),
@@ -1048,15 +1051,15 @@ class _SectionDicteeState extends State<_SectionDictee> {
           RadioGroup<String>(
             groupValue: r.moteurDictee,
             onChanged: (v) => r.modifier((r) => r.moteurDictee = v ?? 'systeme'),
-            child: const Column(children: [
+            child: Column(children: [
               RadioListTile(
                 contentPadding: EdgeInsets.zero,
                 value: 'systeme',
-                title: Text('Reconnaissance du système'),
-                subtitle: Text('Celle d\'Android (Google). Rapide, affiche le texte pendant que vous parlez. '
+                title: const Text('Reconnaissance du système'),
+                subtitle: Text('Celle ${Platform.isIOS ? 'd\'Apple' : 'd\'Android (Google)'}. Rapide, affiche le texte pendant que vous parlez. '
                     'Hors ligne seulement si le pack français est installé sur l\'appareil.'),
               ),
-              RadioListTile(
+              const RadioListTile(
                 contentPadding: EdgeInsets.zero,
                 value: 'whisper',
                 title: Text('Hors ligne (Whisper)'),

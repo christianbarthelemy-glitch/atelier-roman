@@ -119,7 +119,7 @@ class Dictee {
   }
 
   String _messageErreur(String code) => switch (code) {
-        'error_permission' || 'error_insufficient_permissions' => "Autorisez l'accès au micro dans les réglages d'Android.",
+        'error_permission' || 'error_insufficient_permissions' => "Autorisez l'accès au micro dans les réglages ${Platform.isIOS ? "de l'iPad (Graphiarium)" : "d'Android"}.",
         'error_network' => 'Réseau indisponible : installez le pack de reconnaissance vocale française hors ligne.',
         'error_language_not_supported' || 'error_language_unavailable' =>
           'Le français n\'est pas installé pour la reconnaissance vocale (Réglages > Système > Langues > Reconnaissance vocale).',

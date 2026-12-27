@@ -105,7 +105,7 @@ class DicteeWhisper {
       return 'Le modèle de dictée hors ligne n\'est pas installé (Réglages > Écriture > Dictée).';
     }
     if (!await _micro.hasPermission()) {
-      return Platform.isAndroid ? "Autorisez l'accès au micro dans les réglages d'Android." : 'Le micro est inaccessible.';
+      return Platform.isAndroid || Platform.isIOS ? "Autorisez l'accès au micro dans les réglages ${Platform.isIOS ? "de l'iPad (Graphiarium)" : "d'Android"}." : 'Le micro est inaccessible.';
     }
     final dossier = (await dossierModele(modele)).path;
     final retour = ReceivePort();

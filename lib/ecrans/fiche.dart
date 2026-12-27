@@ -517,7 +517,7 @@ class _FormulaireFicheState extends State<FormulaireFiche> {
 
   Future<void> _choisirImage(String cle) async {
     final f = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']),
+      XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'], uniformTypeIdentifiers: ['public.image']),
     ]);
     if (f == null) return;
     try {

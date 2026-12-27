@@ -35,7 +35,7 @@ import 'assistant_ia.dart';
 import 'export.dart';
 import 'import_texte.dart';
 import 'import_ia.dart';
-import '../import_manuscrit.dart' show DocumentLu, extensionsManuscrit, lireDocumentManuscrit;
+import '../import_manuscrit.dart' show DocumentLu, extensionsManuscrit, lireDocumentManuscrit, typesIosManuscrit;
 import 'fiche.dart';
 import 'reglages.dart';
 import '../stockage.dart';
@@ -365,7 +365,7 @@ class _EcranProjetState extends State<EcranProjet> {
   /// scènes par l'IA, avec les fiches des personnages et lieux repérés.
   Future<void> _importAvecIa({String? chapitre, String parent = ''}) async {
     final f = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Manuscrits (Word, LibreOffice, Markdown)', extensions: extensionsManuscrit),
+      XTypeGroup(label: 'Manuscrits (Word, LibreOffice, Markdown)', extensions: extensionsManuscrit, uniformTypeIdentifiers: typesIosManuscrit),
     ]);
     if (f == null || !mounted) return;
     DocumentLu doc;

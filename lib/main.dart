@@ -1,9 +1,11 @@
 // ignore_for_file: deprecated_member_use
 import 'package:flutter_localizations/flutter_localizations.dart' as flutter_loc show GlobalMaterialLocalizations;
 import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'dart:async';
 import 'dart:io';
 
 import 'dart:ui' show AppExitResponse;
@@ -75,6 +77,20 @@ class _AtelierRomanState extends State<AtelierRoman> {
   /// cachée. On enregistre tout, puis on envoie au cloud ce qui a changé.
   Future<void> _cachee() async {
     if (!(Platform.isAndroid || Platform.isIOS)) return;
+    if (!Platform.isIOS) return _enregistrerEtEnvoyer();
+    // iOS fige l'application quelques secondes après : on demande un délai (environ 30 s).
+    const canal = MethodChannel('graphiarium/systeme');
+    try {
+      await canal.invokeMethod<void>('debutTache');
+    } catch (_) {}
+    try {
+      await _enregistrerEtEnvoyer();
+    } finally {
+      unawaited(canal.invokeMethod<void>('finTache').catchError((_) {}));
+    }
+  }
+
+  Future<void> _enregistrerEtEnvoyer() async {
     await JournalEcriture.instance.enregistrer();
     await Modifications.instance.toutEnregistrer();
     if (await Modifications.instance.verifierAEnvoyer()) {

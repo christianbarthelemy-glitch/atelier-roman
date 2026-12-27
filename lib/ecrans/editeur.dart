@@ -44,7 +44,7 @@ import 'dialogue_synonymes.dart';
 import '../src/rust/api/projet.dart';
 import 'recherche_manuscrit.dart';
 
-const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']);
+const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'], uniformTypeIdentifiers: ['public.image']);
 
 /// Images du projet, chargées une fois.
 final Map<String, Future<Uint8List>> _cacheImages = {};

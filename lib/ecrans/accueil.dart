@@ -105,7 +105,7 @@ class _EcranAccueilState extends State<EcranAccueil> {
 
   Future<void> _importer() async {
     final f = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Manuscrits (Word, LibreOffice, Markdown)', extensions: extensionsManuscrit),
+      XTypeGroup(label: 'Manuscrits (Word, LibreOffice, Markdown)', extensions: extensionsManuscrit, uniformTypeIdentifiers: typesIosManuscrit),
     ]);
     if (f == null || !mounted) return;
     DocumentLu doc;

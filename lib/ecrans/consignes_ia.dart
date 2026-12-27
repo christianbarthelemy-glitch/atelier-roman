@@ -118,7 +118,7 @@ class _EcranConsignesIaState extends State<EcranConsignesIa> {
         chemin = ou.path.toLowerCase().endsWith('.json') ? ou.path : '${ou.path}.json';
       }
       await File(chemin).writeAsString(texte, flush: true);
-      _message('Consignes exportées dans $chemin');
+      _message('Consignes exportées dans ${cheminLisible(chemin)}');
     } catch (e) {
       _message("Échec de l'export : $e");
     }
@@ -126,7 +126,7 @@ class _EcranConsignesIaState extends State<EcranConsignesIa> {
 
   Future<void> _importer() async {
     final f = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Consignes (JSON)', extensions: ['json'], mimeTypes: ['application/json']),
+      XTypeGroup(label: 'Consignes (JSON)', extensions: ['json'], mimeTypes: ['application/json'], uniformTypeIdentifiers: ['public.json']),
     ]);
     if (f == null) return;
     try {

@@ -25,6 +25,13 @@ import 'typographie.dart';
 /// Extensions acceptées par l'import d'un manuscrit.
 const extensionsManuscrit = ['docx', 'odt', 'md', 'markdown'];
 
+/// Les mêmes, sous la forme demandée par iOS (déclarés aussi dans ios/Runner/Info.plist).
+const typesIosManuscrit = [
+  'org.openxmlformats.wordprocessingml.document',
+  'org.oasis-open.opendocument.text',
+  'net.daringfireball.markdown',
+];
+
 /// Commentaire de relecture trouvé dans le document (Word, LibreOffice).
 class CommentaireImporte {
   CommentaireImporte(this.extrait, this.texte);

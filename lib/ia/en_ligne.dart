@@ -162,7 +162,8 @@ class IaEnLigne {
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsString(jsonEncode(_cles), flush: true);
-    if (!Platform.isWindows) await Process.run('chmod', ['600', tmp.path]); // lisible par vous seul
+    // Lisible par vous seul (iOS ne lance aucun programme, et le dossier de l'application y est déjà privé).
+    if (!Platform.isWindows && !Platform.isIOS) await Process.run('chmod', ['600', tmp.path]);
     await tmp.rename(f.path);
   }
 
