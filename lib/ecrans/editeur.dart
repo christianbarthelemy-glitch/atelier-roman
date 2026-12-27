@@ -1908,7 +1908,7 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
     final pagesScene = pagesEstimees(_mots);
     final totalMots = widget.projet.chapitresDuRecit.expand((ch) => ch.scenes).fold<int>(0, (n, sc) => n + (sc.chemin == widget.chemin ? _mots : sc.mots));
     final format = (formatsLivre[r.formatCible] ?? formatsLivre.values.first).nom.split(' (').first;
-    return Row(children: [
+    final actions = [
       _boutonsIa(context),
       if (AnalyseActive.instance.active)
         Padding(
@@ -1924,7 +1924,8 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
             ),
           ),
         ),
-      const Spacer(),
+    ];
+    final infos = [
       const IndicateurEcriture(),
       const SizedBox(width: 8),
       Flexible(
@@ -1941,7 +1942,18 @@ class _EditeurSceneState extends State<EditeurScene> with WidgetsBindingObserver
           icon: const Icon(Icons.save_outlined, size: 18),
           label: const Text('Enregistrer (Ctrl+S)'),
         ),
-    ]);
+    ];
+    return LayoutBuilder(builder: (context, place) {
+      if (place.maxWidth >= 860) return Row(children: [...actions, const Spacer(), ...infos]);
+      // Tablette en portrait : deux lignes, et les boutons défilent s'ils ne tiennent pas.
+      return Column(mainAxisSize: MainAxisSize.min, children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: actions)),
+        ),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: infos),
+      ]);
+    });
   }
 
   @override

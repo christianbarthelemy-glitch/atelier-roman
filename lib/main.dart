@@ -1,6 +1,6 @@
 // ignore_for_file: deprecated_member_use
-import 'package:flutter_localizations/flutter_localizations.dart' as flutter_loc show GlobalMaterialLocalizations;
-import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart' as flutter_loc
+    show GlobalCupertinoLocalizations, GlobalMaterialLocalizations;
 import 'package:flutter/services.dart' show MethodChannel;
 import 'package:flutter_quill/flutter_quill.dart';
 import 'package:material_ui/material_ui.dart';
@@ -194,11 +194,11 @@ class _AtelierRomanState extends State<AtelierRoman> {
       locale: const Locale('fr', 'FR'),
       supportedLocales: const [Locale('fr', 'FR')],
       localizationsDelegates: [
-        GlobalMaterialLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
         // Les menus de l'éditeur (clic droit) viennent de la bibliothèque Material
         // de Flutter : ils ont besoin de ses propres traductions.
         flutter_loc.GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        flutter_loc.GlobalCupertinoLocalizations.delegate, // menus de style iOS (iPad)
         FlutterQuillLocalizations.delegate,
       ],
       home: r.premierLancement ? const EcranPremierLancement() : const EcranAccueil(),
