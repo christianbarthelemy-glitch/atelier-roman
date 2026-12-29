@@ -8,6 +8,7 @@ name: Construction
 # - Windows est construit avec Android pour chaque publication (le .zip est joint
 #   à la version), ou sur demande : onglet Actions → Construction → Run workflow
 #   (le .zip est alors dans les artefacts du lancement).
+# - le fichier iPad (.ipa non signé) est construit dans les mêmes cas, sur un Mac.
 on:
   push:
     branches: [main]
@@ -190,9 +191,15 @@ jobs:
           name: android
           path: build/graphiarium-android.apk
 
+  ipad:
+    needs: [version, tests]
+    if: needs.version.outputs.complet == 'oui'
+    uses: ./.github/workflows/ipad-fichier.yml
+
   publication:
-    needs: [version, linux, android, windows]
-    # Windows est joint s'il a réussi ; son échec ne bloque pas la publication.
+    needs: [version, linux, android, windows, ipad]
+    # Windows et iPad sont joints s'ils ont réussi ; leur échec ne bloque pas la
+    # publication. « Re-run failed jobs » les reconstruit, puis les ajoute à la version.
     if: >-
       !cancelled() && needs.version.outputs.publier == 'oui' &&
       needs.linux.result == 'success' && needs.android.result == 'success'
@@ -218,5 +225,6 @@ jobs:
             - **Ubuntu, Debian, Mint** : `graphiarium_…_amd64.deb`
             - **Autres Linux** : `graphiarium-…-linux-x64.tar.gz`
             - **Windows 10 et 11** : `graphiarium-windows-x64.zip` (à décompresser, puis lancer `graphiarium.exe`)
+            - **iPad** : `graphiarium-ipad-non-signe.ipa` (à signer avec un compte Apple, voir le README)
 
             Le guide d'installation pas à pas est dans le README du dépôt.

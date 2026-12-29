@@ -2,6 +2,7 @@ name: iPad
 
 # Compile Graphiarium pour iPad sur un Mac de GitHub, sans signature : le fichier
 # .ipa obtenu ne s'installe pas tel quel, il faut encore le signer avec un compte Apple.
+# Le même fichier est joint à chaque version publiée (voir construction.yml).
 # Lancé quand une PR touche au projet iOS ou au code natif, ou à la demande :
 # onglet Actions → iPad → Run workflow.
 on:
@@ -14,6 +15,7 @@ on:
       - "noyau/**"
       - "pubspec.*"
       - ".github/workflows/ipad.yml"
+      - ".github/workflows/ipad-fichier.yml"
   workflow_dispatch:
 
 concurrency:
@@ -28,31 +30,7 @@ env:
 
 jobs:
   compilation:
-    runs-on: macos-26
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-ios
-      - run: flutter build ios --release --no-codesign
-      - name: Fichier .ipa non signé
-        run: |
-          mkdir -p build/ipa/Payload
-          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
-          cd build/ipa
-          /usr/libexec/PlistBuddy -c Print Payload/Runner.app/Info.plist
-          du -sh Payload/Runner.app
-          zip -qry ../graphiarium-ipad-non-signe.ipa Payload
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ipad-non-signe
-          path: build/graphiarium-ipad-non-signe.ipa
+    uses: ./.github/workflows/ipad-fichier.yml
 
   simulateur:
     runs-on: macos-26

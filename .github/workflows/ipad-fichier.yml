@@ -1,0 +1,40 @@
+name: Fichier iPad
+
+# Fabrique le fichier .ipa non signé sur un Mac de GitHub. Ne se lance pas seul :
+# appelé par ipad.yml (essais) et par construction.yml (publication d'une version).
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.3" # la même que dans construction.yml
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - run: flutter build ios --release --no-codesign
+      - name: Fichier .ipa non signé
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          /usr/libexec/PlistBuddy -c Print Payload/Runner.app/Info.plist
+          du -sh Payload/Runner.app
+          zip -qry ../graphiarium-ipad-non-signe.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipad-non-signe
+          path: build/graphiarium-ipad-non-signe.ipa
