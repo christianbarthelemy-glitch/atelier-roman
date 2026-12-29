@@ -1,6 +1,6 @@
 # Graphiarium
 
-Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (téléphone et tablette) : manuscrit découpé en chapitres et scènes (ou en livres, chapitres et scènes), fiches entièrement configurables (personnages, lieux…), images au milieu du texte liées à une fiche, dictée vocale sur Android.
+Logiciel d'écriture de romans pour **Linux**, **Windows**, **Android** (téléphone et tablette) et **iPad** : manuscrit découpé en chapitres et scènes (ou en livres, chapitres et scènes), fiches entièrement configurables (personnages, lieux…), images au milieu du texte liées à une fiche, dictée vocale sur Android.
 
 ![L'éditeur sous Linux](docs/captures/editeur.png)
 
@@ -11,10 +11,11 @@ Logiciel d'écriture de romans pour **Linux**, **Windows** et **Android** (tél�
 1. [Installer la version de test sur Android](#1-installer-la-version-de-test-sur-android)
 2. [Installer la version de test sur Ubuntu](#2-installer-la-version-de-test-sur-ubuntu)
 3. [Installer la version de test sur Windows](#3-installer-la-version-de-test-sur-windows)
-4. [Premiers pas](#4-premiers-pas) (dont [la synchronisation Nextcloud](#synchroniser-avec-nextcloud))
-5. [Préparer un ordinateur Ubuntu pour développer](#5-préparer-un-ordinateur-ubuntu-pour-développer)
-6. [Format des romans et architecture](#6-format-des-romans-et-architecture)
-7. [En cas de problème](#7-en-cas-de-problème)
+4. [Installer la version de test sur iPad](#4-installer-la-version-de-test-sur-ipad)
+5. [Premiers pas](#5-premiers-pas) (dont [la synchronisation Nextcloud](#synchroniser-avec-nextcloud))
+6. [Préparer un ordinateur Ubuntu pour développer](#6-préparer-un-ordinateur-ubuntu-pour-développer)
+7. [Format des romans et architecture](#7-format-des-romans-et-architecture)
+8. [En cas de problème](#8-en-cas-de-problème)
 
 Les versions prêtes à installer se trouvent dans la page **[Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases)** du dépôt. Le dépôt est public : aucun compte GitHub n'est nécessaire pour les télécharger.
 
@@ -104,7 +105,34 @@ Autres distributions : téléchargez `graphiarium-…-linux-x64.tar.gz`, décomp
 
 Vos romans sont rangés dans **Documents\Romans**.
 
-## 4. Premiers pas
+## 4. Installer la version de test sur iPad
+
+Le fichier iPad est joint aux versions publiées après la 0.42.1. Il n'est pas signé : Apple oblige à le signer avec un compte Apple avant de l'installer. Le logiciel libre [iloader](https://github.com/nab138/iloader) s'en charge depuis un ordinateur, ici sous Ubuntu.
+
+**Quel compte Apple ?** Avec un compte gratuit, la signature dure 7 jours et Apple refuse parfois la connexion ou l'enregistrement de l'iPad. Avec un compte développeur payant (99 $ par an), elle dure normalement un an.
+
+1. Ouvrez la page [Releases](https://github.com/christianbarthelemy-glitch/atelier-roman/releases), et dans la version la plus récente, section **Assets**, téléchargez **`graphiarium-ipad-non-signe.ipa`**.
+2. Installez iloader (la première fois seulement). Dans un terminal (**Ctrl + Alt + T**) :
+
+   ```bash
+   cd ~/Téléchargements
+   wget https://github.com/nab138/iloader/releases/latest/download/iloader-linux-amd64.deb
+   sudo apt update
+   sudo apt install usbmuxd ./iloader-linux-amd64.deb
+   dpkg -s iloader | grep Version
+   ```
+
+   Résultat attendu : `Version: 2.4.8` ou plus récent. Prenez iloader uniquement à cette adresse : d'autres sites portent le même nom.
+3. Déverrouillez l'iPad, branchez-le en USB, touchez **Se fier** et entrez votre code.
+4. Lancez **iloader**, connectez-vous avec votre compte Apple, sélectionnez l'iPad, cliquez sur **Importer IPA** et choisissez le fichier téléchargé. Gardez l'iPad déverrouillé jusqu'au message de réussite.
+5. Sur l'iPad, la première fois :
+   - si **Réglages** → **Général** → **VPN et gestion de l'appareil** affiche votre compte Apple, touchez-le, puis **Faire confiance** ;
+   - dans **Réglages** → **Confidentialité et sécurité**, tout en bas, activez **Mode développeur**. L'iPad redémarre ; confirmez ensuite l'activation.
+6. Ouvrez **Graphiarium** : l'écran « Bienvenue dans Graphiarium » apparaît.
+
+**Mettre à jour, ou renouveler la signature :** refaites les étapes 1, 3 et 4 avec le même compte Apple, **sans supprimer Graphiarium de l'iPad**. Supprimer l'application efface les romans qu'elle contient : configurez d'abord [la synchronisation Nextcloud](#synchroniser-avec-nextcloud).
+
+## 5. Premiers pas
 
 - **Roman d'exemple** : sur l'écran d'accueil, touchez **Roman d'exemple** pour ouvrir « Le Port des Brumes », avec un personnage, un lieu et une image liée.
 - **Nouveau roman** : donnez-lui un titre ; un premier chapitre et une première scène sont créés.
@@ -117,7 +145,7 @@ Vos romans sont rangés dans **Documents\Romans**.
 - **Univers** (panneau de gauche, sous le manuscrit) : les fiches rangées par type (Personnages, Lieux…), chaque type fermé par défaut ; touchez-le pour l'ouvrir. Touchez **UNIVERS** pour voir toutes les fiches en **cartes** (filtre par type, recherche). Ce qu'affichent les cartes se règle dans Réglages → **Univers**.
 - **Mode concentration** : bouton plein écran à gauche du titre du chapitre : seule la page reste, en plus grand. **Échap** pour en sortir.
 - **Aperçu du livre** : en bas du panneau de gauche : le roman mis en pages au format choisi (poche, roman, A5, grand format, A4), avec le nombre de pages. Chaque chapitre commence sur une nouvelle page.
-- **Fiches** : boutons **+** à côté de « Personnages » ou « Lieux » (section Univers). Les champs proposés viennent du modèle de la fiche (voir [section 6](#6-format-des-romans-et-architecture)).
+- **Fiches** : boutons **+** à côté de « Personnages » ou « Lieux » (section Univers). Les champs proposés viennent du modèle de la fiche (voir [section 7](#7-format-des-romans-et-architecture)).
 - **Image d'une fiche dans le texte** : bouton 🖼️ de la barre d'outils, puis choisissez la fiche. Si elle n'a pas encore d'image, choisissez-en une : elle est aussi ajoutée à la fiche. Touchez le nom sous l'image pour ouvrir la fiche.
 - **Dictée** : touchez le **micro** (au bout de la barre d'outils), autorisez l'accès au micro la première fois, puis parlez. Le texte s'insère à l'endroit du curseur. La dictée continue après chaque pause ; touchez à nouveau le micro pour l'arrêter. Vous pouvez dicter la ponctuation : « virgule », « point » (en fin de phrase), « point d'interrogation », « point d'exclamation », « deux points », « point virgule », « points de suspension », « ouvrez les guillemets », « fermez les guillemets », « à la ligne ». Deux moteurs (Réglages → Écriture → Dictée) :
   - **Reconnaissance du système** (Android seulement) : celle de Google, rapide, le texte s'affiche pendant que vous parlez ;
@@ -186,7 +214,7 @@ Faites la même chose sur chaque appareil (avec le même dossier) : les romans s
 - **Mot de passe** : il est enregistré sur l'appareil, dans un fichier lisible par vous seul (`~/.local/share/com.atelierroman.atelier_roman/compte-nextcloud.json` sous Ubuntu), pas dans le trousseau du système. C'est pour cela qu'il faut un mot de passe d'application, que vous pouvez révoquer dans Nextcloud (même écran qu'à l'étape 1).
 - **Ne combinez pas** avec le client de bureau Nextcloud sur le même dossier : si votre dossier des romans est déjà synchronisé par le client Nextcloud, laissez la synchronisation d'Graphiarium désactivée sur cet ordinateur.
 
-## 5. Préparer un ordinateur Ubuntu pour développer
+## 6. Préparer un ordinateur Ubuntu pour développer
 
 Cette partie ne sert que pour modifier le logiciel ou le compiler soi-même. Comptez 30 à 45 minutes la première fois.
 
@@ -318,11 +346,11 @@ flutter analyze                               # vérification du code
 
 ### Publier une nouvelle version de test
 
-Les versions sont construites et publiées automatiquement par GitHub (Linux, Android et Windows) à chaque envoi sur la branche `main`, si le numéro de version a changé. Les autres envois ne construisent que Linux ; Actions → Construction → Run workflow construit aussi Android et Windows à la demande. Pour publier, augmentez la version dans `pubspec.yaml`, par exemple `version: 0.2.0+2` → `version: 0.2.1+3` (le nombre après `+` doit toujours augmenter, Android en a besoin), puis envoyez le changement sur `main`.
+Les versions sont construites et publiées automatiquement par GitHub (Linux, Android, Windows et iPad) à chaque envoi sur la branche `main`, si le numéro de version a changé. Les autres envois ne construisent que Linux ; Actions → Construction → Run workflow construit aussi Android, Windows et iPad à la demande. Pour publier, augmentez la version dans `pubspec.yaml`, par exemple `version: 0.2.0+2` → `version: 0.2.1+3` (le nombre après `+` doit toujours augmenter, Android en a besoin), puis envoyez le changement sur `main`.
 
-Une vingtaine de minutes plus tard, la nouvelle version apparaît dans **Releases**.
+La nouvelle version apparaît ensuite dans **Releases**, une fois toutes les constructions terminées. Si le fichier Windows ou iPad manque (GitHub n'a pas toujours un Mac libre), ouvrez le lancement dans **Actions** et choisissez **Re-run failed jobs** : le fichier est construit, puis ajouté à la version.
 
-## 6. Format des romans et architecture
+## 7. Format des romans et architecture
 
 Un roman est un dossier de fichiers texte, lisibles sans le logiciel :
 
@@ -378,8 +406,8 @@ Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>so
 | `lib/` | Interface Flutter : écrans, éditeur [flutter_quill](https://pub.dev/packages/flutter_quill), dictée, conversion Markdown. |
 | `outils/paquet-deb.sh` | Fabrication du paquet `.deb`. |
 | `rust/grammalecte/`, `outils/grammalecte.sh` | Correcteur de grammaire Grammalecte (version JavaScript compilée), exécuté par le moteur QuickJS intégré au cœur Rust. Le script le met à jour. |
-| `.github/workflows/construction.yml` | Tests, constructions Linux/Windows/Android et publication des versions. |
-| `ios/`, `.github/workflows/ipad.yml` | Projet iPad, compilé sur un Mac de GitHub et essayé dans un iPad simulé. Pour lancer la compilation : Actions → iPad → Run workflow ; le fichier `ipad-non-signe` apparaît en bas de la page du lancement. Il faut encore le signer avec un compte Apple pour l'installer. |
+| `.github/workflows/construction.yml` | Tests, constructions Linux/Windows/Android/iPad et publication des versions. |
+| `ios/`, `.github/workflows/ipad.yml`, `ipad-fichier.yml` | Projet iPad, compilé sur un Mac de GitHub et essayé dans un iPad simulé. Le fichier est joint à chaque version publiée ; pour l'obtenir entre deux versions : Actions → iPad → Run workflow, puis `ipad-non-signe` en bas de la page du lancement. |
 
 Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 
@@ -387,7 +415,7 @@ Le correcteur utilise le dictionnaire français de Grammalecte (licence MPL 2.0,
 
 **À venir :** synchronisation Google Drive, dictée hors ligne Whisper, export DOCX/EPUB/PDF.
 
-## 7. En cas de problème
+## 8. En cas de problème
 
 | Symptôme | Solution |
 | --- | --- |
