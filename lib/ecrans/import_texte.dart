@@ -12,8 +12,8 @@ import '../typographie.dart';
 import 'reglages.dart';
 import 'saisie.dart';
 
-const _typesTexte = XTypeGroup(label: 'Texte', extensions: ['txt', 'md', 'markdown', 'text']);
-const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif']);
+const _typesTexte = XTypeGroup(label: 'Texte', extensions: ['txt', 'md', 'markdown', 'text'], uniformTypeIdentifiers: ['public.plain-text', 'net.daringfireball.markdown']);
+const _typesImages = XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'], uniformTypeIdentifiers: ['public.image']);
 
 /// Texte et titre à créer.
 class TexteImporte {

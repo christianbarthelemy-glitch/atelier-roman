@@ -184,11 +184,13 @@ class _ReglagesIaState extends State<ReglagesIa> {
                     ? null
                     : () => showDialog(context: context, builder: (_) => _RechercheHf(materiel: _materiel!, architectures: _architectures)),
               ),
-              OutlinedButton.icon(
-                icon: const Icon(Icons.file_open_outlined),
-                label: const Text('Importer un modèle (.gguf)'),
-                onPressed: _importer,
-              ),
+              // iPad : iOS ne donne qu'une copie temporaire du fichier choisi, bientôt effacée.
+              if (!Platform.isIOS)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: const Text('Importer un modèle (.gguf)'),
+                  onPressed: _importer,
+                ),
             ]),
             const SizedBox(height: 24),
             _EspaceDisque(cle: _installes.length + dl.enCours.length),

@@ -118,7 +118,7 @@ class _EcranCartesState extends State<EcranCartes> {
 
   Future<void> _nouvelle() async {
     final f = await openFile(acceptedTypeGroups: const [
-      XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp']),
+      XTypeGroup(label: 'Images', extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp'], uniformTypeIdentifiers: ['public.image']),
     ]);
     if (f == null || !mounted) return;
     final titre = await demanderTexte(context,

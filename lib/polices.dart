@@ -3,6 +3,8 @@
 // Dans ce cas, l'aperçu et le PDF utilisent PT Serif, livrée avec Graphiarium.
 import 'dart:io';
 
+import 'package:flutter/services.dart' show MethodChannel;
+
 /// Police de secours, déclarée dans pubspec.yaml (fichiers de assets/polices).
 const policeDeSecours = 'PT Serif Graphiarium';
 
@@ -61,6 +63,9 @@ class PolicesInstallees {
           }
         }
         if (noms.isNotEmpty) _familles = noms;
+      } else if (Platform.isIOS) {
+        final noms = await const MethodChannel('graphiarium/systeme').invokeListMethod<String>('polices');
+        if (noms != null && noms.isNotEmpty) _familles = {for (final n in noms) n.toLowerCase()};
       }
     } catch (_) {}
   }

@@ -379,6 +379,7 @@ Mises en forme enregistrées dans le Markdown : `**gras**`, `*italique*`, `<u>so
 | `outils/paquet-deb.sh` | Fabrication du paquet `.deb`. |
 | `rust/grammalecte/`, `outils/grammalecte.sh` | Correcteur de grammaire Grammalecte (version JavaScript compilée), exécuté par le moteur QuickJS intégré au cœur Rust. Le script le met à jour. |
 | `.github/workflows/construction.yml` | Tests, constructions Linux/Windows/Android et publication des versions. |
+| `ios/`, `.github/workflows/ipad.yml` | Projet iPad, compilé sur un Mac de GitHub et essayé dans un iPad simulé. Pour lancer la compilation : Actions → iPad → Run workflow ; le fichier `ipad-non-signe` apparaît en bas de la page du lancement. Il faut encore le signer avec un compte Apple pour l'installer. |
 
 Après une modification de `rust/src/api/`, régénérez le pont : `cargo install flutter_rust_bridge_codegen` (une fois), puis `flutter_rust_bridge_codegen generate`.
 

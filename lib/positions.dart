@@ -59,11 +59,15 @@ class Positions {
     } catch (_) {}
   }
 
-  PositionRoman? de(String racine) => _romans[racine];
+  /// Le roman est reconnu à son dossier. Sur iPad, au nom du dossier seulement : le
+  /// chemin complet change à chaque mise à jour de l'application.
+  static String _cle(String racine) => Platform.isIOS ? racine.split('/').last : racine;
+
+  PositionRoman? de(String racine) => _romans[_cle(racine)];
 
   /// Retient l'élément ouvert dans un roman.
   void retenirElement(String racine, String genre, String chemin) {
-    final p = _romans.putIfAbsent(racine, PositionRoman.new);
+    final p = _romans.putIfAbsent(_cle(racine), PositionRoman.new);
     p
       ..genre = genre
       ..chemin = chemin;
@@ -72,7 +76,7 @@ class Positions {
 
   /// Retient la position du curseur et du défilement dans une scène.
   void retenirScene(String racine, String scene, int curseur, double defilement) {
-    final p = _romans.putIfAbsent(racine, PositionRoman.new);
+    final p = _romans.putIfAbsent(_cle(racine), PositionRoman.new);
     p
       ..scene = scene
       ..curseur = curseur
@@ -82,7 +86,7 @@ class Positions {
 
   /// Roman renommé ou supprimé : sa position est oubliée.
   void oublier(String racine) {
-    if (_romans.remove(racine) != null) _planifier();
+    if (_romans.remove(_cle(racine)) != null) _planifier();
   }
 
   bool _prevu = false;

@@ -20,8 +20,8 @@ sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 minijinja = { version = "3", features = ["loop_controls", "json"] }
 minijinja-contrib = { version = "3", features = ["pycompat"] }
 
-# Sur Android, rquickjs ne fournit pas de liaisons C toutes faites : on les génère.
-[target.'cfg(target_os = "android")'.dependencies]
+# Sur Android et iOS, rquickjs ne fournit pas de liaisons C toutes faites : on les génère.
+[target.'cfg(any(target_os = "android", target_os = "ios"))'.dependencies]
 rquickjs = { version = "0.15", features = ["bindgen"] }
 
 [lints.rust]

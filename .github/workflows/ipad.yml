@@ -1,0 +1,94 @@
+name: iPad
+
+# Compile Graphiarium pour iPad sur un Mac de GitHub, sans signature : le fichier
+# .ipa obtenu ne s'installe pas tel quel, il faut encore le signer avec un compte Apple.
+# Lancé quand une PR touche au projet iOS ou au code natif, ou à la demande :
+# onglet Actions → iPad → Run workflow.
+on:
+  pull_request:
+    paths:
+      - "ios/**"
+      - "integration_test/**"
+      - "rust/**"
+      - "rust_builder/**"
+      - "noyau/**"
+      - "pubspec.*"
+      - ".github/workflows/ipad.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ipad-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: "3.50.3" # la même que dans construction.yml
+
+jobs:
+  compilation:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - run: flutter build ios --release --no-codesign
+      - name: Fichier .ipa non signé
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          /usr/libexec/PlistBuddy -c Print Payload/Runner.app/Info.plist
+          du -sh Payload/Runner.app
+          zip -qry ../graphiarium-ipad-non-signe.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ipad-non-signe
+          path: build/graphiarium-ipad-non-signe.ipa
+
+  simulateur:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios-sim
+      - name: Démarrer un iPad mini simulé
+        run: |
+          xcrun simctl list devices available | grep -i ipad
+          ligne="$(xcrun simctl list devices available | grep -i 'ipad mini' | tail -1)"
+          [ -n "$ligne" ] || ligne="$(xcrun simctl list devices available | grep -i 'ipad' | tail -1)"
+          id="$(echo "$ligne" | grep -oE '[0-9A-F]{8}(-[0-9A-F]{4}){3}-[0-9A-F]{12}')"
+          echo "SIMULATEUR=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id"
+      - name: Essai de l'application
+        run: |
+          mkdir -p captures
+          # Une capture toutes les 4 secondes pendant l'essai ; on garde les dernières.
+          ( n=1000; while true; do
+              xcrun simctl io "$SIMULATEUR" screenshot "captures/$n.png" >/dev/null 2>&1 || true
+              n=$((n+1)); find captures -name '*.png' | sort | tail -r | tail -n +41 | xargs rm -f; sleep 4
+            done ) &
+          captures=$!
+          trap 'kill $captures' EXIT
+          flutter test integration_test/ipad_test.dart -d "$SIMULATEUR"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures-ipad
+          path: captures

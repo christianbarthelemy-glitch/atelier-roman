@@ -15,8 +15,10 @@ const _prefixeExemple = 'exemples/le-port-des-brumes/';
 
 /// Dossier où l'application range les romans : celui choisi dans les réglages, sinon
 /// ~/Documents/Romans sous Linux et Windows, dossier privé de l'application sous Android.
+/// Sur iPad, toujours Documents/Romans, visible dans l'app Fichiers : le chemin complet
+/// change à chaque mise à jour, un dossier retenu dans les réglages ne serait plus valable.
 Future<Directory> dossierRomans() async {
-  final choisi = Reglages.instance.dossierRomans;
+  final choisi = Platform.isIOS ? null : Reglages.instance.dossierRomans;
   if (choisi != null && choisi.isNotEmpty) {
     final d = Directory(choisi);
     if (!await d.exists()) await d.create(recursive: true);
@@ -30,6 +32,16 @@ Future<Directory> dossierRomans() async {
 
 /// Dernier dossier des romans trouvé par [dossierRomans] (pour un accès sans attente).
 String? dernierDossierRomans;
+
+/// Chemin à montrer à l'utilisateur. Sur iPad, l'endroit où le trouver dans l'app
+/// Fichiers ; ailleurs, le chemin lui-même.
+String cheminLisible(String chemin) {
+  final romans = dernierDossierRomans;
+  if (!Platform.isIOS || romans == null) return chemin;
+  final documents = Directory(romans).parent.path;
+  if (!chemin.startsWith('$documents/')) return chemin;
+  return 'Fichiers › Sur mon iPad › Graphiarium${chemin.substring(documents.length).replaceAll('/', ' › ')}';
+}
 
 Future<Directory> dossierRomansParDefaut() async {
   final sep = Platform.pathSeparator;

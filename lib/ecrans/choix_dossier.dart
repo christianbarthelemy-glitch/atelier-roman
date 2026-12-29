@@ -3,6 +3,7 @@
 // Sur ordinateur : n'importe quel dossier. Sur Android : l'espace privé de
 // l'application (effacé si on la désinstalle) ou Documents/Graphiarium (visible
 // et conservé), qui demande l'autorisation « Accès à tous les fichiers ».
+// Sur iPad : pas de choix, le dossier de Graphiarium dans l'app Fichiers.
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
@@ -158,6 +159,19 @@ class _ChoixDossierRomansState extends State<ChoixDossierRomans> {
             child: Text('Activez « Autoriser l\'accès pour gérer tous les fichiers », puis revenez ici.',
                 style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.primary)),
           ),
+        if (erreur != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(erreur, style: TextStyle(color: theme.colorScheme.error)),
+          ),
+      ]);
+    }
+    if (Platform.isIOS) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SelectableText(cheminLisible(_dossier)),
+        const SizedBox(height: 6),
+        Text("Visible dans l'app Fichiers, mais effacé si vous supprimez Graphiarium de l'iPad : "
+            'gardez une synchronisation cloud.', style: theme.textTheme.bodySmall),
         if (erreur != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),

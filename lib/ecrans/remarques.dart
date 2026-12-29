@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../analyses.dart';
 import '../src/rust/api/idees.dart';
 import '../src/rust/api/projet.dart';
+import '../stockage.dart';
 
 class VueAnalyse extends StatefulWidget {
   const VueAnalyse({
@@ -80,7 +81,7 @@ class _VueAnalyseState extends State<VueAnalyse> {
         chemin = ou.path.toLowerCase().endsWith('.md') ? ou.path : '${ou.path}.md';
       }
       await File(chemin).writeAsString(texte, flush: true);
-      _message('Analyse exportée : $chemin');
+      _message('Analyse exportée : ${cheminLisible(chemin)}');
     } catch (e) {
       _message('Export impossible : $e');
     }

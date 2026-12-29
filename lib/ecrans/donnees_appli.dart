@@ -174,8 +174,8 @@ class _DonneesAppliState extends State<DonneesAppli> {
       ]),
       const SizedBox(height: 8),
       Text(
-        Platform.isAndroid
-            ? "Attention : sur Android, désinstaller l'application efface aussi les romans rangés dans son espace. "
+        Platform.isAndroid || Platform.isIOS
+            ? "Attention : sur ${Platform.isIOS ? 'iPad' : 'Android'}, désinstaller l'application efface aussi les romans rangés dans son espace. "
                 'Synchronisez-les ou exportez-les avant.'
             : 'Désinstaller le logiciel ne supprime pas ces données : utilisez ce bouton avant, si vous ne comptez pas '
                 'le réinstaller. Vos romans restent dans leur dossier.',
